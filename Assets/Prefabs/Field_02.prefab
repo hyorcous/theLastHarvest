@@ -12,6 +12,7 @@ GameObject:
   - component: {fileID: 1100302980498829516}
   - component: {fileID: 5391791494883062224}
   - component: {fileID: 3481444329088985885}
+  - component: {fileID: -8192781008133330102}
   m_Layer: 0
   m_Name: Field_02
   m_TagString: Untagged
@@ -27,13 +28,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 5028381895635585597}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 9.408579, y: 3.71, z: 13.14}
+  m_LocalRotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071068}
+  m_LocalPosition: {x: 9.408579, y: 3.7578354, z: 13.1895275}
   m_LocalScale: {x: 0.4, y: 0.4, z: 0.4}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_LocalEulerAnglesHint: {x: 90, y: 0, z: 0}
 --- !u!33 &1100302980498829516
 MeshFilter:
   m_ObjectHideFlags: 0
@@ -112,3 +113,21 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1.9583334, y: 1.958333, z: 0.23934563}
   m_Center: {x: 0, y: 8.503267e-16, z: 0.11967281}
+--- !u!114 &-8192781008133330102
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5028381895635585597}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 132b41f26b86ebe44917182bcbaa0460, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SoilTile
+  plantPrefab: {fileID: 5297591409998367834, guid: 5034ddd700159f947a8bd693afddad3e, type: 3}
+  unplowedColor: {r: 0.45, g: 0.38, b: 0.28, a: 1}
+  dryColor: {r: 0.55, g: 0.32, b: 0.16, a: 1}
+  wetColor: {r: 0.3, g: 0.16, b: 0.08, a: 1}
+  highlightColor: {r: 0.75, g: 0.55, b: 0.35, a: 1}
+  interactDistance: 3.5
