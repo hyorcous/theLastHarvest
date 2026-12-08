@@ -6,6 +6,7 @@ public class GameManager : MonoBehaviour
 
     [Header("Genel Ýlerleme")]
     public int currentDay = 1;
+    public float timeOfDay = 0.25f; // Sabah 06:00
     public int harvestedCrops = 0;
 
     [Header("Hikaye Aþamalarý (Plot 1 - 4)")]
@@ -30,6 +31,7 @@ public class GameManager : MonoBehaviour
     public void NextDay()
     {
         currentDay++;
+        timeOfDay = 0.25f;
     }
 
     public void AddCrop(int amount = 1)

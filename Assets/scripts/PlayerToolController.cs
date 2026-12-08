@@ -8,8 +8,6 @@ public class PlayerToolController : MonoBehaviour
     public Tool currentTool = Tool.Hoe;
 
     public int harvestedCrops = 0;
-    public int maxEnergy = 100;
-    public int currentEnergy = 100;
 
     [Header("Mouse Orbit Kamera Ayarları")]
     public Transform playerTransform;
@@ -18,7 +16,7 @@ public class PlayerToolController : MonoBehaviour
     public float cameraSmoothness = 10f;
 
     private float yaw = 0f;
-    private float pitch = 35f; // Yukarıdan bakış açısı
+    private float pitch = 35f;
     private Camera mainCam;
 
     private string notificationText = "";
@@ -39,10 +37,14 @@ public class PlayerToolController : MonoBehaviour
             if (player != null) playerTransform = player.transform;
         }
 
-        // Kamerayı karakterin içinden otomatik çıkar (Garanti olsun)
         if (mainCam != null && mainCam.transform.parent != null)
         {
             mainCam.transform.SetParent(null);
+        }
+
+        if (GameManager.Instance != null)
+        {
+            harvestedCrops = GameManager.Instance.harvestedCrops;
         }
     }
 
@@ -51,21 +53,18 @@ public class PlayerToolController : MonoBehaviour
         if (notificationTimer > 0) notificationTimer -= Time.deltaTime;
         if (NPCDialogue.isDialogueActive) return;
 
-        // Sağ Tık Basılı Tutulduğunda Kamerayı Mouse ile Döndür
         if (Input.GetMouseButton(1))
         {
             yaw += Input.GetAxis("Mouse X") * mouseSensitivity;
             pitch -= Input.GetAxis("Mouse Y") * mouseSensitivity;
-            pitch = Mathf.Clamp(pitch, 15f, 65f); // Yerin altına girmesini engeller
+            pitch = Mathf.Clamp(pitch, 15f, 65f);
         }
 
-        // 1-2-3-4 Tuşları ile Alet Seçimi
         if (Input.GetKeyDown(KeyCode.Alpha1)) currentTool = Tool.Hoe;
         if (Input.GetKeyDown(KeyCode.Alpha2)) currentTool = Tool.Seeds;
         if (Input.GetKeyDown(KeyCode.Alpha3)) currentTool = Tool.WateringCan;
         if (Input.GetKeyDown(KeyCode.Alpha4)) currentTool = Tool.Scythe;
 
-        // Mouse Tekerleği ile Alet Değiştirme
         float scroll = Input.GetAxis("Mouse ScrollWheel");
         if (scroll != 0f)
         {
@@ -88,25 +87,17 @@ public class PlayerToolController : MonoBehaviour
         }
     }
 
-    public bool UseEnergy(int amount)
-    {
-        if (currentEnergy < amount)
-        {
-            ShowNotification("Çok yoruldun! [U] tuşuna basıp uyu.");
-            return false;
-        }
-        currentEnergy -= amount;
-        return true;
-    }
-
-    public void RestoreEnergy()
-    {
-        currentEnergy = maxEnergy;
-    }
-
     public void AddHarvestedCrop()
     {
-        harvestedCrops++;
+        if (GameManager.Instance != null)
+        {
+            GameManager.Instance.AddCrop(1);
+            harvestedCrops = GameManager.Instance.harvestedCrops;
+        }
+        else
+        {
+            harvestedCrops++;
+        }
         ShowNotification("+1 Ekin Hasat Edildi!");
     }
 
@@ -120,21 +111,22 @@ public class PlayerToolController : MonoBehaviour
     {
         if (NPCDialogue.isDialogueActive) return;
 
+        int displayCrops = GameManager.Instance != null ? GameManager.Instance.harvestedCrops : harvestedCrops;
+        int displayDay = GameManager.Instance != null ? GameManager.Instance.currentDay : (DayNightCycle.Instance != null ? DayNightCycle.Instance.currentDay : 1);
+
         GUIStyle boxStyle = new GUIStyle(GUI.skin.box);
         boxStyle.fontSize = 15;
         boxStyle.richText = true;
         boxStyle.normal.textColor = Color.white;
 
-        // Sol Üst Bilgi Paneli
+        // Sol Üst Bilgi Paneli (Enerji satırı kaldırıldı, kutu daraltıldı)
         GUI.backgroundColor = new Color(0.1f, 0.1f, 0.15f, 0.9f);
-        GUI.Box(new Rect(15, 15, 310, 140), "", boxStyle);
-        GUI.Label(new Rect(25, 22, 290, 25), $"<b>Gün:</b> {(DayNightCycle.Instance != null ? DayNightCycle.Instance.currentDay : 1)}   |   <b>Saat:</b> {(DayNightCycle.Instance != null ? DayNightCycle.Instance.GetTimeString() : "06:00")}", boxStyle);
-        GUI.Label(new Rect(25, 47, 290, 25), $"<b>Toplanan Ekin:</b> <color=#90EE90>{harvestedCrops}</color>", boxStyle);
-        GUI.Label(new Rect(25, 72, 290, 25), $"<b>Enerji:</b> <color=#FFD700>{currentEnergy} / {maxEnergy}</color>", boxStyle);
-        GUI.Label(new Rect(25, 97, 290, 25), "<size=13><color=#CCCCCC><i>[U]: Uyu (Yeni Gün) | [Sağ Tık]: Kamera</i></color></size>", boxStyle);
-        GUI.Label(new Rect(25, 118, 290, 25), "<size=13><color=#CCCCCC><i>[Sol Tık]: Seçili Aleti Kullan</i></color></size>", boxStyle);
+        GUI.Box(new Rect(15, 15, 310, 115), "", boxStyle);
+        GUI.Label(new Rect(25, 22, 290, 25), $"<b>Gün:</b> {displayDay}   |   <b>Saat:</b> {(DayNightCycle.Instance != null ? DayNightCycle.Instance.GetTimeString() : "06:00")}", boxStyle);
+        GUI.Label(new Rect(25, 47, 290, 25), $"<b>Toplanan Ekin:</b> <color=#90EE90>{displayCrops}</color>", boxStyle);
+        GUI.Label(new Rect(25, 72, 290, 25), "<size=13><color=#CCCCCC><i>[U]: Uyu (Yeni Gün) | [Sağ Tık]: Kamera</i></color></size>", boxStyle);
+        GUI.Label(new Rect(25, 93, 290, 25), "<size=13><color=#CCCCCC><i>[Sol Tık]: Seçili Aleti Kullan</i></color></size>", boxStyle);
 
-        // Ekran Ortasında Yüzen Bildirim
         if (notificationTimer > 0)
         {
             GUIStyle notifStyle = new GUIStyle(GUI.skin.box);
@@ -147,7 +139,6 @@ public class PlayerToolController : MonoBehaviour
             GUI.Box(new Rect((Screen.width - 360) / 2f, 80, 360, 40), notificationText, notifStyle);
         }
 
-        // Alt Orta Stardew Valley Hotbar
         string[] toolNames = { "1: Çapa", "2: Tohum", "3: Sulama Kabı", "4: Orak (Hasat)" };
         float totalWidth = 520;
         float startX = (Screen.width - totalWidth) / 2f;

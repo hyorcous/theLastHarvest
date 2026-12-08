@@ -572,8 +572,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 200, y: 50}
+  m_AnchoredPosition: {x: 5.5494, y: 3.2994022}
+  m_SizeDelta: {x: 1835.2659, y: 84.9769}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1029705923
 MonoBehaviour:
@@ -604,8 +604,8 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
-  m_fontColor: {r: 1, g: 1, b: 1, a: 1}
+    rgba: 4278650631
+  m_fontColor: {r: 0.028301895, g: 0.026566401, b: 0.026566401, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:
@@ -794,7 +794,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::IntroCutscene
   panelImage: {fileID: 1874526265}
-  subtitleText: {fileID: 0}
+  subtitleText: {fileID: 1029705923}
   storyPanels:
   - {fileID: -1616535345479778614, guid: bc9b4d3fc5c0b1d45aa7ebb3fc48ade4, type: 3}
   - {fileID: 1035086816, guid: bc9b4d3fc5c0b1d45aa7ebb3fc48ade4, type: 3}
@@ -809,6 +809,14 @@ MonoBehaviour:
   - {fileID: -1401829027, guid: bc9b4d3fc5c0b1d45aa7ebb3fc48ade4, type: 3}
   - {fileID: 946625611, guid: bc9b4d3fc5c0b1d45aa7ebb3fc48ade4, type: 3}
   subtitles:
+  - "D\xFCnyan\u0131n sonu geliyordu. Mah\u015Ferin d\xF6rt atl\u0131s\u0131; Hastal\u0131k, K\u0131tl\u0131k, Sava\u015F ve \xD6l\xFCm, k\u0131yameti getirmek i\xE7in yola \xE7\u0131kt\u0131."
+  - "\xD6nce hastal\u0131k \u015Fehirleri k\u0131r\u0131p ge\xE7irdi, ard\u0131ndan k\u0131tl\u0131k ve sava\u015F geldi. En sonunda insanl\u0131\u011F\u0131 silmek i\xE7in \"\xD6l\xFCm\" d\xFCnyaya ad\u0131m\u0131n\u0131 att\u0131."
+  - "Ad\u0131m\u0131n\u0131 att\u0131\u011F\u0131 yerde, bir aya\u011F\u0131 olmayan siyah bir kedi kocaman g\xF6zleriyle ona bak\u0131yordu."
+  - 
+  - 
+  - 
+  - 
+  - 
   - 
   - 
   - 

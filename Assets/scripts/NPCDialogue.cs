@@ -29,9 +29,13 @@ public class NPCDialogue : MonoBehaviour
         if (player == null) player = GameObject.Find("Mobile_FreeSample_male_1");
         if (player != null) playerTransform = player.transform;
 
+        // Sadece daha önce konuşulmadıysa otomatik başlat
         if (triggerOnGameStart)
         {
-            StartDialogue();
+            if (GameManager.Instance == null || !GameManager.Instance.hasTalkedToKeeperDay1)
+            {
+                StartDialogue();
+            }
         }
     }
 
@@ -65,6 +69,12 @@ public class NPCDialogue : MonoBehaviour
         if (currentLine >= dialogueLines.Length)
         {
             isDialogueActive = false;
+
+            // Açılış diyaloğu bitti olarak işaretle
+            if (triggerOnGameStart && GameManager.Instance != null)
+            {
+                GameManager.Instance.hasTalkedToKeeperDay1 = true;
+            }
         }
     }
 
