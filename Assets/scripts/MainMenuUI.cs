@@ -5,7 +5,7 @@ public class MainMenuUI : MonoBehaviour
 {
     public void OnNewGameClicked()
     {
-        SceneManager.LoadScene("FarmScene");
+        SceneManager.LoadScene("IntroScene");
     }
 
     public void OnLoadClicked()
