@@ -8,6 +8,7 @@ public class DayNightCycle : MonoBehaviour
     public float dayDurationInSeconds = 120f;
     [Range(0f, 1f)] public float timeOfDay = 0.25f;
     public int currentDay = 1;
+    [Range(0f, 1f)] public float minSleepTime = 0.75f; // 0.75 = 18:00
 
     void Awake()
     {
@@ -43,7 +44,17 @@ public class DayNightCycle : MonoBehaviour
 
         if (Input.GetKeyDown(KeyCode.U))
         {
-            AdvanceToNextDay();
+            if (timeOfDay >= minSleepTime)
+            {
+                AdvanceToNextDay();
+            }
+            else
+            {
+                if (PlayerToolController.Instance != null)
+                {
+                    PlayerToolController.Instance.ShowNotification("Uyumak için henüz çok erken! (18:00'den sonra uyuyabilirsin)");
+                }
+            }
         }
 
         UpdateLighting();

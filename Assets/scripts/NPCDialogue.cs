@@ -4,6 +4,7 @@ public class NPCDialogue : MonoBehaviour
 {
     public static bool isDialogueActive = false;
 
+    [Header("1. Gün Açılış Diyaloğu")]
     [TextArea(2, 5)]
     public string[] dialogueLines = new string[]
     {
@@ -19,9 +20,22 @@ public class NPCDialogue : MonoBehaviour
         "<b>Eski Fener Bekçisi:</b>\n\n— Al, bunlar tohumların. İstediğin zaman ekmeye başla. Su kovası da evin yanında duruyor, benim hayvanlarla ilgilenmem lazım. Bir şey olursa ahırda olacağım.\n\n<color=#FFD700><i>[İpucu: 1-Çapa | 2-Tohum | 3-Sulama | 4-Hasat (Sol Tık) | U-Uyu (Ertesi Gün)]</i></color>"
     };
 
+    [Header("2. Gün Hasat Sonrası Diyaloğu")]
+    [TextArea(2, 5)]
+    public string[] day2QuestLines = new string[]
+    {
+        "<b>Ölüm:</b>\n\n— Ekinler oldu.",
+        "<b>Eski Fener Bekçisi:</b>\n\n— Eline sağlık. Bunları bizim için değil, kasabadaki bir aile için yetiştirdik. Evleri kasaba meydanının hemen ilerisinde. Bunları onlara götürür müsün?",
+        "<b>Ölüm:</b>\n\n— Götürürüm."
+    };
+
+    private string[] activeLines;
     private int currentLine = 0;
+    private bool isPlayingDay2Quest = false;
+
     public bool triggerOnGameStart = true;
     private Transform playerTransform;
+    private bool isPlayerNear = false;
 
     void Start()
     {
@@ -29,36 +43,52 @@ public class NPCDialogue : MonoBehaviour
         if (player == null) player = GameObject.Find("Mobile_FreeSample_male_1");
         if (player != null) playerTransform = player.transform;
 
-        // Sadece daha önce konuşulmadıysa otomatik başlat
         if (triggerOnGameStart)
         {
             if (GameManager.Instance == null || !GameManager.Instance.hasTalkedToKeeperDay1)
             {
-                StartDialogue();
+                StartDialogue(dialogueLines, false);
             }
         }
     }
 
     void Update()
     {
-        if (isDialogueActive)
+        if (isDialogueActive && activeLines != null)
         {
             if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetMouseButtonDown(0))
             {
                 NextLine();
             }
+            return;
         }
-        else if (playerTransform != null && Vector3.Distance(transform.position, playerTransform.position) < 3f)
+
+        if (playerTransform != null)
         {
-            if (Input.GetKeyDown(KeyCode.E))
+            isPlayerNear = Vector3.Distance(transform.position, playerTransform.position) < 3f;
+
+            if (isPlayerNear && Input.GetKeyDown(KeyCode.E))
             {
-                StartDialogue();
+                // 2. gün ekinler toplandıysa kasaba görevini ver
+                if (GameManager.Instance != null &&
+                    GameManager.Instance.currentDay == 2 &&
+                    GameManager.Instance.harvestedCrops >= 3 &&
+                    !GameManager.Instance.hasReceivedDeliveryQuestDay2)
+                {
+                    StartDialogue(day2QuestLines, true);
+                }
+                else
+                {
+                    StartDialogue(dialogueLines, false);
+                }
             }
         }
     }
 
-    public void StartDialogue()
+    public void StartDialogue(string[] lines, bool day2Quest)
     {
+        activeLines = lines;
+        isPlayingDay2Quest = day2Quest;
         isDialogueActive = true;
         currentLine = 0;
     }
@@ -66,36 +96,50 @@ public class NPCDialogue : MonoBehaviour
     void NextLine()
     {
         currentLine++;
-        if (currentLine >= dialogueLines.Length)
+        if (currentLine >= activeLines.Length)
         {
             isDialogueActive = false;
+            activeLines = null;
 
-            // Açılış diyaloğu bitti olarak işaretle
-            if (triggerOnGameStart && GameManager.Instance != null)
+            if (GameManager.Instance != null)
             {
-                GameManager.Instance.hasTalkedToKeeperDay1 = true;
+                if (isPlayingDay2Quest)
+                    GameManager.Instance.hasReceivedDeliveryQuestDay2 = true;
+                else if (triggerOnGameStart)
+                    GameManager.Instance.hasTalkedToKeeperDay1 = true;
             }
         }
     }
 
     void OnGUI()
     {
-        if (!isDialogueActive) return;
+        if (isDialogueActive && activeLines != null)
+        {
+            GUIStyle dialogStyle = new GUIStyle(GUI.skin.box);
+            dialogStyle.fontSize = 18;
+            dialogStyle.wordWrap = true;
+            dialogStyle.richText = true;
+            dialogStyle.alignment = TextAnchor.UpperLeft;
+            dialogStyle.normal.textColor = Color.white;
+            dialogStyle.padding = new RectOffset(25, 25, 20, 20);
 
-        GUIStyle dialogStyle = new GUIStyle(GUI.skin.box);
-        dialogStyle.fontSize = 18;
-        dialogStyle.wordWrap = true;
-        dialogStyle.richText = true;
-        dialogStyle.alignment = TextAnchor.UpperLeft;
-        dialogStyle.normal.textColor = Color.white;
-        dialogStyle.padding = new RectOffset(25, 25, 20, 20);
+            float width = Screen.width * 0.75f;
+            float height = 160f;
+            float x = (Screen.width - width) / 2f;
+            float y = Screen.height - height - 40f;
 
-        float width = Screen.width * 0.75f;
-        float height = 160f;
-        float x = (Screen.width - width) / 2f;
-        float y = Screen.height - height - 40f;
+            GUI.backgroundColor = new Color(0.08f, 0.08f, 0.12f, 0.95f);
+            GUI.Box(new Rect(x, y, width, height), $"{activeLines[currentLine]}\n\n<size=13><color=#AAAAAA><i>[Sol Tık veya Boşluk ile devam et...]</i></color></size>", dialogStyle);
+        }
+        else if (isPlayerNear && !isDialogueActive)
+        {
+            GUIStyle promptStyle = new GUIStyle(GUI.skin.box);
+            promptStyle.fontSize = 15;
+            promptStyle.alignment = TextAnchor.MiddleCenter;
+            promptStyle.normal.textColor = Color.white;
 
-        GUI.backgroundColor = new Color(0.08f, 0.08f, 0.12f, 0.95f);
-        GUI.Box(new Rect(x, y, width, height), $"{dialogueLines[currentLine]}\n\n<size=13><color=#AAAAAA><i>[Sol Tık veya Boşluk ile devam et...]</i></color></size>", dialogStyle);
+            GUI.backgroundColor = new Color(0f, 0f, 0f, 0.85f);
+            GUI.Box(new Rect((Screen.width - 240) / 2f, Screen.height - 130, 240, 35), "<b>[E] Eski Fener Bekçisi</b>", promptStyle);
+        }
     }
 }
