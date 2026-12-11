@@ -3,20 +3,50 @@ using UnityEngine.SceneManagement;
 
 public class MainMenuUI : MonoBehaviour
 {
+    public GameObject storyboardPanel;
+    private bool isShowingStoryboard = false;
+
+    void Start()
+    {
+        if (storyboardPanel != null)
+            storyboardPanel.SetActive(false);
+    }
+
+    void Update()
+    {
+        if (isShowingStoryboard && (Input.GetMouseButtonDown(0) || Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return)))
+        {
+            StartFarmScene();
+        }
+    }
+
     public void OnNewGameClicked()
     {
-        SceneManager.LoadScene("SampleScene");
+        NPCDialogue.hasIntroPlayed = false;
+
+        if (storyboardPanel != null)
+        {
+            storyboardPanel.SetActive(true);
+            isShowingStoryboard = true;
+        }
+        else
+        {
+            StartFarmScene();
+        }
+    }
+
+    public void StartFarmScene()
+    {
+        SceneManager.LoadScene("FarmScene");
     }
 
     public void OnLoadClicked()
     {
-        // Kayıt sistemi eklendiğinde burada yükleme yapılacak
         Debug.Log("Kayıtlı oyun yükleniyor... (Yakında)");
     }
 
     public void OnSettingsClicked()
     {
-        // Ayarlar paneli eklendiğinde burada açılacak
         Debug.Log("Ayarlar açılıyor... (Yakında)");
     }
 

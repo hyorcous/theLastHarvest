@@ -3,6 +3,17 @@ using UnityEngine;
 public class NPCDialogue : MonoBehaviour
 {
     public static bool isDialogueActive = false;
+    public static bool hasIntroPlayed = false;
+
+    [Header("Konuşmacı 2D Portreleri")]
+    public Texture2D keeperPortrait; // Eski Fener Bekçisi çizimi (Solda çıkar)
+    public Texture2D deathPortrait;  // Ölüm çizimi (Sağda çıkar)
+    [Range(-200f, 150f)]
+    public float keeperOffsetX = -30f; // Küçülttükçe Bekçi daha sola gider
+    [Range(-200f, 150f)]
+    public float deathOffsetX = 10f;   // Ölüm'ün sağ kenara uzaklığı
+    [Range(0.25f, 0.85f)]
+    public float portraitHeightRatio = 0.55f; // Ekran yüksekliğine göre portre boyutu
 
     [TextArea(2, 5)]
     public string[] dialogueLines = new string[]
@@ -23,14 +34,27 @@ public class NPCDialogue : MonoBehaviour
     public bool triggerOnGameStart = true;
     private Transform playerTransform;
 
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics()
+    {
+        isDialogueActive = false;
+        hasIntroPlayed = false;
+    }
+
+    void Awake()
+    {
+        isDialogueActive = false;
+    }
+
     void Start()
     {
         GameObject player = GameObject.FindWithTag("Player");
         if (player == null) player = GameObject.Find("Mobile_FreeSample_male_1");
         if (player != null) playerTransform = player.transform;
 
-        if (triggerOnGameStart)
+        if (triggerOnGameStart && !hasIntroPlayed)
         {
+            hasIntroPlayed = true;
             StartDialogue();
         }
     }
@@ -72,6 +96,36 @@ public class NPCDialogue : MonoBehaviour
     {
         if (!isDialogueActive) return;
 
+        string line = dialogueLines[currentLine];
+        Texture2D activePortrait = null;
+        bool drawOnRight = false;
+
+        if (line.Contains("Eski Fener Bekçisi"))
+        {
+            activePortrait = keeperPortrait;
+            drawOnRight = false;
+        }
+        else if (line.Contains("Ölüm"))
+        {
+            activePortrait = deathPortrait;
+            drawOnRight = true;
+        }
+
+        // 1. ÖNCE PORTREYİ ÇİZ (Diyalog kutusunun arkasında kalır)
+        if (activePortrait != null)
+        {
+            float portraitHeight = Screen.height * portraitHeightRatio;
+            float aspect = (float)activePortrait.width / activePortrait.height;
+            float portraitWidth = portraitHeight * aspect;
+
+            float portraitX = drawOnRight ? (Screen.width - portraitWidth - deathOffsetX) : keeperOffsetX;
+            float portraitY = Screen.height - portraitHeight;
+
+            GUI.color = Color.white;
+            GUI.DrawTexture(new Rect(portraitX, portraitY, portraitWidth, portraitHeight), activePortrait, ScaleMode.ScaleToFit, true);
+        }
+
+        // 2. SONRA DİYALOG KUTUSUNU ÇİZ (Portrenin önüne gelir)
         GUIStyle dialogStyle = new GUIStyle(GUI.skin.box);
         dialogStyle.fontSize = 18;
         dialogStyle.wordWrap = true;
@@ -83,9 +137,11 @@ public class NPCDialogue : MonoBehaviour
         float width = Screen.width * 0.75f;
         float height = 160f;
         float x = (Screen.width - width) / 2f;
-        float y = Screen.height - height - 40f;
+        float y = Screen.height - height - 30f;
 
         GUI.backgroundColor = new Color(0.08f, 0.08f, 0.12f, 0.95f);
-        GUI.Box(new Rect(x, y, width, height), $"{dialogueLines[currentLine]}\n\n<size=13><color=#AAAAAA><i>[Sol Tık veya Boşluk ile devam et...]</i></color></size>", dialogStyle);
+        GUI.Box(new Rect(x, y, width, height), $"{line}\n\n<size=13><color=#AAAAAA><i>[Sol Tık veya Boşluk ile devam et...]</i></color></size>", dialogStyle);
+
+        GUI.backgroundColor = Color.white;
     }
 }
