@@ -69,17 +69,45 @@ public class NPCDialogue : MonoBehaviour
 
             if (isPlayerNear && Input.GetKeyDown(KeyCode.E))
             {
-                // 2. gün ekinler toplandıysa kasaba görevini ver
-                if (GameManager.Instance != null &&
-                    GameManager.Instance.currentDay == 2 &&
-                    GameManager.Instance.harvestedCrops >= 3 &&
-                    !GameManager.Instance.hasReceivedDeliveryQuestDay2)
+                if (GameManager.Instance == null)
+                {
+                    StartDialogue(dialogueLines, false);
+                    return;
+                }
+
+                // 1. Gün açılışı henüz yapılmadıysa
+                if (!GameManager.Instance.hasTalkedToKeeperDay1)
+                {
+                    StartDialogue(dialogueLines, false);
+                }
+                // 2. gün veya sonrasında ekinler toplandıysa kasaba görevini ver
+                else if (GameManager.Instance.currentDay >= 2 &&
+                         GameManager.Instance.harvestedCrops >= 3 &&
+                         !GameManager.Instance.hasReceivedDeliveryQuestDay2)
                 {
                     StartDialogue(day2QuestLines, true);
                 }
+                // Görev alındı ama henüz teslim edilmediyse
+                else if (GameManager.Instance.hasReceivedDeliveryQuestDay2 &&
+                         !GameManager.Instance.hasDeliveredPumpkins)
+                {
+                    StartDialogue(new string[] {
+                        "<b>Eski Fener Bekçisi:</b>\n\n— Balkabaklarını kasaba meydanının hemen ilerisindeki eve götürmeyi unutma."
+                    }, false);
+                }
+                // Teslimat yapıldıysa
+                else if (GameManager.Instance.hasDeliveredPumpkins)
+                {
+                    StartDialogue(new string[] {
+                        "<b>Eski Fener Bekçisi:</b>\n\n— Eline sağlık, aile çok sevinmiştir. Bugünlük işimiz bitti, istersen dinlenebilirsin."
+                    }, false);
+                }
+                // Diğer durumlar (1. gün iş yaparken vb.)
                 else
                 {
-                    StartDialogue(dialogueLines, false);
+                    StartDialogue(new string[] {
+                        "<b>Eski Fener Bekçisi:</b>\n\n— İşler nasıl gidiyor? Tarlayı sulamayı unutma."
+                    }, false);
                 }
             }
         }

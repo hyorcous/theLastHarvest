@@ -39,14 +39,14 @@ public class DayNightCycle : MonoBehaviour
 
         if (timeOfDay >= 1f)
         {
-            AdvanceToNextDay();
+            TriggerSleep();
         }
 
         if (Input.GetKeyDown(KeyCode.U))
         {
             if (timeOfDay >= minSleepTime)
             {
-                AdvanceToNextDay();
+                TriggerSleep();
             }
             else
             {
@@ -58,6 +58,18 @@ public class DayNightCycle : MonoBehaviour
         }
 
         UpdateLighting();
+    }
+
+    void TriggerSleep()
+    {
+        if (SleepDreamManager.Instance != null)
+        {
+            SleepDreamManager.Instance.StartSleepSequence(currentDay, AdvanceToNextDay);
+        }
+        else
+        {
+            AdvanceToNextDay();
+        }
     }
 
     public void AdvanceToNextDay()
