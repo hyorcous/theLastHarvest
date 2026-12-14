@@ -13,8 +13,9 @@ public class GameManager : MonoBehaviour
     public bool hasTalkedToKeeperDay1 = false;        // 1. Gün giriþ diyaloðu bitti mi?
     public bool hasReceivedDeliveryQuestDay2 = false; // 2. Gün Bekçi kasaba görevini verdi mi?
     public bool hasDeliveredPumpkins = false;         // 2. Gün balkabaklarý Anneye verildi mi?
-    public bool hasGuidedGirlSpirit = false;          // 3. Gün kýzýn ruhu uðurlandý mý?
-    public bool hasStartedCarnival = false;           // 4. Gün mýsýrlar restorana verildi mi?
+    public bool hasReceivedWheatQuestDay3 = false;    // 3. Gün Bekçi buðday görevini verdi mi?
+    public bool hasResolvedFlourArgument = false;     // 3. Gün un tartýþmasý çözüldü mü?
+    public bool hasStartedCarnival = false;           // 4. Gün mýsýrlar karnavala verildi mi?
 
     void Awake()
     {
@@ -78,19 +79,28 @@ public class GameManager : MonoBehaviour
             return "Ekinleri teslim ettin. Çiftliðe dönüp [U] ile uyu.";
         }
 
-        // 3. GÜN
+        // 3. GÜN (Hasat -> Bekçi -> Kasaba / Un Tartýþmasý)
         if (currentDay == 3)
         {
-            if (!hasGuidedGirlSpirit)
-                return "Çiftlik iþleriyle ilgilen ve kasabadaki küçük kýzýn ruhunu uðurla.";
-            return "Günü tamamladýn. Çiftliðe dönüp [U] ile uyu.";
+            if (!hasReceivedWheatQuestDay3)
+            {
+                if (harvestedCrops < 3)
+                    return $"Buðdaylarý yetiþtirip hasat et (4).\nHedef: {harvestedCrops} / 3";
+                else
+                    return "Buðdaylarý topladýn. Çiftlik sahibinin yanýna git [E].";
+            }
+
+            if (!hasResolvedFlourArgument)
+                return "Kasabaya git ve un için tartýþan kasabalýlara buðdaylarý götür.";
+
+            return "Tartýþmayý çözdün. Çiftliðe dönüp [U] ile uyu.";
         }
 
         // 4. GÜN
         if (currentDay == 4)
         {
             if (!hasStartedCarnival)
-                return "Ekinleri topla ve kasabadaki restorana götür.";
+                return "Mýsýrlarý topla ve kasaba meydanýndaki karnaval için götür.";
             return "Tüm görevler tamamlandý!";
         }
 

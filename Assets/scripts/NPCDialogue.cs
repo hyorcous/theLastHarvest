@@ -29,9 +29,18 @@ public class NPCDialogue : MonoBehaviour
         "<b>Ölüm:</b>\n\n— Götürürüm."
     };
 
+    [Header("3. Gün Buğday Görevi Diyaloğu")]
+    [TextArea(2, 5)]
+    public string[] day3QuestLines = new string[]
+    {
+        "<b>Eski Fener Bekçisi:</b>\n\n— Kasabadan haber geldi. Son kalan un yüzünden fırıncıyla bir kasabalı birbirine girmiş.",
+        "<b>Eski Fener Bekçisi:</b>\n\n— Tarladan topladığın buğdayları onlara götürürsen kavga büyümeden biter.",
+        "<b>Ölüm:</b>\n\n— Hemen gidiyorum."
+    };
+
     private string[] activeLines;
     private int currentLine = 0;
-    private bool isPlayingDay2Quest = false;
+    private int activeQuestFlag = 0; // 0: normal, 2: 2. gün görevi, 3: 3. gün görevi
 
     public bool triggerOnGameStart = true;
     private Transform playerTransform;
@@ -47,7 +56,7 @@ public class NPCDialogue : MonoBehaviour
         {
             if (GameManager.Instance == null || !GameManager.Instance.hasTalkedToKeeperDay1)
             {
-                StartDialogue(dialogueLines, false);
+                StartDialogue(dialogueLines, 0);
             }
         }
     }
@@ -71,52 +80,75 @@ public class NPCDialogue : MonoBehaviour
             {
                 if (GameManager.Instance == null)
                 {
-                    StartDialogue(dialogueLines, false);
+                    StartDialogue(dialogueLines, 0);
                     return;
                 }
 
                 // 1. Gün açılışı henüz yapılmadıysa
                 if (!GameManager.Instance.hasTalkedToKeeperDay1)
                 {
-                    StartDialogue(dialogueLines, false);
+                    StartDialogue(dialogueLines, 0);
                 }
-                // 2. gün veya sonrasında ekinler toplandıysa kasaba görevini ver
+                // 2. Gün: Balkabağı görevini ver
                 else if (GameManager.Instance.currentDay >= 2 &&
                          GameManager.Instance.harvestedCrops >= 3 &&
                          !GameManager.Instance.hasReceivedDeliveryQuestDay2)
                 {
-                    StartDialogue(day2QuestLines, true);
+                    StartDialogue(day2QuestLines, 2);
                 }
-                // Görev alındı ama henüz teslim edilmediyse
+                // 2. Gün: Görev alındı ama henüz teslim edilmediyse
                 else if (GameManager.Instance.hasReceivedDeliveryQuestDay2 &&
                          !GameManager.Instance.hasDeliveredPumpkins)
                 {
                     StartDialogue(new string[] {
                         "<b>Eski Fener Bekçisi:</b>\n\n— Balkabaklarını kasaba meydanının hemen ilerisindeki eve götürmeyi unutma."
-                    }, false);
+                    }, 0);
                 }
-                // Teslimat yapıldıysa
-                else if (GameManager.Instance.hasDeliveredPumpkins)
+                // 3. Gün: Buğday görevini ver
+                else if (GameManager.Instance.currentDay >= 3 &&
+                         GameManager.Instance.hasDeliveredPumpkins &&
+                         GameManager.Instance.harvestedCrops >= 3 &&
+                         !GameManager.Instance.hasReceivedWheatQuestDay3)
+                {
+                    StartDialogue(day3QuestLines, 3);
+                }
+                // 3. Gün: Buğday görevi alındı ama henüz teslim edilmediyse
+                else if (GameManager.Instance.hasReceivedWheatQuestDay3 &&
+                         !GameManager.Instance.hasResolvedFlourArgument)
+                {
+                    StartDialogue(new string[] {
+                        "<b>Eski Fener Bekçisi:</b>\n\n— Buğdayları kasaba meydanında tartışan fırıncı ile kasabalıya götür."
+                    }, 0);
+                }
+                // 3. Gün: Tartışma çözüldüyse
+                else if (GameManager.Instance.hasResolvedFlourArgument)
+                {
+                    StartDialogue(new string[] {
+                        "<b>Eski Fener Bekçisi:</b>\n\n— Eline sağlık, kasabada uzun zamandır ilk kez kavga yerine ekmek kokusu var. Dinlenebilirsin."
+                    }, 0);
+                }
+                // 2. Gün: Teslimat yapıldıysa
+                else if (GameManager.Instance.hasDeliveredPumpkins && GameManager.Instance.currentDay == 2)
                 {
                     StartDialogue(new string[] {
                         "<b>Eski Fener Bekçisi:</b>\n\n— Eline sağlık, aile çok sevinmiştir. Bugünlük işimiz bitti, istersen dinlenebilirsin."
-                    }, false);
+                    }, 0);
                 }
-                // Diğer durumlar (1. gün iş yaparken vb.)
+                // Diğer durumlar
                 else
                 {
                     StartDialogue(new string[] {
                         "<b>Eski Fener Bekçisi:</b>\n\n— İşler nasıl gidiyor? Tarlayı sulamayı unutma."
-                    }, false);
+                    }, 0);
                 }
             }
         }
     }
 
-    public void StartDialogue(string[] lines, bool day2Quest)
+    public void StartDialogue(string[] lines, int questFlag)
     {
         activeLines = lines;
-        isPlayingDay2Quest = day2Quest;
+        activeQuestFlag = questFlag;
         isDialogueActive = true;
         currentLine = 0;
     }
@@ -131,11 +163,14 @@ public class NPCDialogue : MonoBehaviour
 
             if (GameManager.Instance != null)
             {
-                if (isPlayingDay2Quest)
+                if (activeQuestFlag == 2)
                     GameManager.Instance.hasReceivedDeliveryQuestDay2 = true;
+                else if (activeQuestFlag == 3)
+                    GameManager.Instance.hasReceivedWheatQuestDay3 = true;
                 else if (triggerOnGameStart)
                     GameManager.Instance.hasTalkedToKeeperDay1 = true;
             }
+            activeQuestFlag = 0;
         }
     }
 
