@@ -52,6 +52,19 @@ public class NPCDialogue : MonoBehaviour
         "<b>Ölüm:</b>\n\n— Hemen gidiyorum."
     };
 
+    [Header("4. Gün Karnaval Diyalogları")]
+    [TextArea(2, 5)]
+    public string[] day4BeforeCarnivalLines = new string[]
+    {
+        "<b>Eski Fener Bekçisi:</b>\n\n— Kasaba meydanında hasat karnavalı hazırlanıyormuş. Son 3 mısırı toplayıp onlara götür, bugün senin günün."
+    };
+
+    [TextArea(2, 5)]
+    public string[] day4AfterCarnivalLines = new string[]
+    {
+        "<b>Eski Fener Bekçisi:</b>\n\n— Kasaba sonunda yeniden gülümsüyor. Her şey için teşekkürler dostum."
+    };
+
     private string[] activeLines;
     private int currentLine = 0;
     private int activeQuestFlag = 0; // 0: normal, 2: 2. gün görevi, 3: 3. gün görevi
@@ -102,6 +115,14 @@ public class NPCDialogue : MonoBehaviour
                 if (!GameManager.Instance.hasTalkedToKeeperDay1)
                 {
                     StartDialogue(dialogueLines, 0);
+                }
+                // 4. Gün: Karnaval yönlendirmesi ve final sonrası
+                else if (GameManager.Instance.currentDay >= 4)
+                {
+                    if (!GameManager.Instance.hasStartedCarnival)
+                        StartDialogue(day4BeforeCarnivalLines, 0);
+                    else
+                        StartDialogue(day4AfterCarnivalLines, 0);
                 }
                 // 2. Gün: Balkabağı görevini ver
                 else if (GameManager.Instance.currentDay >= 2 &&
