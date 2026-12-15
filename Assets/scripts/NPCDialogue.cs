@@ -1,8 +1,22 @@
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 public class NPCDialogue : MonoBehaviour
 {
     public static bool isDialogueActive = false;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    static void InitSceneReset()
+    {
+        isDialogueActive = false;
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+        SceneManager.sceneLoaded += OnSceneLoaded;
+    }
+
+    static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        isDialogueActive = false;
+    }
 
     [Header("1. Gün Açılış Diyaloğu")]
     [TextArea(2, 5)]
