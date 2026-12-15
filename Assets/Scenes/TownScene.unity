@@ -2569,12 +2569,12 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1477670614}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 17.494, y: 0.83, z: 4.06}
-  m_LocalScale: {x: 0.31, y: 0.64, z: 0.32}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0.073999405, y: 0.32999998, z: -0.40235907}
+  m_LocalScale: {x: 0.31, y: 0.64, z: 0.17637657}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 0}
+  m_Father: {fileID: 1654187535}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1528921517
 GameObject:
@@ -2943,6 +2943,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6815c0470ad6fc049a0181b60c9121e6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FlourArgumentNPC
+  appearOnDay: 3
+  hideOnDay4: 0
   npcGroupName: "Tart\u0131\u015Fan Kasabal\u0131lar"
   interactDistance: 3.5
   requiredWheatCount: 3
@@ -2970,7 +2972,9 @@ Transform:
   m_LocalPosition: {x: 17.42, y: 0.5, z: 4.79}
   m_LocalScale: {x: 1, y: 1, z: 1.8143}
   m_ConstrainProportionsScale: 0
-  m_Children: []
+  m_Children:
+  - {fileID: 1477670618}
+  - {fileID: 1846215837}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1694526532
@@ -3471,12 +3475,12 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1846215833}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 17.494, y: 0.83, z: 5.18272}
-  m_LocalScale: {x: 0.31, y: 0.64, z: 0.32}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0.073999405, y: 0.32999998, z: 0.21645828}
+  m_LocalScale: {x: 0.31, y: 0.64, z: 0.17637657}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 0}
+  m_Father: {fileID: 1654187535}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &2120141542
 GameObject:
@@ -3632,8 +3636,6 @@ SceneRoots:
   - {fileID: 1279152624}
   - {fileID: 1120858107}
   - {fileID: 607453978}
-  - {fileID: 1846215837}
-  - {fileID: 1477670618}
   - {fileID: 1654187535}
   - {fileID: 195158843}
   - {fileID: 2120141543}

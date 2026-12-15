@@ -2,6 +2,11 @@ using UnityEngine;
 
 public class FlourArgumentNPC : MonoBehaviour
 {
+    [Header("Görünme Günü Ayarý")]
+    public int appearOnDay = 3;
+    [Tooltip("4. gün karnaval için bu karakterleri farklý yere koyacaksan iþaretle")]
+    public bool hideOnDay4 = false;
+
     [Header("Etkileþim Ayarlarý")]
     public string npcGroupName = "Tartýþan Kasabalýlar";
     public float interactDistance = 3.5f;
@@ -40,16 +45,30 @@ public class FlourArgumentNPC : MonoBehaviour
     private string[] activeLines;
     private int currentLine = 0;
     private bool isResolvingNow = false;
+    private bool isCurrentlyVisible = true;
 
     void Start()
     {
         GameObject player = GameObject.FindWithTag("Player");
         if (player == null) player = GameObject.Find("Mobile_FreeSample_male_1");
         if (player != null) playerTransform = player.transform;
+
+        UpdateVisibility(true);
     }
 
     void Update()
     {
+        if (!isTalking)
+        {
+            UpdateVisibility(false);
+        }
+
+        if (!isCurrentlyVisible)
+        {
+            isPlayerNear = false;
+            return;
+        }
+
         if (isTalking && activeLines != null)
         {
             if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetMouseButtonDown(0))
@@ -71,6 +90,35 @@ public class FlourArgumentNPC : MonoBehaviour
         {
             StartInteraction();
         }
+    }
+
+    bool ShouldBeVisible()
+    {
+        if (GameManager.Instance == null) return true; // TownScene tek baþýna açýldýðýnda test için görünür kalsýn
+
+        int day = GameManager.Instance.currentDay;
+        if (day < appearOnDay) return false;
+        if (hideOnDay4 && day >= 4) return false;
+        return true;
+    }
+
+    void UpdateVisibility(bool force)
+    {
+        bool targetVisible = ShouldBeVisible();
+        if (!force && isCurrentlyVisible == targetVisible) return;
+
+        isCurrentlyVisible = targetVisible;
+
+        foreach (Transform child in transform)
+        {
+            child.gameObject.SetActive(targetVisible);
+        }
+
+        Renderer rootRenderer = GetComponent<Renderer>();
+        if (rootRenderer != null) rootRenderer.enabled = targetVisible;
+
+        Collider rootCollider = GetComponent<Collider>();
+        if (rootCollider != null) rootCollider.enabled = targetVisible;
     }
 
     void StartInteraction()
@@ -115,6 +163,8 @@ public class FlourArgumentNPC : MonoBehaviour
 
     void OnGUI()
     {
+        if (!isCurrentlyVisible) return;
+
         if (isTalking && activeLines != null && currentLine < activeLines.Length)
         {
             GUIStyle dialogStyle = new GUIStyle(GUI.skin.box);
