@@ -233,6 +233,37 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 44691407}
   m_Mesh: {fileID: 10206, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &80729709
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 80729710}
+  m_Layer: 0
+  m_Name: FarmHouseExitSpawn
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &80729710
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 80729709}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 10.39, y: 0, z: 5.3372}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &146655562
 GameObject:
   m_ObjectHideFlags: 0
@@ -268,7 +299,8 @@ MonoBehaviour:
   hasTalkedToKeeperDay1: 0
   hasReceivedDeliveryQuestDay2: 0
   hasDeliveredPumpkins: 0
-  hasGuidedGirlSpirit: 0
+  hasReceivedWheatQuestDay3: 0
+  hasResolvedFlourArgument: 0
   hasStartedCarnival: 0
 --- !u!4 &146655564
 Transform:
@@ -1843,6 +1875,138 @@ Transform:
   - {fileID: 2081534308}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1509714918
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1509714923}
+  - component: {fileID: 1509714922}
+  - component: {fileID: 1509714921}
+  - component: {fileID: 1509714920}
+  - component: {fileID: 1509714919}
+  m_Layer: 0
+  m_Name: Cube
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1509714919
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1509714918}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0f50ccd054444f74681e23414b73fb44, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SceneDoor
+  doorID: MotherHouseDoor
+  targetSceneName: PlayerRoomScene
+  promptText: '[E] Eve Gir'
+  interactDistance: 3
+  arrivalSpawnPoint: {fileID: 80729710}
+  lockOnDay1: 0
+  lockedMessage: 
+--- !u!65 &1509714920
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1509714918}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1, y: 1, z: 1}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!23 &1509714921
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1509714918}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!33 &1509714922
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1509714918}
+  m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!4 &1509714923
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1509714918}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 10.44, y: 1.47, z: 5.3372}
+  m_LocalScale: {x: 1.79, y: 3, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1511212850
 GameObject:
   m_ObjectHideFlags: 0
@@ -1890,6 +2054,14 @@ MonoBehaviour:
   - "<b>\xD6l\xFCm:</b>\n\n\u2014 Ekinler oldu."
   - "<b>Eski Fener Bek\xE7isi:</b>\n\n\u2014 Eline sa\u011Fl\u0131k. Bunlar\u0131 bizim i\xE7in de\u011Fil, kasabadaki bir aile i\xE7in yeti\u015Ftirdik. Evleri kasaba meydan\u0131n\u0131n hemen ilerisinde. Bunlar\u0131 onlara g\xF6t\xFCr\xFCr m\xFCs\xFCn?"
   - "<b>\xD6l\xFCm:</b>\n\n\u2014 G\xF6t\xFCr\xFCr\xFCm."
+  day3QuestLines:
+  - "<b>Eski Fener Bek\xE7isi:</b>\n\n\u2014 Kasabadan haber geldi. Son kalan un y\xFCz\xFCnden f\u0131r\u0131nc\u0131yla bir kasabal\u0131 birbirine girmi\u015F."
+  - "<b>Eski Fener Bek\xE7isi:</b>\n\n\u2014 Tarladan toplad\u0131\u011F\u0131n bu\u011Fdaylar\u0131 onlara g\xF6t\xFCr\xFCrsen kavga b\xFCy\xFCmeden biter."
+  - "<b>\xD6l\xFCm:</b>\n\n\u2014 Hemen gidiyorum."
+  day4BeforeCarnivalLines:
+  - "<b>Eski Fener Bek\xE7isi:</b>\n\n\u2014 Kasaba meydan\u0131nda hasat karnaval\u0131 haz\u0131rlan\u0131yormu\u015F. Son 3 m\u0131s\u0131r\u0131 toplay\u0131p onlara g\xF6t\xFCr, bug\xFCn senin g\xFCn\xFCn."
+  day4AfterCarnivalLines:
+  - "<b>Eski Fener Bek\xE7isi:</b>\n\n\u2014 Kasaba sonunda yeniden g\xFCl\xFCms\xFCyor. Her \u015Fey i\xE7in te\u015Fekk\xFCrler dostum."
   triggerOnGameStart: 1
 --- !u!135 &1511212852
 SphereCollider:
@@ -2020,6 +2192,7 @@ MonoBehaviour:
   timeOfDay: 0.25
   currentDay: 1
   minSleepTime: 0.75
+  allowSleepWithKey: 0
 --- !u!114 &1645570770
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3231,3 +3404,5 @@ SceneRoots:
   - {fileID: 1850686558}
   - {fileID: 1897755911}
   - {fileID: 910281374}
+  - {fileID: 1509714923}
+  - {fileID: 80729710}

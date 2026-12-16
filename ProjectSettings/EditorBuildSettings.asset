@@ -20,5 +20,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/HouseInteriorScene.unity
     guid: b17d1e693b90ba146ba395881bb318c7
+  - enabled: 1
+    path: Assets/Scenes/PlayerRoomScene.unity
+    guid: 144070279e2597e45a4286ebce89bc58
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

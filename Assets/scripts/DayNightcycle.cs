@@ -9,6 +9,7 @@ public class DayNightCycle : MonoBehaviour
     [Range(0f, 1f)] public float timeOfDay = 0.25f;
     public int currentDay = 1;
     [Range(0f, 1f)] public float minSleepTime = 0.75f; // 0.75 = 18:00
+    public bool allowSleepWithKey = false; // Kapalıyken sadece odadaki yataktan uyunur
 
     void Awake()
     {
@@ -44,7 +45,14 @@ public class DayNightCycle : MonoBehaviour
 
         if (Input.GetKeyDown(KeyCode.U))
         {
-            if (timeOfDay >= minSleepTime)
+            if (!allowSleepWithKey)
+            {
+                if (PlayerToolController.Instance != null)
+                {
+                    PlayerToolController.Instance.ShowNotification("Uyumak için çiftlik evindeki odana git!");
+                }
+            }
+            else if (timeOfDay >= minSleepTime)
             {
                 TriggerSleep();
             }
@@ -82,9 +90,12 @@ public class DayNightCycle : MonoBehaviour
             GameManager.Instance.NextDay();
         }
 
-        foreach (SoilTile tile in SoilTile.allTiles)
+        if (SoilTile.allTiles != null)
         {
-            tile.OnNewDay();
+            foreach (SoilTile tile in SoilTile.allTiles)
+            {
+                if (tile != null) tile.OnNewDay();
+            }
         }
 
         Debug.Log($"Gün {currentDay} başladı! Sulanmış ekinler büyüdü.");
