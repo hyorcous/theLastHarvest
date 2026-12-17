@@ -2,45 +2,45 @@ using UnityEngine;
 
 public class MotherHouseNPC : MonoBehaviour
 {
-    [Header("Etkileşim Ayarları")]
+    [Header("EtkileÅŸim AyarlarÄ±")]
     public string npcName = "Anne";
     public float interactDistance = 3f;
     public int requiredPumpkins = 3;
 
-    [Header("Yataktaki Kız Objesi")]
-    [Tooltip("4. günde kız iyileşip karnavala katıldığında otomatik gizlenir")]
+    [Header("Yataktaki KÄ±z Objesi")]
+    [Tooltip("4. gÃ¼nde kÄ±z iyileÅŸip karnavala katÄ±ldÄ±ÄŸÄ±nda otomatik gizlenir")]
     public GameObject sickGirlInBed;
 
-    [Header("1. Balkabağı Yokken / Görev Öncesi")]
+    [Header("1. BalkabaÄŸÄ± Yokken / GÃ¶rev Ã–ncesi")]
     [TextArea(2, 4)]
     public string[] worriedLines = new string[]
     {
-        "<b>Anne:</b>\n\n— Lütfen sessiz ol... Kızım günlerdir ateşler içinde yatıyor.",
-        "<b>Anne:</b>\n\n— Kıtlıktan beri boğazından sıcak bir lokma geçmedi. Elimizde hiçbir şey kalmadı..."
+        "<b>Anne:</b>\n\nâ€” LÃ¼tfen sessiz ol... KÄ±zÄ±m gÃ¼nlerdir ateÅŸler iÃ§inde yatÄ±yor.",
+        "<b>Anne:</b>\n\nâ€” KÄ±tlÄ±ktan beri boÄŸazÄ±ndan sÄ±cak bir lokma geÃ§medi. Elimizde hiÃ§bir ÅŸey kalmadÄ±..."
     };
 
-    [Header("2. Balkabağı Teslimatı (2. Gün)")]
+    [Header("2. BalkabaÄŸÄ± TeslimatÄ± (2. GÃ¼n)")]
     [TextArea(2, 4)]
     public string[] deliveryLines = new string[]
     {
-        "<b>Anne:</b>\n\n— Bu... bunlar taze balkabağı mı? Eski fener bekçisi mi gönderdi?",
-        "<b>Ölüm:</b>\n\n— Evet. Kızın için.",
-        "<b>Anne:</b>\n\n— <i>(Gözleri dolarak balkabaklarını alır)</i> Sana nasıl teşekkür edeceğimi bilmiyorum... Hemen sıcak bir çorba yapacağım.",
-        "<b>Küçük Kız:</b>\n\n— <i>(Yataktan kısık bir sesle)</i> Anne... çok güzel kokuyor..."
+        "<b>Anne:</b>\n\nâ€” Bu... bunlar taze balkabaÄŸÄ± mÄ±? Eski fener bekÃ§isi mi gÃ¶nderdi?",
+        "<b>Ã–lÃ¼m:</b>\n\nâ€” Evet. KÄ±zÄ±n iÃ§in.",
+        "<b>Anne:</b>\n\nâ€” <i>(GÃ¶zleri dolarak balkabaklarÄ±nÄ± alÄ±r)</i> Sana nasÄ±l teÅŸekkÃ¼r edeceÄŸimi bilmiyorum... Hemen sÄ±cak bir Ã§orba yapacaÄŸÄ±m.",
+        "<b>KÃ¼Ã§Ã¼k KÄ±z:</b>\n\nâ€” <i>(Yataktan kÄ±sÄ±k bir sesle)</i> Anne... Ã§ok gÃ¼zel kokuyor..."
     };
 
-    [Header("3. Teslimat Sonrası (2. ve 3. Gün)")]
+    [Header("3. Teslimat SonrasÄ± (2. ve 3. GÃ¼n)")]
     [TextArea(2, 4)]
     public string[] afterDeliveryLines = new string[]
     {
-        "<b>Anne:</b>\n\n— Çorbayı içtikten sonra ateşi düştü. Şimdi huzurla uyuyor. Bunu sana borçluyuz."
+        "<b>Anne:</b>\n\nâ€” Ã‡orbayÄ± iÃ§tikten sonra ateÅŸi dÃ¼ÅŸtÃ¼. Åimdi huzurla uyuyor. Bunu sana borÃ§luyuz."
     };
 
-    [Header("4. Gün (Karnaval Günü)")]
+    [Header("4. GÃ¼n (Karnaval GÃ¼nÃ¼)")]
     [TextArea(2, 4)]
     public string[] day4CarnivalLines = new string[]
     {
-        "<b>Anne:</b>\n\n— Baksana, yatak boş! Kızım tamamen iyileşti, sabah erkenden meydandaki karnaval hazırlıklarına koştu."
+        "<b>Anne:</b>\n\nâ€” Baksana, yatak boÅŸ! KÄ±zÄ±m tamamen iyileÅŸti, sabah erkenden meydandaki karnaval hazÄ±rlÄ±klarÄ±na koÅŸtu."
     };
 
     private Transform playerTransform;
@@ -56,7 +56,7 @@ public class MotherHouseNPC : MonoBehaviour
         if (player == null) player = GameObject.Find("Mobile_FreeSample_male_1");
         if (player != null) playerTransform = player.transform;
 
-        // 4. günde kız iyileştiği için yataktaki hasta halini gizle
+        // 4. gÃ¼nde kÄ±z iyileÅŸtiÄŸi iÃ§in yataktaki hasta halini gizle
         if (sickGirlInBed != null && GameManager.Instance != null && GameManager.Instance.currentDay >= 4)
         {
             sickGirlInBed.SetActive(false);
@@ -104,7 +104,7 @@ public class MotherHouseNPC : MonoBehaviour
         }
         else if (GameManager.Instance != null &&
                  day >= 2 &&
-                 GameManager.Instance.harvestedCrops >= requiredPumpkins &&
+                 GameManager.Instance.GetCropCount(CropType.Pumpkin) >= requiredPumpkins &&
                  (GameManager.Instance.hasReceivedDeliveryQuestDay2 || day > 2))
         {
             activeLines = deliveryLines;
@@ -129,7 +129,7 @@ public class MotherHouseNPC : MonoBehaviour
 
         if (isDeliveringNow && GameManager.Instance != null)
         {
-            GameManager.Instance.UseCrops(requiredPumpkins);
+            GameManager.Instance.UseCrop(CropType.Pumpkin, requiredPumpkins);
             GameManager.Instance.hasDeliveredPumpkins = true;
             isDeliveringNow = false;
         }
@@ -153,7 +153,7 @@ public class MotherHouseNPC : MonoBehaviour
             float y = Screen.height - height - 40f;
 
             GUI.backgroundColor = new Color(0.08f, 0.08f, 0.12f, 0.95f);
-            GUI.Box(new Rect(x, y, width, height), $"{activeLines[currentLine]}\n\n<size=13><color=#AAAAAA><i>[Sol Tık veya Boşluk ile devam et...]</i></color></size>", dialogStyle);
+            GUI.Box(new Rect(x, y, width, height), $"{activeLines[currentLine]}\n\n<size=13><color=#AAAAAA><i>[Sol TÄ±k veya BoÅŸluk ile devam et...]</i></color></size>", dialogStyle);
         }
         else if (isPlayerNear && !NPCDialogue.isDialogueActive)
         {

@@ -2,41 +2,41 @@ using UnityEngine;
 
 public class FlourArgumentNPC : MonoBehaviour
 {
-    [Header("Görünme Günü Ayarı")]
+    [Header("GÃ¶rÃ¼nme GÃ¼nÃ¼ AyarÄ±")]
     public int appearOnDay = 3;
-    [Tooltip("4. gün karnaval için bu karakterleri farklı yere koyacaksan işaretle")]
+    [Tooltip("4. gÃ¼n karnaval iÃ§in bu karakterleri farklÄ± yere koyacaksan iÅŸaretle")]
     public bool hideOnDay4 = false;
 
-    [Header("Etkileşim Ayarları")]
-    public string npcGroupName = "Tartışan Kasabalılar";
+    [Header("EtkileÅŸim AyarlarÄ±")]
+    public string npcGroupName = "TartÄ±ÅŸan KasabalÄ±lar";
     public float interactDistance = 3.5f;
     public int requiredWheatCount = 3;
 
-    [Header("Görev Öncesi (Tartışma)")]
+    [Header("GÃ¶rev Ã–ncesi (TartÄ±ÅŸma)")]
     [TextArea(2, 4)]
     public string[] arguingLines = new string[]
     {
-        "<b>Fırıncı:</b>\n\n— O çuvaldaki son un! Çarşıda tek parça ekmek kalmadı, bana bırakmak zorundasın.",
-        "<b>Kasabalı:</b>\n\n— Benim evde üç boğaz bekliyor! Parasını verdim, o unu bırakmam.",
-        "<b>Fırıncı:</b>\n\n— Bencil olma, fırını yakamazsam yarın herkes aç kalacak!"
+        "<b>FÄ±rÄ±ncÄ±:</b>\n\nâ€” O Ã§uvaldaki son un! Ã‡arÅŸÄ±da tek parÃ§a ekmek kalmadÄ±, bana bÄ±rakmak zorundasÄ±n.",
+        "<b>KasabalÄ±:</b>\n\nâ€” Benim evde Ã¼Ã§ boÄŸaz bekliyor! ParasÄ±nÄ± verdim, o unu bÄ±rakmam.",
+        "<b>FÄ±rÄ±ncÄ±:</b>\n\nâ€” Bencil olma, fÄ±rÄ±nÄ± yakamazsam yarÄ±n herkes aÃ§ kalacak!"
     };
 
-    [Header("Buğday Teslimatı (Çözüm)")]
+    [Header("BuÄŸday TeslimatÄ± (Ã‡Ã¶zÃ¼m)")]
     [TextArea(2, 4)]
     public string[] resolveLines = new string[]
     {
-        "<b>Fırıncı:</b>\n\n— Elindeki... taze buğday mı? Bu kuraklıkta bunu nereden buldun?",
-        "<b>Ölüm:</b>\n\n— Çiftlikten. İkinize de yetecek kadar var.",
-        "<b>Kasabalı:</b>\n\n— <i>(Çuvalı bırakıp derin bir nefes alır)</i> ...Kusura bakma dostum. Kıtlık hepimizin aklını başından aldı.",
-        "<b>Fırıncı:</b>\n\n— Önemli değil. Gel, bu buğdayı birlikte öğütelim. Akşama tüm sokağa yetecek ekmek çıkar.",
-        "<b>Kasabalı:</b>\n\n— Sana ne kadar teşekkür etsek az, yabancı."
+        "<b>FÄ±rÄ±ncÄ±:</b>\n\nâ€” Elindeki... taze buÄŸday mÄ±? Bu kuraklÄ±kta bunu nereden buldun?",
+        "<b>Ã–lÃ¼m:</b>\n\nâ€” Ã‡iftlikten. Ä°kinize de yetecek kadar var.",
+        "<b>KasabalÄ±:</b>\n\nâ€” <i>(Ã‡uvalÄ± bÄ±rakÄ±p derin bir nefes alÄ±r)</i> ...Kusura bakma dostum. KÄ±tlÄ±k hepimizin aklÄ±nÄ± baÅŸÄ±ndan aldÄ±.",
+        "<b>FÄ±rÄ±ncÄ±:</b>\n\nâ€” Ã–nemli deÄŸil. Gel, bu buÄŸdayÄ± birlikte Ã¶ÄŸÃ¼telim. AkÅŸama tÃ¼m sokaÄŸa yetecek ekmek Ã§Ä±kar.",
+        "<b>KasabalÄ±:</b>\n\nâ€” Sana ne kadar teÅŸekkÃ¼r etsek az, yabancÄ±."
     };
 
-    [Header("Çözüm Sonrası (Barışmış Hal)")]
+    [Header("Ã‡Ã¶zÃ¼m SonrasÄ± (BarÄ±ÅŸmÄ±ÅŸ Hal)")]
     [TextArea(2, 4)]
     public string[] afterResolvedLines = new string[]
     {
-        "<b>Fırıncı:</b>\n\n— Hamuru yoğurmaya başladık bile. Uzun zamandır ilk kez fırından sıcak ekmek kokusu gelecek."
+        "<b>FÄ±rÄ±ncÄ±:</b>\n\nâ€” Hamuru yoÄŸurmaya baÅŸladÄ±k bile. Uzun zamandÄ±r ilk kez fÄ±rÄ±ndan sÄ±cak ekmek kokusu gelecek."
     };
 
     private Transform playerTransform;
@@ -94,7 +94,7 @@ public class FlourArgumentNPC : MonoBehaviour
 
     bool ShouldBeVisible()
     {
-        if (GameManager.Instance == null) return true; // TownScene tek başına açıldığında test için görünür kalsın
+        if (GameManager.Instance == null) return true; // TownScene tek baÅŸÄ±na aÃ§Ä±ldÄ±ÄŸÄ±nda test iÃ§in gÃ¶rÃ¼nÃ¼r kalsÄ±n
 
         int day = GameManager.Instance.currentDay;
         if (day < appearOnDay) return false;
@@ -130,7 +130,7 @@ public class FlourArgumentNPC : MonoBehaviour
         }
         else if (GameManager.Instance != null &&
                  GameManager.Instance.hasReceivedWheatQuestDay3 &&
-                 GameManager.Instance.harvestedCrops >= requiredWheatCount)
+                 GameManager.Instance.GetCropCount(CropType.Wheat) >= requiredWheatCount)
         {
             activeLines = resolveLines;
             isResolvingNow = true;
@@ -154,8 +154,7 @@ public class FlourArgumentNPC : MonoBehaviour
 
         if (isResolvingNow && GameManager.Instance != null)
         {
-            GameManager.Instance.harvestedCrops -= requiredWheatCount;
-            if (GameManager.Instance.harvestedCrops < 0) GameManager.Instance.harvestedCrops = 0;
+            GameManager.Instance.UseCrop(CropType.Wheat, requiredWheatCount);
             GameManager.Instance.hasResolvedFlourArgument = true;
             isResolvingNow = false;
         }
@@ -181,7 +180,7 @@ public class FlourArgumentNPC : MonoBehaviour
             float y = Screen.height - height - 40f;
 
             GUI.backgroundColor = new Color(0.08f, 0.08f, 0.12f, 0.95f);
-            GUI.Box(new Rect(x, y, width, height), $"{activeLines[currentLine]}\n\n<size=13><color=#AAAAAA><i>[Sol Tık veya Boşluk ile devam et...]</i></color></size>", dialogStyle);
+            GUI.Box(new Rect(x, y, width, height), $"{activeLines[currentLine]}\n\n<size=13><color=#AAAAAA><i>[Sol TÄ±k veya BoÅŸluk ile devam et...]</i></color></size>", dialogStyle);
         }
         else if (isPlayerNear && !NPCDialogue.isDialogueActive)
         {

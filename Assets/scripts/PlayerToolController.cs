@@ -4,6 +4,7 @@ using UnityEngine.SceneManagement;
 public class PlayerToolController : MonoBehaviour
 {
     public static PlayerToolController Instance;
+    public static bool isInventoryOpen = false;
 
     // FarmScene referans kamera değerleri (tüm sahneler için tek standart)
     private const float DefaultCameraDistance = 3f;
@@ -27,6 +28,7 @@ public class PlayerToolController : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetSharedCameraState()
     {
+        isInventoryOpen = false;
         hasReferenceProfile = false;
         sharedCameraDistance = DefaultCameraDistance;
         sharedMouseSensitivity = DefaultMouseSensitivity;
@@ -62,6 +64,10 @@ public class PlayerToolController : MonoBehaviour
     [Tooltip("Açıkken sahneye her girişte sabit FarmScene başlangıç açısı kullanılır; kapalıyken oyuncunun döndürdüğü açı korunur.")]
     public bool useFixedAngleOnSceneEnter = false;
 
+    [Header("Arayüz Ayarları")]
+    [Tooltip("Kapalıyken yeni uGUI CozyHUDManager kullanılır; açılırsa eski OnGUI HUD çizilir.")]
+    public bool useLegacyOnGUI = false;
+
     private float yaw = DefaultYaw;
     private float pitch = DefaultPitch;
     private Camera mainCam;
@@ -78,7 +84,10 @@ public class PlayerToolController : MonoBehaviour
     void OnDestroy()
     {
         if (Instance == this)
+        {
+            isInventoryOpen = false;
             Instance = null;
+        }
     }
 
     void Start()
@@ -160,9 +169,43 @@ public class PlayerToolController : MonoBehaviour
 
     void Update()
     {
-        if (PauseMenuManager.isPaused) return;
+        if (PauseMenuManager.isPaused)
+        {
+            isInventoryOpen = false;
+            return;
+        }
+
         if (notificationTimer > 0) notificationTimer -= Time.deltaTime;
-        if (NPCDialogue.isDialogueActive) return;
+
+        if (NPCDialogue.isDialogueActive || (SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping))
+        {
+            isInventoryOpen = false;
+            return;
+        }
+
+        // [I] veya [Tab] ile Envanter panelini aç/kapa
+        if (Input.GetKeyDown(KeyCode.I) || Input.GetKeyDown(KeyCode.Tab))
+        {
+            isInventoryOpen = !isInventoryOpen;
+            if (isInventoryOpen)
+            {
+                Cursor.visible = true;
+                Cursor.lockState = CursorLockMode.None;
+            }
+            return;
+        }
+
+        if (isInventoryOpen) return;
+
+        // [Q] ile aktif tohum türünü değiştir
+        if (Input.GetKeyDown(KeyCode.Q) && GameManager.Instance != null)
+        {
+            GameManager.Instance.CycleSelectedSeed();
+            CropType activeSeed = GameManager.Instance.selectedSeed;
+            string seedName = GameManager.Instance.GetCropDisplayName(activeSeed);
+            int seedCount = GameManager.Instance.GetSeedCount(activeSeed);
+            ShowNotification($"Aktif Tohum: {seedName} ({seedCount})");
+        }
 
         if (Input.GetMouseButton(1))
         {
@@ -232,46 +275,96 @@ public class PlayerToolController : MonoBehaviour
 
     public void AddHarvestedCrop()
     {
+        AddHarvestedCrop(CropType.Pumpkin);
+    }
+
+    public void AddHarvestedCrop(CropType cropType)
+    {
+        if (cropType == CropType.None) cropType = CropType.Pumpkin;
+
+        string cropName = CropUtility.GetDefaultDisplayName(cropType);
         if (GameManager.Instance != null)
         {
-            GameManager.Instance.AddCrop(1);
+            GameManager.Instance.AddCrop(cropType, 1);
             harvestedCrops = GameManager.Instance.harvestedCrops;
+            cropName = GameManager.Instance.GetCropDisplayName(cropType);
         }
         else
         {
             harvestedCrops++;
         }
-        ShowNotification("+1 Ekin Hasat Edildi!");
+
+        ShowNotification($"+1 {cropName} Hasat Edildi!");
     }
 
     public void ShowNotification(string message)
     {
-        notificationText = message;
-        notificationTimer = 2.5f;
+        if (CozyHUDManager.Instance != null)
+        {
+            CozyHUDManager.Instance.ShowNotification(message);
+        }
+        else if (!useLegacyOnGUI)
+        {
+            CozyHUDManager.Notify(message);
+        }
+
+        if (useLegacyOnGUI)
+        {
+            notificationText = message;
+            notificationTimer = 2.5f;
+        }
     }
 
     void OnGUI()
     {
         if (NPCDialogue.isDialogueActive) return;
 
-        int displayCrops = GameManager.Instance != null ? GameManager.Instance.harvestedCrops : harvestedCrops;
-        int displayDay = GameManager.Instance != null ? GameManager.Instance.currentDay : 1;
-        string displayTime = GameManager.Instance != null ? GameManager.Instance.GetTimeString() : "06:00";
+        GameManager gm = GameManager.Instance;
+
+        if (useLegacyOnGUI)
+        {
+            DrawLegacyOnGUIHUD(gm);
+        }
+
+        if (isInventoryOpen && !PauseMenuManager.isPaused)
+        {
+            DrawInventoryPanel(gm);
+        }
+
+        GUI.backgroundColor = Color.white;
+    }
+
+    void DrawLegacyOnGUIHUD(GameManager gm)
+    {
+        int displayDay = gm != null ? gm.currentDay : 1;
+        string displayTime = gm != null ? gm.GetTimeString() : "06:00";
+        int pumpkinCount = gm != null ? gm.GetCropCount(CropType.Pumpkin) : 0;
+        int wheatCount = gm != null ? gm.GetCropCount(CropType.Wheat) : 0;
+        int cornCount = gm != null ? gm.GetCropCount(CropType.Corn) : 0;
 
         GUIStyle boxStyle = new GUIStyle(GUI.skin.box);
         boxStyle.fontSize = 15;
         boxStyle.richText = true;
         boxStyle.normal.textColor = Color.white;
 
-        // Sol Üst Bilgi Paneli (Enerji satırı kaldırıldı, kutu daraltıldı)
-        GUI.backgroundColor = new Color(0.1f, 0.1f, 0.15f, 0.9f);
-        GUI.Box(new Rect(15, 15, 310, 115), "", boxStyle);
-        GUI.Label(new Rect(25, 22, 290, 25), $"<b>Gün:</b> {displayDay}   |   <b>Saat:</b> {displayTime}", boxStyle);
-        GUI.Label(new Rect(25, 47, 290, 25), $"<b>Toplanan Ekin:</b> <color=#90EE90>{displayCrops}</color>", boxStyle);
-        GUI.Label(new Rect(25, 72, 290, 25), "<size=13><color=#CCCCCC><i>[U]: Uyu (Yeni Gün) | [Sağ Tık]: Kamera</i></color></size>", boxStyle);
-        GUI.Label(new Rect(25, 93, 290, 25), "<size=13><color=#CCCCCC><i>[Sol Tık]: Seçili Aleti Kullan</i></color></size>", boxStyle);
+        GUIStyle labelStyle = new GUIStyle(GUI.skin.label);
+        labelStyle.fontSize = 14;
+        labelStyle.richText = true;
+        labelStyle.normal.textColor = Color.white;
 
-        if (notificationTimer > 0)
+        // Sol Üst Bilgi Paneli (3 ekin özeti dahil)
+        GUI.backgroundColor = new Color(0.1f, 0.1f, 0.15f, 0.9f);
+        GUI.Box(new Rect(15, 15, 390, 120), "", boxStyle);
+        GUI.Label(new Rect(25, 22, 370, 24), $"<b>Gün:</b> {displayDay}   |   <b>Saat:</b> {displayTime}", labelStyle);
+        GUI.Label(
+            new Rect(25, 47, 370, 24),
+            $"<b>Ekinler:</b> <color=#FFA040>Balkabağı:</color> {pumpkinCount}  <color=#FFD740>Buğday:</color> {wheatCount}  <color=#B8E640>Mısır:</color> {cornCount}",
+            labelStyle
+        );
+        GUI.Label(new Rect(25, 73, 370, 22), "<size=13><color=#CCCCCC><i>[U]: Uyu | [Sağ Tık]: Kamera | [I / Tab]: Envanter</i></color></size>", labelStyle);
+        GUI.Label(new Rect(25, 95, 370, 22), "<size=13><color=#CCCCCC><i>[Sol Tık]: Seçili Aleti Kullan | [Q]: Tohum Değiştir</i></color></size>", labelStyle);
+
+        if (notificationTimer > 0 && !isInventoryOpen)
         {
             GUIStyle notifStyle = new GUIStyle(GUI.skin.box);
             notifStyle.fontSize = 17;
@@ -280,7 +373,7 @@ public class PlayerToolController : MonoBehaviour
             notifStyle.normal.textColor = new Color(1f, 0.9f, 0.4f);
 
             GUI.backgroundColor = new Color(0f, 0f, 0f, 0.85f);
-            GUI.Box(new Rect((Screen.width - 360) / 2f, 80, 360, 40), notificationText, notifStyle);
+            GUI.Box(new Rect((Screen.width - 380) / 2f, 80, 380, 40), notificationText, notifStyle);
         }
 
         string[] toolNames = { "1: Çapa", "2: Tohum", "3: Sulama Kabı", "4: Orak (Hasat)" };
@@ -288,12 +381,151 @@ public class PlayerToolController : MonoBehaviour
         float startX = (Screen.width - totalWidth) / 2f;
         float startY = Screen.height - 70;
 
+        // 2. alet (Tohum) seçiliyken alt barın hemen üstünde aktif tohum bilgisi
+        if (currentTool == Tool.Seeds && !isInventoryOpen && !PauseMenuManager.isPaused)
+        {
+            CropType activeSeed = gm != null ? gm.selectedSeed : CropType.Pumpkin;
+            string seedName = gm != null ? gm.GetCropDisplayName(activeSeed) : CropUtility.GetDefaultDisplayName(activeSeed);
+            int seedCount = gm != null ? gm.GetSeedCount(activeSeed) : 0;
+
+            GUIStyle seedBarStyle = new GUIStyle(GUI.skin.box);
+            seedBarStyle.fontSize = 15;
+            seedBarStyle.richText = true;
+            seedBarStyle.alignment = TextAnchor.MiddleCenter;
+            seedBarStyle.normal.textColor = Color.white;
+
+            string countColor = seedCount > 0 ? "#90EE90" : "#FF7070";
+            GUI.backgroundColor = new Color(0.08f, 0.08f, 0.12f, 0.92f);
+            GUI.Box(
+                new Rect(startX, startY - 40f, totalWidth - 10f, 34f),
+                $"<b>Aktif Tohum:</b> <color=#FFD740>{seedName}</color> (<color={countColor}>{seedCount}</color>)  —  <b>[Q]</b> Değiştir",
+                seedBarStyle
+            );
+        }
+
         for (int i = 0; i < 4; i++)
         {
             bool isSelected = ((int)currentTool == i + 1);
             GUI.backgroundColor = isSelected ? new Color(1f, 0.85f, 0.2f, 1f) : new Color(0.2f, 0.2f, 0.2f, 0.85f);
             GUI.Box(new Rect(startX + (i * 130), startY, 120, 50), $"<b>{toolNames[i]}</b>", boxStyle);
         }
-        GUI.backgroundColor = Color.white;
+    }
+
+    void DrawInventoryPanel(GameManager gm)
+    {
+        Color prevColor = GUI.color;
+        Color prevBg = GUI.backgroundColor;
+
+        // Hafif arka plan karartması
+        GUI.color = new Color(0f, 0f, 0f, 0.45f);
+        GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), Texture2D.whiteTexture);
+        GUI.color = Color.white;
+
+        float panelWidth = 540f;
+        float panelHeight = 310f;
+        float panelX = (Screen.width - panelWidth) / 2f;
+        float panelY = (Screen.height - panelHeight) / 2f;
+
+        GUIStyle panelStyle = new GUIStyle(GUI.skin.box);
+        panelStyle.normal.textColor = Color.white;
+
+        GUIStyle titleStyle = new GUIStyle(GUI.skin.label);
+        titleStyle.fontSize = 20;
+        titleStyle.fontStyle = FontStyle.Bold;
+        titleStyle.alignment = TextAnchor.MiddleCenter;
+        titleStyle.normal.textColor = new Color(0.96f, 0.92f, 0.8f, 1f);
+
+        GUIStyle sectionStyle = new GUIStyle(GUI.skin.label);
+        sectionStyle.fontSize = 15;
+        sectionStyle.fontStyle = FontStyle.Bold;
+        sectionStyle.alignment = TextAnchor.MiddleCenter;
+        sectionStyle.normal.textColor = new Color(0.9f, 0.9f, 0.95f, 1f);
+
+        GUIStyle itemButtonStyle = new GUIStyle(GUI.skin.button);
+        itemButtonStyle.fontSize = 14;
+        itemButtonStyle.richText = true;
+        itemButtonStyle.alignment = TextAnchor.MiddleLeft;
+        itemButtonStyle.padding = new RectOffset(14, 12, 6, 6);
+        itemButtonStyle.normal.textColor = Color.white;
+
+        GUIStyle itemBoxStyle = new GUIStyle(GUI.skin.box);
+        itemBoxStyle.fontSize = 14;
+        itemBoxStyle.richText = true;
+        itemBoxStyle.alignment = TextAnchor.MiddleLeft;
+        itemBoxStyle.padding = new RectOffset(14, 12, 8, 8);
+        itemBoxStyle.normal.textColor = Color.white;
+
+        GUIStyle closeBtnStyle = new GUIStyle(GUI.skin.button);
+        closeBtnStyle.fontSize = 15;
+        closeBtnStyle.fontStyle = FontStyle.Bold;
+        closeBtnStyle.normal.textColor = Color.white;
+
+        GUI.backgroundColor = new Color(0.08f, 0.08f, 0.12f, 0.95f);
+        GUI.Box(new Rect(panelX, panelY, panelWidth, panelHeight), "", panelStyle);
+
+        GUI.Label(new Rect(panelX, panelY + 14f, panelWidth, 30f), "ENVANTER", titleStyle);
+
+        float colWidth = 235f;
+        float leftX = panelX + 24f;
+        float rightX = panelX + panelWidth - colWidth - 24f;
+        float headerY = panelY + 54f;
+        float rowStartY = headerY + 32f;
+        float rowHeight = 42f;
+        float rowGap = 48f;
+
+        // Sol Bölüm: Tohumlar (Tıklanarak aktif tohum seçilir)
+        GUI.Label(new Rect(leftX, headerY, colWidth, 24f), "Tohumlar (Seçmek İçin Tıkla)", sectionStyle);
+
+        CropType currentSelected = gm != null ? gm.selectedSeed : CropType.Pumpkin;
+        for (int i = 0; i < CropUtility.AllCrops.Length; i++)
+        {
+            CropType type = CropUtility.AllCrops[i];
+            string name = gm != null ? gm.GetCropDisplayName(type) : CropUtility.GetDefaultDisplayName(type);
+            int seedCount = gm != null ? gm.GetSeedCount(type) : 0;
+            bool isSelected = type == currentSelected;
+
+            GUI.backgroundColor = isSelected
+                ? new Color(0.85f, 0.68f, 0.18f, 0.95f)
+                : new Color(0.2f, 0.22f, 0.28f, 0.92f);
+
+            string badge = isSelected ? " <color=#FFF2A0><b>(Seçili)</b></color>" : "";
+            string countColor = seedCount > 0 ? "#90EE90" : "#FF7070";
+            string text = $"<b>{name}</b>: <color={countColor}>{seedCount}</color>{badge}";
+
+            if (GUI.Button(new Rect(leftX, rowStartY + i * rowGap, colWidth, rowHeight), text, itemButtonStyle))
+            {
+                if (gm != null)
+                {
+                    gm.SetSelectedSeed(type);
+                }
+            }
+        }
+
+        // Sağ Bölüm: Hasat Edilen Ekinler
+        GUI.Label(new Rect(rightX, headerY, colWidth, 24f), "Hasat Edilen Ekinler", sectionStyle);
+
+        for (int i = 0; i < CropUtility.AllCrops.Length; i++)
+        {
+            CropType type = CropUtility.AllCrops[i];
+            string name = gm != null ? gm.GetCropDisplayName(type) : CropUtility.GetDefaultDisplayName(type);
+            int cropCount = gm != null ? gm.GetCropCount(type) : 0;
+
+            GUI.backgroundColor = new Color(0.16f, 0.18f, 0.24f, 0.92f);
+            GUI.Box(
+                new Rect(rightX, rowStartY + i * rowGap, colWidth, rowHeight),
+                $"<b>{name}</b>: <color=#90EE90>{cropCount}</color>",
+                itemBoxStyle
+            );
+        }
+
+        // Alt Kapat Butonu
+        GUI.backgroundColor = new Color(0.24f, 0.26f, 0.34f, 0.95f);
+        if (GUI.Button(new Rect(panelX + (panelWidth - 180f) / 2f, panelY + panelHeight - 52f, 180f, 36f), "Kapat [I / Tab]", closeBtnStyle))
+        {
+            isInventoryOpen = false;
+        }
+
+        GUI.color = prevColor;
+        GUI.backgroundColor = prevBg;
     }
 }

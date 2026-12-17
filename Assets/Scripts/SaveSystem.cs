@@ -15,6 +15,7 @@ public static class SaveSystem
         public bool isPlanted;
         public bool isWatered;
         public int growthStage;
+        public CropType plantedCrop = CropType.None;
     }
 
     [Serializable]
@@ -23,6 +24,16 @@ public static class SaveSystem
         public int currentDay = 1;
         public float timeOfDay = 0.25f;
         public int harvestedCrops = 0;
+
+        // Çoklu ekin envanteri
+        public bool hasInventoryData = false;
+        public int pumpkinSeeds = 6;
+        public int wheatSeeds = 6;
+        public int cornSeeds = 6;
+        public int pumpkinHarvested = 0;
+        public int wheatHarvested = 0;
+        public int cornHarvested = 0;
+        public CropType selectedSeed = CropType.Pumpkin;
 
         // Hikâye bayrakları
         public bool hasTalkedToKeeperDay1 = false;
@@ -134,6 +145,15 @@ public static class SaveSystem
                 data.hasReceivedWheatQuestDay3 = gm.hasReceivedWheatQuestDay3;
                 data.hasResolvedFlourArgument = gm.hasResolvedFlourArgument;
                 data.hasStartedCarnival = gm.hasStartedCarnival;
+
+                data.hasInventoryData = true;
+                data.pumpkinSeeds = gm.GetSeedCount(CropType.Pumpkin);
+                data.wheatSeeds = gm.GetSeedCount(CropType.Wheat);
+                data.cornSeeds = gm.GetSeedCount(CropType.Corn);
+                data.pumpkinHarvested = gm.GetCropCount(CropType.Pumpkin);
+                data.wheatHarvested = gm.GetCropCount(CropType.Wheat);
+                data.cornHarvested = gm.GetCropCount(CropType.Corn);
+                data.selectedSeed = gm.selectedSeed;
             }
             else
             {
@@ -174,7 +194,8 @@ public static class SaveSystem
                         isPlowed = kvp.Value.isPlowed,
                         isPlanted = kvp.Value.isPlanted,
                         isWatered = kvp.Value.isWatered,
-                        growthStage = kvp.Value.growthStage
+                        growthStage = kvp.Value.growthStage,
+                        plantedCrop = kvp.Value.plantedCrop
                     });
                     addedKeys.Add(kvp.Key);
                 }
@@ -188,7 +209,7 @@ public static class SaveSystem
                     string key = tile.GetTileKey();
                     if (addedKeys.Contains(key)) continue;
 
-                    tile.ExportState(out bool plowed, out bool planted, out bool watered, out int stage);
+                    tile.ExportState(out bool plowed, out bool planted, out bool watered, out int stage, out CropType crop);
                     if (plowed || planted || watered || stage > 0)
                     {
                         data.soilTiles.Add(new SoilTileSaveData
@@ -197,7 +218,8 @@ public static class SaveSystem
                             isPlowed = plowed,
                             isPlanted = planted,
                             isWatered = watered,
-                            growthStage = stage
+                            growthStage = stage,
+                            plantedCrop = crop
                         });
                         addedKeys.Add(key);
                     }
@@ -251,6 +273,24 @@ public static class SaveSystem
             gm.hasResolvedFlourArgument = data.hasResolvedFlourArgument;
             gm.hasStartedCarnival = data.hasStartedCarnival;
 
+            if (data.hasInventoryData)
+            {
+                gm.InitializeInventory(false);
+                gm.SetSeedCount(CropType.Pumpkin, data.pumpkinSeeds);
+                gm.SetSeedCount(CropType.Wheat, data.wheatSeeds);
+                gm.SetSeedCount(CropType.Corn, data.cornSeeds);
+                gm.SetCropCount(CropType.Pumpkin, data.pumpkinHarvested);
+                gm.SetCropCount(CropType.Wheat, data.wheatHarvested);
+                gm.SetCropCount(CropType.Corn, data.cornHarvested);
+                gm.SetSelectedSeed(data.selectedSeed != CropType.None ? data.selectedSeed : CropType.Pumpkin);
+            }
+            else
+            {
+                gm.InitializeInventory(true);
+                if (data.harvestedCrops > 0)
+                    gm.SetCropCount(CropType.Pumpkin, data.harvestedCrops);
+            }
+
             gm.ClearSoilTileStates();
             if (data.soilTiles != null)
             {
@@ -262,7 +302,8 @@ public static class SaveSystem
                         tileData.isPlowed,
                         tileData.isPlanted,
                         tileData.isWatered,
-                        tileData.growthStage
+                        tileData.growthStage,
+                        tileData.plantedCrop
                     );
                 }
             }

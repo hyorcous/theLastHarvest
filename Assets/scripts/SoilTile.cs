@@ -1,11 +1,13 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 public class SoilTile : MonoBehaviour
 {
     public static List<SoilTile> allTiles = new List<SoilTile>();
 
     public GameObject plantPrefab;
+    public CropType plantedCrop = CropType.None;
 
     public Color unplowedColor = new Color(0.45f, 0.38f, 0.28f); // Çapalanmamış ham toprak
     public Color dryColor = new Color(0.55f, 0.32f, 0.16f);      // Çapalanmış kuru toprak
@@ -20,6 +22,8 @@ public class SoilTile : MonoBehaviour
     private bool isHovered = false;
 
     private GameObject currentPlant;
+    private GameObject customCropModel;
+    private GameObject activeCustomPrefab;
     private int growthStage = 0; // 0: Tohum, 1: Olgun (1 günde büyür)
 
     private static Transform playerTransform;
@@ -59,12 +63,13 @@ public class SoilTile : MonoBehaviour
         return $"{gameObject.scene.name}_{rx}_{ry}_{rz}";
     }
 
-    public void ExportState(out bool plowed, out bool planted, out bool watered, out int stage)
+    public void ExportState(out bool plowed, out bool planted, out bool watered, out int stage, out CropType crop)
     {
         plowed = isPlowed;
         planted = isPlanted;
         watered = isWatered;
         stage = growthStage;
+        crop = plantedCrop;
     }
 
     void SaveStateToGameManager()
@@ -76,7 +81,8 @@ public class SoilTile : MonoBehaviour
             isPlowed,
             isPlanted,
             isWatered,
-            growthStage
+            growthStage,
+            plantedCrop
         );
     }
 
@@ -90,36 +96,111 @@ public class SoilTile : MonoBehaviour
             isPlanted = saved.isPlanted;
             isWatered = saved.isWatered;
             growthStage = saved.growthStage;
+            plantedCrop = isPlanted
+                ? (saved.plantedCrop != CropType.None ? saved.plantedCrop : CropType.Pumpkin)
+                : CropType.None;
         }
     }
 
     void UpdatePlantVisual()
     {
-        if (isPlanted)
+        if (!isPlanted)
         {
-            if (currentPlant == null && plantPrefab != null)
+            if (customCropModel != null)
             {
-                Vector3 spawnPosition = transform.position + new Vector3(0, 0.2f, 0);
-                currentPlant = Instantiate(plantPrefab, spawnPosition, Quaternion.identity);
+                Destroy(customCropModel);
+                customCropModel = null;
+                activeCustomPrefab = null;
             }
 
             if (currentPlant != null)
             {
-                currentPlant.transform.localScale = growthStage >= 1
-                    ? new Vector3(0.4f, 1.1f, 0.4f)
-                    : new Vector3(0.3f, 0.3f, 0.3f);
+                Destroy(currentPlant);
+                currentPlant = null;
+            }
+            return;
+        }
+
+        if (plantedCrop == CropType.None)
+            plantedCrop = CropType.Pumpkin;
+
+        CropVisualData visual = GameManager.Instance != null
+            ? GameManager.Instance.GetCropVisualData(plantedCrop)
+            : CropUtility.CreateDefaultVisual(plantedCrop);
+
+        bool isMature = growthStage >= 1;
+        GameObject desiredCustomPrefab = isMature ? visual.maturePrefab : visual.sproutPrefab;
+
+        if (desiredCustomPrefab != null)
+        {
+            // Özel 3D model atanmışsa mevcut yedek küre/silindiri gizle
+            if (currentPlant != null)
+                currentPlant.SetActive(false);
+
+            if (customCropModel == null || activeCustomPrefab != desiredCustomPrefab)
+            {
+                if (customCropModel != null)
+                    Destroy(customCropModel);
+
+                Vector3 spawnPos = transform.position + visual.modelOffset;
+                customCropModel = Instantiate(desiredCustomPrefab, spawnPos, Quaternion.identity);
+                customCropModel.transform.localScale = visual.modelScale == Vector3.zero ? Vector3.one : visual.modelScale;
+                customCropModel.transform.SetParent(transform, true);
+                activeCustomPrefab = desiredCustomPrefab;
+            }
+            return;
+        }
+
+        // Özel prefab yoksa mevcut küre/silindir görselini kullan
+        if (customCropModel != null)
+        {
+            Destroy(customCropModel);
+            customCropModel = null;
+            activeCustomPrefab = null;
+        }
+
+        if (currentPlant == null)
+        {
+            Vector3 spawnPosition = transform.position + new Vector3(0f, 0.2f, 0f);
+            if (plantPrefab != null)
+            {
+                currentPlant = Instantiate(plantPrefab, spawnPosition, Quaternion.identity);
+            }
+            else
+            {
+                currentPlant = GameObject.CreatePrimitive(isMature ? PrimitiveType.Cylinder : PrimitiveType.Sphere);
+                Collider primitiveCol = currentPlant.GetComponent<Collider>();
+                if (primitiveCol != null) Destroy(primitiveCol);
+                currentPlant.transform.position = spawnPosition;
             }
         }
-        else if (currentPlant != null)
+
+        if (currentPlant != null)
         {
-            Destroy(currentPlant);
-            currentPlant = null;
+            currentPlant.SetActive(true);
+            currentPlant.transform.localScale = isMature
+                ? new Vector3(0.4f, 1.1f, 0.4f)
+                : new Vector3(0.3f, 0.3f, 0.3f);
+
+            if (isMature)
+            {
+                Color matureColor = visual != null
+                    ? visual.fallbackMatureColor
+                    : CropUtility.GetDefaultMatureColor(plantedCrop);
+
+                Renderer[] renderers = currentPlant.GetComponentsInChildren<Renderer>();
+                foreach (Renderer r in renderers)
+                {
+                    if (r != null) r.material.color = matureColor;
+                }
+            }
         }
     }
 
     void OnMouseEnter()
     {
-        if (PauseMenuManager.isPaused) return;
+        if (PauseMenuManager.isPaused || PlayerToolController.isInventoryOpen) return;
+        if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
         isHovered = true;
         UpdateColor();
     }
@@ -132,8 +213,9 @@ public class SoilTile : MonoBehaviour
 
     void OnMouseDown()
     {
-        // Diyalog açıksa veya oyun duraklatıldıysa işlem yapma
-        if (NPCDialogue.isDialogueActive || PauseMenuManager.isPaused) return;
+        // Diyalog, envanter, duraklatma veya UI üzerindeyken işlem yapma
+        if (NPCDialogue.isDialogueActive || PauseMenuManager.isPaused || PlayerToolController.isInventoryOpen) return;
+        if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
 
         // Karakter toprağa yeterince yakın mı?
         if (playerTransform != null && Vector3.Distance(playerTransform.position, transform.position) > interactDistance)
@@ -192,16 +274,37 @@ public class SoilTile : MonoBehaviour
             return;
         }
 
-        if (!isPlanted && plantPrefab != null)
+        if (isPlanted) return;
+
+        CropType seedToPlant = CropType.Pumpkin;
+        if (GameManager.Instance != null)
         {
-            isPlanted = true;
-            growthStage = 0;
+            seedToPlant = GameManager.Instance.selectedSeed != CropType.None
+                ? GameManager.Instance.selectedSeed
+                : CropType.Pumpkin;
 
-            UpdatePlantVisual();
-            SaveStateToGameManager();
-
-            Debug.Log("Tohum ekildi! Büyümesi için sulamalısın (Tuş 3).");
+            if (!GameManager.Instance.ConsumeSeed(seedToPlant))
+            {
+                if (PlayerToolController.Instance != null)
+                {
+                    PlayerToolController.Instance.ShowNotification("Seçili tohumdan kalmadı!");
+                }
+                Debug.Log("Seçili tohumdan kalmadı!");
+                return;
+            }
         }
+
+        isPlanted = true;
+        plantedCrop = seedToPlant;
+        growthStage = 0;
+
+        UpdatePlantVisual();
+        SaveStateToGameManager();
+
+        string cropName = GameManager.Instance != null
+            ? GameManager.Instance.GetCropDisplayName(plantedCrop)
+            : CropUtility.GetDefaultDisplayName(plantedCrop);
+        Debug.Log($"{cropName} tohumu ekildi! Büyümesi için sulamalısın (Tuş 3).");
     }
 
     public void WaterTile()
@@ -226,6 +329,9 @@ public class SoilTile : MonoBehaviour
             isPlanted = saved.isPlanted;
             isWatered = saved.isWatered;
             growthStage = saved.growthStage;
+            plantedCrop = isPlanted
+                ? (saved.plantedCrop != CropType.None ? saved.plantedCrop : CropType.Pumpkin)
+                : CropType.None;
 
             UpdatePlantVisual();
             UpdateColor();
@@ -259,20 +365,27 @@ public class SoilTile : MonoBehaviour
                 playerAnimator.SetTrigger("Pickup");
             }
 
+            CropType harvestedType = plantedCrop != CropType.None ? plantedCrop : CropType.Pumpkin;
+
             isPlanted = false;
             isWatered = false;
             growthStage = 0;
+            plantedCrop = CropType.None;
 
             UpdatePlantVisual();
             SaveStateToGameManager();
 
             if (PlayerToolController.Instance != null)
             {
-                PlayerToolController.Instance.AddHarvestedCrop();
+                PlayerToolController.Instance.AddHarvestedCrop(harvestedType);
+            }
+            else if (GameManager.Instance != null)
+            {
+                GameManager.Instance.AddCrop(harvestedType, 1);
             }
 
             UpdateColor();
-            Debug.Log("Bitki hasat edildi!");
+            Debug.Log($"{CropUtility.GetDefaultDisplayName(harvestedType)} hasat edildi!");
         }
         else if (isPlanted)
         {

@@ -126,7 +126,7 @@ public class NPCDialogue : MonoBehaviour
                 }
                 // 2. Gün: Balkabağı görevini ver
                 else if (GameManager.Instance.currentDay >= 2 &&
-                         GameManager.Instance.harvestedCrops >= 3 &&
+                         GameManager.Instance.GetCropCount(CropType.Pumpkin) >= 3 &&
                          !GameManager.Instance.hasReceivedDeliveryQuestDay2)
                 {
                     StartDialogue(day2QuestLines, 2);
@@ -142,7 +142,7 @@ public class NPCDialogue : MonoBehaviour
                 // 3. Gün: Buğday görevini ver
                 else if (GameManager.Instance.currentDay >= 3 &&
                          GameManager.Instance.hasDeliveredPumpkins &&
-                         GameManager.Instance.harvestedCrops >= 3 &&
+                         GameManager.Instance.GetCropCount(CropType.Wheat) >= 3 &&
                          !GameManager.Instance.hasReceivedWheatQuestDay3)
                 {
                     StartDialogue(day3QuestLines, 3);

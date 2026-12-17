@@ -2,23 +2,23 @@ using UnityEngine;
 
 public class DeliveryNPC : MonoBehaviour
 {
-    [Header("NPC ve Görev Ayarları")]
+    [Header("NPC ve GÃ¶rev AyarlarÄ±")]
     public string npcName = "Anne";
     public int requiredCrops = 3;
     public float interactDistance = 3.5f;
 
-    [Header("Teslimat Diyaloğu")]
+    [Header("Teslimat DiyaloÄŸu")]
     [TextArea(2, 4)]
     public string[] deliveryDialogue = new string[]
     {
-        "<b>Anne:</b>\n\n— Buyurun, kimsiniz?",
-        "<b>Ölüm:</b>\n\n— Çiftlikten geliyorum. Bunları gönderdiler.\n<i>(Balkabaklarını masaya bırakır. Annenin gözleri dolar.)</i>",
-        "<b>Anne:</b>\n\n— Bunlar... Uzun zamandır böyle taze bir şey görmemiştik. Kızım olanlardan dolayı yataktan kalkamıyor. Küçükken ona hep balkabağı turtası yapardım. Kokusunu çok severdi."
+        "<b>Anne:</b>\n\nâ€” Buyurun, kimsiniz?",
+        "<b>Ã–lÃ¼m:</b>\n\nâ€” Ã‡iftlikten geliyorum. BunlarÄ± gÃ¶nderdiler.\n<i>(BalkabaklarÄ±nÄ± masaya bÄ±rakÄ±r. Annenin gÃ¶zleri dolar.)</i>",
+        "<b>Anne:</b>\n\nâ€” Bunlar... Uzun zamandÄ±r bÃ¶yle taze bir ÅŸey gÃ¶rmemiÅŸtik. KÄ±zÄ±m olanlardan dolayÄ± yataktan kalkamÄ±yor. KÃ¼Ã§Ã¼kken ona hep balkabaÄŸÄ± turtasÄ± yapardÄ±m. Kokusunu Ã§ok severdi."
     };
 
-    [Header("Diğer Durumlar")]
-    [TextArea(2, 4)] public string needCropsText = "<b>Anne:</b>\n\n— Merhaba... Kızım çok hasta, şu an kimseyle konuşacak halim yok.";
-    [TextArea(2, 4)] public string alreadyDoneText = "<b>Anne:</b>\n\n— Balkabakları için tekrar çok teşekkür ederim... Kokusu bile kızımın yüzünü güldürecek.";
+    [Header("DiÄŸer Durumlar")]
+    [TextArea(2, 4)] public string needCropsText = "<b>Anne:</b>\n\nâ€” Merhaba... KÄ±zÄ±m Ã§ok hasta, ÅŸu an kimseyle konuÅŸacak halim yok.";
+    [TextArea(2, 4)] public string alreadyDoneText = "<b>Anne:</b>\n\nâ€” BalkabaklarÄ± iÃ§in tekrar Ã§ok teÅŸekkÃ¼r ederim... Kokusu bile kÄ±zÄ±mÄ±n yÃ¼zÃ¼nÃ¼ gÃ¼ldÃ¼recek.";
 
     private Transform playerTransform;
     private bool isPlayerNear = false;
@@ -68,7 +68,7 @@ public class DeliveryNPC : MonoBehaviour
             return;
         }
 
-        if (GameManager.Instance.hasReceivedDeliveryQuestDay2 && GameManager.Instance.UseCrops(requiredCrops))
+        if (GameManager.Instance.hasReceivedDeliveryQuestDay2 && GameManager.Instance.UseCrop(CropType.Pumpkin, requiredCrops))
         {
             GameManager.Instance.hasDeliveredPumpkins = true;
             StartLines(deliveryDialogue);
@@ -104,7 +104,7 @@ public class DeliveryNPC : MonoBehaviour
             float y = Screen.height - height - 40f;
 
             GUI.backgroundColor = new Color(0.08f, 0.08f, 0.12f, 0.95f);
-            GUI.Box(new Rect(x, y, width, height), $"{activeLines[currentLine]}\n\n<size=13><color=#AAAAAA><i>[Sol Tık veya Boşluk ile devam et...]</i></color></size>", dialogStyle);
+            GUI.Box(new Rect(x, y, width, height), $"{activeLines[currentLine]}\n\n<size=13><color=#AAAAAA><i>[Sol TÄ±k veya BoÅŸluk ile devam et...]</i></color></size>", dialogStyle);
         }
         else if (isPlayerNear && !NPCDialogue.isDialogueActive)
         {
@@ -114,7 +114,7 @@ public class DeliveryNPC : MonoBehaviour
             promptStyle.normal.textColor = Color.white;
 
             GUI.backgroundColor = new Color(0f, 0f, 0f, 0.85f);
-            GUI.Box(new Rect((Screen.width - 260) / 2f, Screen.height - 130, 260, 35), $"<b>[E] {npcName} ile Konuş</b>", promptStyle);
+            GUI.Box(new Rect((Screen.width - 260) / 2f, Screen.height - 130, 260, 35), $"<b>[E] {npcName} ile KonuÅŸ</b>", promptStyle);
         }
     }
 }

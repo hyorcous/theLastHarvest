@@ -3,40 +3,40 @@ using UnityEngine.SceneManagement;
 
 public class CarnivalManager : MonoBehaviour
 {
-    [Header("Gün ve Etkileşim Ayarları")]
+    [Header("GÃ¼n ve EtkileÅŸim AyarlarÄ±")]
     public int appearOnDay = 4;
-    public string promptName = "Karnaval Hazırlıkları";
+    public string promptName = "Karnaval HazÄ±rlÄ±klarÄ±";
     public float interactDistance = 4f;
     public int requiredCornCount = 3;
     public string mainMenuSceneName = "MainMenu";
 
-    [Header("Karnaval Başlayınca Açılacak Efektler (İsteğe Bağlı)")]
-    [Tooltip("Mısırlar teslim edilince açılacak ışıklar, flamalar veya partiküller")]
+    [Header("Karnaval BaÅŸlayÄ±nca AÃ§Ä±lacak Efektler (Ä°steÄŸe BaÄŸlÄ±)")]
+    [Tooltip("MÄ±sÄ±rlar teslim edilince aÃ§Ä±lacak Ä±ÅŸÄ±klar, flamalar veya partikÃ¼ller")]
     public GameObject celebrationEffects;
 
-    [Header("Mısır Eksikken (Hazırlık Diyaloğu)")]
+    [Header("MÄ±sÄ±r Eksikken (HazÄ±rlÄ±k DiyaloÄŸu)")]
     [TextArea(2, 4)]
     public string[] needCornLines = new string[]
     {
-        "<b>İyileşen Küçük Kız:</b>\n\n— Bak, artık tamamen iyileştim! Meydanda hasat karnavalı kuruyoruz!",
-        "<b>Fırıncı:</b>\n\n— Masalar neredeyse hazır ama fırında közlemek için taze mısırlara ihtiyacımız var. Çiftlikten 3 mısır getirebilir misin?"
+        "<b>Ä°yileÅŸen KÃ¼Ã§Ã¼k KÄ±z:</b>\n\nâ€” Bak, artÄ±k tamamen iyileÅŸtim! Meydanda hasat karnavalÄ± kuruyoruz!",
+        "<b>FÄ±rÄ±ncÄ±:</b>\n\nâ€” Masalar neredeyse hazÄ±r ama fÄ±rÄ±nda kÃ¶zlemek iÃ§in taze mÄ±sÄ±rlara ihtiyacÄ±mÄ±z var. Ã‡iftlikten 3 mÄ±sÄ±r getirebilir misin?"
     };
 
-    [Header("Mısır Teslimatı (Final Diyaloğu)")]
+    [Header("MÄ±sÄ±r TeslimatÄ± (Final DiyaloÄŸu)")]
     [TextArea(2, 4)]
     public string[] finaleLines = new string[]
     {
-        "<b>Fırıncı:</b>\n\n— İşte geldiler! Altın gibi taze mısırlar!",
-        "<b>Anne:</b>\n\n— Kızım koşuyor, fırından ekmek kokusu geliyor... Kasaba yıllar sonra ilk kez yeniden yaşıyor.",
-        "<b>İyileşen Küçük Kız:</b>\n\n— <i>(Elinde küçük bir çiçekle sana yaklaşır)</i> Her şey senin sayende! Bizimle karnavalda kalacak mısın?",
-        "<b>Ölüm:</b>\n\n— <i>(İlk kez hafifçe gülümser)</i> Bir süreliğine... evet."
+        "<b>FÄ±rÄ±ncÄ±:</b>\n\nâ€” Ä°ÅŸte geldiler! AltÄ±n gibi taze mÄ±sÄ±rlar!",
+        "<b>Anne:</b>\n\nâ€” KÄ±zÄ±m koÅŸuyor, fÄ±rÄ±ndan ekmek kokusu geliyor... Kasaba yÄ±llar sonra ilk kez yeniden yaÅŸÄ±yor.",
+        "<b>Ä°yileÅŸen KÃ¼Ã§Ã¼k KÄ±z:</b>\n\nâ€” <i>(Elinde kÃ¼Ã§Ã¼k bir Ã§iÃ§ekle sana yaklaÅŸÄ±r)</i> Her ÅŸey senin sayende! Bizimle karnavalda kalacak mÄ±sÄ±n?",
+        "<b>Ã–lÃ¼m:</b>\n\nâ€” <i>(Ä°lk kez hafifÃ§e gÃ¼lÃ¼mser)</i> Bir sÃ¼reliÄŸine... evet."
     };
 
-    [Header("Karnaval Başladıktan Sonra")]
+    [Header("Karnaval BaÅŸladÄ±ktan Sonra")]
     [TextArea(2, 4)]
     public string[] afterCarnivalLines = new string[]
     {
-        "<b>Kasabalılar:</b>\n\n— Hasat karnavalına hoş geldin! Bu masa senin için kuruldu."
+        "<b>KasabalÄ±lar:</b>\n\nâ€” Hasat karnavalÄ±na hoÅŸ geldin! Bu masa senin iÃ§in kuruldu."
     };
 
     private Transform playerTransform;
@@ -145,7 +145,7 @@ public class CarnivalManager : MonoBehaviour
             activeLines = afterCarnivalLines;
             isStartingCarnivalNow = false;
         }
-        else if (GameManager.Instance != null && GameManager.Instance.harvestedCrops >= requiredCornCount)
+        else if (GameManager.Instance != null && GameManager.Instance.GetCropCount(CropType.Corn) >= requiredCornCount)
         {
             activeLines = finaleLines;
             isStartingCarnivalNow = true;
@@ -168,7 +168,7 @@ public class CarnivalManager : MonoBehaviour
 
         if (isStartingCarnivalNow && GameManager.Instance != null)
         {
-            GameManager.Instance.UseCrops(requiredCornCount);
+            GameManager.Instance.UseCrop(CropType.Corn, requiredCornCount);
             GameManager.Instance.hasStartedCarnival = true;
             isStartingCarnivalNow = false;
             UpdateCelebrationEffects();
@@ -203,7 +203,7 @@ public class CarnivalManager : MonoBehaviour
 
             GUI.Label(new Rect(0, Screen.height * 0.28f, Screen.width, 60), "THE LAST HARVEST", titleStyle);
             GUI.Label(new Rect(Screen.width * 0.15f, Screen.height * 0.40f, Screen.width * 0.70f, 120),
-                "Kıtlık bitti. Kasaba yeniden nefes alıyor.\nÖlüm, ilk kez bir şeyleri almak yerine yaşatmanın tadını çıkardı.\n\n<size=15><color=#CCCCCC>[Boşluk / Enter]: Kasabada Gezmeye Devam Et   |   [M]: Ana Menüye Dön</color></size>",
+                "KÄ±tlÄ±k bitti. Kasaba yeniden nefes alÄ±yor.\nÃ–lÃ¼m, ilk kez bir ÅŸeyleri almak yerine yaÅŸatmanÄ±n tadÄ±nÄ± Ã§Ä±kardÄ±.\n\n<size=15><color=#CCCCCC>[BoÅŸluk / Enter]: Kasabada Gezmeye Devam Et   |   [M]: Ana MenÃ¼ye DÃ¶n</color></size>",
                 bodyStyle);
             return;
         }
@@ -226,7 +226,7 @@ public class CarnivalManager : MonoBehaviour
             float y = Screen.height - height - 40f;
 
             GUI.backgroundColor = new Color(0.08f, 0.08f, 0.12f, 0.95f);
-            GUI.Box(new Rect(x, y, width, height), $"{activeLines[currentLine]}\n\n<size=13><color=#AAAAAA><i>[Sol Tık veya Boşluk ile devam et...]</i></color></size>", dialogStyle);
+            GUI.Box(new Rect(x, y, width, height), $"{activeLines[currentLine]}\n\n<size=13><color=#AAAAAA><i>[Sol TÄ±k veya BoÅŸluk ile devam et...]</i></color></size>", dialogStyle);
         }
         else if (isPlayerNear && !NPCDialogue.isDialogueActive)
         {

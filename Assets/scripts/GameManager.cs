@@ -11,6 +11,7 @@ public class GameManager : MonoBehaviour
         public bool isPlanted;
         public bool isWatered;
         public int growthStage; // 0: Tohum, 1: Olgun
+        public CropType plantedCrop = CropType.None;
     }
 
     public static GameManager Instance;
@@ -31,6 +32,19 @@ public class GameManager : MonoBehaviour
 
     [Header("Kayıt Ayarları")]
     public bool autoSaveOnNewDay = true;
+
+    [Header("Ekin Görsel Ayarları")]
+    public CropVisualData[] cropVisuals;
+
+    [Header("Envanter & Başlangıç Tohumları")]
+    public int startingPumpkinSeeds = 6;
+    public int startingWheatSeeds = 6;
+    public int startingCornSeeds = 6;
+    public CropType selectedSeed = CropType.Pumpkin;
+
+    private readonly Dictionary<CropType, int> seeds = new Dictionary<CropType, int>();
+    private readonly Dictionary<CropType, int> harvested = new Dictionary<CropType, int>();
+    private bool inventoryInitialized = false;
 
     // Sahne geçişlerinde tarla karelerinin durumunu koruyan kalıcı veri tablosu
     private readonly Dictionary<string, SoilTileState> soilTileStates = new Dictionary<string, SoilTileState>();
@@ -55,17 +69,257 @@ public class GameManager : MonoBehaviour
         return Instance;
     }
 
+    void OnValidate()
+    {
+        EnsureDefaultCropVisuals();
+        if (selectedSeed == CropType.None)
+            selectedSeed = CropType.Pumpkin;
+    }
+
     void Awake()
     {
+        EnsureDefaultCropVisuals();
+
         if (Instance == null)
         {
             Instance = this;
             if (transform.parent != null) transform.SetParent(null);
             DontDestroyOnLoad(gameObject);
+            InitializeInventory(false);
         }
         else if (Instance != this)
         {
+            Instance.AdoptCustomCropVisualsFrom(this);
             Destroy(gameObject);
+        }
+    }
+
+    void AdoptCustomCropVisualsFrom(GameManager other)
+    {
+        if (other == null || other.cropVisuals == null || other.cropVisuals.Length == 0) return;
+
+        bool otherHasCustomPrefab = false;
+        foreach (CropVisualData v in other.cropVisuals)
+        {
+            if (v != null && (v.sproutPrefab != null || v.maturePrefab != null))
+            {
+                otherHasCustomPrefab = true;
+                break;
+            }
+        }
+
+        if (!otherHasCustomPrefab) return;
+
+        bool selfHasCustomPrefab = false;
+        if (cropVisuals != null)
+        {
+            foreach (CropVisualData v in cropVisuals)
+            {
+                if (v != null && (v.sproutPrefab != null || v.maturePrefab != null))
+                {
+                    selfHasCustomPrefab = true;
+                    break;
+                }
+            }
+        }
+
+        if (!selfHasCustomPrefab)
+        {
+            cropVisuals = other.cropVisuals;
+            EnsureDefaultCropVisuals();
+        }
+    }
+
+    void EnsureDefaultCropVisuals()
+    {
+        if (cropVisuals == null || cropVisuals.Length == 0)
+        {
+            cropVisuals = CropUtility.CreateDefaultVisuals();
+            return;
+        }
+
+        List<CropVisualData> list = new List<CropVisualData>(cropVisuals);
+        bool changed = false;
+
+        foreach (CropType type in CropUtility.AllCrops)
+        {
+            CropVisualData existing = list.Find(v => v != null && v.cropType == type);
+            if (existing == null)
+            {
+                list.Add(CropUtility.CreateDefaultVisual(type));
+                changed = true;
+            }
+            else
+            {
+                if (string.IsNullOrEmpty(existing.displayName))
+                {
+                    existing.displayName = CropUtility.GetDefaultDisplayName(type);
+                    changed = true;
+                }
+                if (existing.modelScale == Vector3.zero)
+                {
+                    existing.modelScale = Vector3.one;
+                    changed = true;
+                }
+            }
+        }
+
+        if (changed)
+        {
+            cropVisuals = list.ToArray();
+        }
+    }
+
+    public CropVisualData GetCropVisualData(CropType cropType)
+    {
+        EnsureDefaultCropVisuals();
+
+        if (cropVisuals != null)
+        {
+            foreach (CropVisualData data in cropVisuals)
+            {
+                if (data != null && data.cropType == cropType)
+                    return data;
+            }
+        }
+
+        return CropUtility.CreateDefaultVisual(cropType);
+    }
+
+    public string GetCropDisplayName(CropType cropType)
+    {
+        CropVisualData data = GetCropVisualData(cropType);
+        if (data != null && !string.IsNullOrEmpty(data.displayName))
+            return data.displayName;
+        return CropUtility.GetDefaultDisplayName(cropType);
+    }
+
+    public void InitializeInventory(bool forceReset)
+    {
+        if (inventoryInitialized && !forceReset) return;
+
+        seeds[CropType.Pumpkin] = Mathf.Max(0, startingPumpkinSeeds);
+        seeds[CropType.Wheat] = Mathf.Max(0, startingWheatSeeds);
+        seeds[CropType.Corn] = Mathf.Max(0, startingCornSeeds);
+
+        harvested[CropType.Pumpkin] = 0;
+        harvested[CropType.Wheat] = 0;
+        harvested[CropType.Corn] = 0;
+
+        if (selectedSeed == CropType.None || forceReset)
+            selectedSeed = CropType.Pumpkin;
+
+        inventoryInitialized = true;
+        SyncTotalHarvestedCrops();
+    }
+
+    public int GetSeedCount(CropType type)
+    {
+        InitializeInventory(false);
+        if (type == CropType.None) return 0;
+        return seeds.TryGetValue(type, out int count) ? count : 0;
+    }
+
+    public void AddSeeds(CropType type, int amount)
+    {
+        InitializeInventory(false);
+        if (type == CropType.None || amount <= 0) return;
+        seeds[type] = GetSeedCount(type) + amount;
+    }
+
+    public void SetSeedCount(CropType type, int amount)
+    {
+        InitializeInventory(false);
+        if (type == CropType.None) return;
+        seeds[type] = Mathf.Max(0, amount);
+    }
+
+    public bool ConsumeSeed(CropType type)
+    {
+        InitializeInventory(false);
+        if (type == CropType.None) return false;
+
+        int current = GetSeedCount(type);
+        if (current <= 0) return false;
+
+        seeds[type] = current - 1;
+        return true;
+    }
+
+    public int GetCropCount(CropType type)
+    {
+        InitializeInventory(false);
+        if (type == CropType.None) return 0;
+        return harvested.TryGetValue(type, out int count) ? count : 0;
+    }
+
+    public void SetCropCount(CropType type, int amount)
+    {
+        InitializeInventory(false);
+        if (type == CropType.None) return;
+        harvested[type] = Mathf.Max(0, amount);
+        SyncTotalHarvestedCrops();
+    }
+
+    public void AddCrop(CropType type, int amount = 1)
+    {
+        InitializeInventory(false);
+        if (amount <= 0) return;
+        if (type == CropType.None) type = CropType.Pumpkin;
+
+        harvested[type] = GetCropCount(type) + amount;
+        SyncTotalHarvestedCrops();
+    }
+
+    public bool UseCrop(CropType type, int amount)
+    {
+        InitializeInventory(false);
+        if (type == CropType.None || amount <= 0) return false;
+
+        int current = GetCropCount(type);
+        if (current < amount) return false;
+
+        harvested[type] = current - amount;
+        SyncTotalHarvestedCrops();
+        return true;
+    }
+
+    public void CycleSelectedSeed()
+    {
+        InitializeInventory(false);
+        CropType[] all = CropUtility.AllCrops;
+        int idx = 0;
+        for (int i = 0; i < all.Length; i++)
+        {
+            if (all[i] == selectedSeed)
+            {
+                idx = i;
+                break;
+            }
+        }
+        selectedSeed = all[(idx + 1) % all.Length];
+    }
+
+    public void SetSelectedSeed(CropType type)
+    {
+        InitializeInventory(false);
+        if (type == CropType.None) return;
+        selectedSeed = type;
+    }
+
+    void SyncTotalHarvestedCrops()
+    {
+        int total = 0;
+        foreach (CropType type in CropUtility.AllCrops)
+        {
+            if (harvested.TryGetValue(type, out int count))
+                total += count;
+        }
+        harvestedCrops = total;
+
+        if (PlayerToolController.Instance != null)
+        {
+            PlayerToolController.Instance.harvestedCrops = harvestedCrops;
         }
     }
 
@@ -167,6 +421,7 @@ public class GameManager : MonoBehaviour
         hasStartedCarnival = false;
 
         soilTileStates.Clear();
+        InitializeInventory(true);
 
         SceneDoor.lastUsedDoorID = "";
         NPCDialogue.isDialogueActive = false;
@@ -179,7 +434,7 @@ public class GameManager : MonoBehaviour
         soilTileStates.Clear();
     }
 
-    public void SaveSoilTileState(string tileKey, bool isPlowed, bool isPlanted, bool isWatered, int growthStage)
+    public void SaveSoilTileState(string tileKey, bool isPlowed, bool isPlanted, bool isWatered, int growthStage, CropType plantedCrop = CropType.None)
     {
         if (string.IsNullOrEmpty(tileKey)) return;
 
@@ -193,6 +448,7 @@ public class GameManager : MonoBehaviour
         state.isPlanted = isPlanted;
         state.isWatered = isWatered;
         state.growthStage = growthStage;
+        state.plantedCrop = isPlanted ? (plantedCrop != CropType.None ? plantedCrop : CropType.Pumpkin) : CropType.None;
     }
 
     public bool TryGetSoilTileState(string tileKey, out SoilTileState state)
@@ -230,17 +486,41 @@ public class GameManager : MonoBehaviour
 
     public void AddCrop(int amount = 1)
     {
-        harvestedCrops += amount;
+        CropType fallbackType = selectedSeed != CropType.None ? selectedSeed : CropType.Pumpkin;
+        AddCrop(fallbackType, amount);
     }
 
     public bool UseCrops(int amount)
     {
-        if (harvestedCrops >= amount)
+        InitializeInventory(false);
+        if (amount <= 0) return true;
+        if (harvestedCrops < amount) return false;
+
+        // Mevcut güne uygun ekin türünden öncelikli düş, yetmezse diğerlerinden tamamla
+        CropType preferred = currentDay == 2 ? CropType.Pumpkin
+            : (currentDay == 3 ? CropType.Wheat : CropType.Corn);
+
+        int remaining = amount;
+        remaining = DeductCropUpTo(preferred, remaining);
+
+        foreach (CropType type in CropUtility.AllCrops)
         {
-            harvestedCrops -= amount;
-            return true;
+            if (remaining <= 0) break;
+            if (type == preferred) continue;
+            remaining = DeductCropUpTo(type, remaining);
         }
-        return false;
+
+        SyncTotalHarvestedCrops();
+        return true;
+    }
+
+    int DeductCropUpTo(CropType type, int amountNeeded)
+    {
+        if (amountNeeded <= 0) return 0;
+        int available = GetCropCount(type);
+        int taken = Mathf.Min(available, amountNeeded);
+        harvested[type] = available - taken;
+        return amountNeeded - taken;
     }
 
     public string GetCurrentObjective()
@@ -257,10 +537,11 @@ public class GameManager : MonoBehaviour
         // 2. GÜN (Hasat -> Bekçi -> Kasaba / Anne)
         if (currentDay == 2)
         {
+            int pumpkinCount = GetCropCount(CropType.Pumpkin);
             if (!hasReceivedDeliveryQuestDay2)
             {
-                if (harvestedCrops < 3)
-                    return $"Olgunlaşan balkabaklarını hasat et (4).\nHedef: {harvestedCrops} / 3";
+                if (pumpkinCount < 3)
+                    return $"Olgunlaşan balkabaklarını hasat et (4).\nHedef: {pumpkinCount} / 3";
                 else
                     return "Balkabaklarını topladın. Çiftlik sahibinin yanına git [E].";
             }
@@ -274,10 +555,11 @@ public class GameManager : MonoBehaviour
         // 3. GÜN (Hasat -> Bekçi -> Kasaba / Un Tartışması)
         if (currentDay == 3)
         {
+            int wheatCount = GetCropCount(CropType.Wheat);
             if (!hasReceivedWheatQuestDay3)
             {
-                if (harvestedCrops < 3)
-                    return $"Buğdayları yetiştirip hasat et (4).\nHedef: {harvestedCrops} / 3";
+                if (wheatCount < 3)
+                    return $"Buğdayları yetiştirip hasat et (4).\nHedef: {wheatCount} / 3";
                 else
                     return "Buğdayları topladın. Çiftlik sahibinin yanına git [E].";
             }
@@ -291,8 +573,14 @@ public class GameManager : MonoBehaviour
         // 4. GÜN
         if (currentDay == 4)
         {
+            int cornCount = GetCropCount(CropType.Corn);
             if (!hasStartedCarnival)
-                return "Mısırları topla ve kasaba meydanındaki karnaval için götür.";
+            {
+                if (cornCount < 3)
+                    return $"Mısırları yetiştirip hasat et (4).\nHedef: {cornCount} / 3";
+                else
+                    return "Mısırları topladın. Kasaba meydanındaki karnaval için götür.";
+            }
             return "Tüm görevler tamamlandı!";
         }
 

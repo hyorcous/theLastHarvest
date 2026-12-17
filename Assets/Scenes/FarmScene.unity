@@ -295,6 +295,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameManager
   currentDay: 1
   timeOfDay: 0.25
+  dayDurationInSeconds: 120
   harvestedCrops: 0
   hasTalkedToKeeperDay1: 0
   hasReceivedDeliveryQuestDay2: 0
@@ -302,6 +303,33 @@ MonoBehaviour:
   hasReceivedWheatQuestDay3: 0
   hasResolvedFlourArgument: 0
   hasStartedCarnival: 0
+  autoSaveOnNewDay: 1
+  cropVisuals:
+  - cropType: 1
+    displayName: "Balkaba\u011F\u0131"
+    sproutPrefab: {fileID: 0}
+    maturePrefab: {fileID: 5297591409998367834, guid: 5034ddd700159f947a8bd693afddad3e, type: 3}
+    fallbackMatureColor: {r: 0.95, g: 0.5, b: 0.12, a: 1}
+    modelOffset: {x: 0, y: 0.2, z: 0}
+    modelScale: {x: 0.1, y: 0.1, z: 0.1}
+  - cropType: 2
+    displayName: "Bu\u011Fday"
+    sproutPrefab: {fileID: 0}
+    maturePrefab: {fileID: 2849792249612002597, guid: edac5908ae7c699428715b51564305e4, type: 3}
+    fallbackMatureColor: {r: 0.95, g: 0.8, b: 0.2, a: 1}
+    modelOffset: {x: 0, y: 0.2, z: 0}
+    modelScale: {x: 0.1, y: 0.1, z: 0.1}
+  - cropType: 3
+    displayName: "M\u0131s\u0131r"
+    sproutPrefab: {fileID: 0}
+    maturePrefab: {fileID: 1112555152845502860, guid: 3fc079ec67e1dfe45b7edae49b14484b, type: 3}
+    fallbackMatureColor: {r: 0.75, g: 0.88, b: 0.22, a: 1}
+    modelOffset: {x: 0, y: 0.2, z: 0}
+    modelScale: {x: 0.1, y: 0.1, z: 0.1}
+  startingPumpkinSeeds: 6
+  startingWheatSeeds: 6
+  startingCornSeeds: 6
+  selectedSeed: 1
 --- !u!4 &146655564
 Transform:
   m_ObjectHideFlags: 0
@@ -2211,6 +2239,9 @@ MonoBehaviour:
   cameraDistance: 3
   mouseSensitivity: 3.5
   cameraSmoothness: 5
+  targetHeightOffset: 1.2
+  useFixedAngleOnSceneEnter: 0
+  useLegacyOnGUI: 0
 --- !u!4 &1645570771
 Transform:
   m_ObjectHideFlags: 0

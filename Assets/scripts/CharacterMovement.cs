@@ -14,7 +14,7 @@ public class CharacterMovement : MonoBehaviour
 
     void Update()
     {
-        if (NPCDialogue.isDialogueActive || PauseMenuManager.isPaused)
+        if (NPCDialogue.isDialogueActive || PauseMenuManager.isPaused || PlayerToolController.isInventoryOpen)
         {
             if (animator != null) animator.SetBool("isWalking", false);
             return;
