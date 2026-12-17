@@ -45,7 +45,7 @@ public class CozyHUDManager : MonoBehaviour
     private Image cropRingFill;
     private Text cropValueText;
 
-    // Alt orta 7 slotlu hotbar (4 alet + 3 tohum)
+    // Alt orta 4 temel alet slotu + 2. slot üstünde açılan 3'lü tohum seçici popup
     private class HotbarSlotUI
     {
         public RectTransform rect;
@@ -58,8 +58,29 @@ public class CozyHUDManager : MonoBehaviour
         public Image accentDot;
     }
 
+    private class HoverZoneRelay : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+    {
+        public System.Action onEnter;
+        public System.Action onExit;
+
+        public void OnPointerEnter(PointerEventData eventData) => onEnter?.Invoke();
+        public void OnPointerExit(PointerEventData eventData) => onExit?.Invoke();
+    }
+
     private readonly HotbarSlotUI[] toolSlots = new HotbarSlotUI[4];
-    private readonly HotbarSlotUI[] seedSlots = new HotbarSlotUI[3];
+    private readonly HotbarSlotUI[] seedPopupSlots = new HotbarSlotUI[3];
+
+    // Tohum hover açılır paneli (2. slot üstünde)
+    private RectTransform seedPopupPanel;
+    private CanvasGroup seedPopupGroup;
+    private Vector2 seedPopupClosedPos;
+    private Vector2 seedPopupOpenPos;
+    private bool isHoveringSeedToolSlot = false;
+    private bool isHoveringSeedPopup = false;
+    private bool isSeedPopupOpen = false;
+    private float seedPopupGraceTimer = 0f;
+    private float seedPopupProgress = 0f;
+    private const float SeedPopupCloseGraceSeconds = 0.15f;
 
     // Sol üst minimal görev satırı
     private GameObject objectiveRoot;
@@ -80,7 +101,6 @@ public class CozyHUDManager : MonoBehaviour
     private static readonly Color SlotBgActive = new Color(0.98f, 0.96f, 0.90f, 0.44f);
     private static readonly Color SlotBorderInactive = new Color(1f, 1f, 1f, 0.34f);
     private static readonly Color SlotBorderActive = new Color(1f, 0.86f, 0.44f, 0.98f);
-    private static readonly Color SlotBorderSubtleSelected = new Color(1f, 0.86f, 0.44f, 0.62f);
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
@@ -150,6 +170,7 @@ public class CozyHUDManager : MonoBehaviour
     void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
         EnsureSceneEventSystem();
+        CloseSeedPopup(true);
         UpdateVisibility();
     }
 
@@ -450,9 +471,8 @@ public class CozyHUDManager : MonoBehaviour
     void BuildHotbar(RectTransform parent)
     {
         float slotSize = 76f;
-        float gap = 10f;
-        float groupGap = 16f;
-        float totalWidth = (slotSize * 7f) + (gap * 5f) + groupGap;
+        float gap = 12f;
+        float totalWidth = (slotSize * 4f) + (gap * 3f);
 
         GameObject hotbarObj = new GameObject("Hotbar");
         hotbarObj.transform.SetParent(parent, false);
@@ -468,7 +488,7 @@ public class CozyHUDManager : MonoBehaviour
         Color[] toolAccents =
         {
             new Color(0.82f, 0.72f, 0.56f, 0.9f),
-            new Color(0.60f, 0.88f, 0.52f, 0.9f),
+            CropUtility.GetDefaultMatureColor(CropType.Pumpkin),
             new Color(0.45f, 0.78f, 0.98f, 0.9f),
             new Color(0.92f, 0.74f, 0.42f, 0.9f)
         };
@@ -477,6 +497,7 @@ public class CozyHUDManager : MonoBehaviour
         for (int i = 0; i < 4; i++)
         {
             int toolIndex = i + 1;
+            bool isSeedToolSlot = (i == 1);
             toolSlots[i] = CreateHotbarSlot(
                 rect,
                 $"ToolSlot_{toolIndex}",
@@ -485,33 +506,133 @@ public class CozyHUDManager : MonoBehaviour
                 toolIcons[i],
                 toolLabels[i],
                 toolIndex.ToString(),
-                false,
+                isSeedToolSlot,
                 toolAccents[i],
                 () => OnToolSlotClicked((PlayerToolController.Tool)toolIndex)
             );
-            x += slotSize + (i == 3 ? groupGap : gap);
+            x += slotSize + gap;
         }
+
+        // 2. slot (Tohum) üzerine hover dinleyicisi bağla
+        HoverZoneRelay seedSlotHover = toolSlots[1].rect.gameObject.AddComponent<HoverZoneRelay>();
+        seedSlotHover.onEnter = () =>
+        {
+            if (CanOpenSeedPopup())
+            {
+                isHoveringSeedToolSlot = true;
+                isSeedPopupOpen = true;
+                seedPopupGraceTimer = SeedPopupCloseGraceSeconds;
+            }
+        };
+        seedSlotHover.onExit = () =>
+        {
+            isHoveringSeedToolSlot = false;
+        };
+
+        // 2. slotun tam üstünde yatay 3 tohum seçenekli açılır panel (görünmez alt köprü dahil)
+        BuildSeedPopupPanel(rect, toolSlots[1].rect.anchoredPosition.x, slotSize);
+    }
+
+    void BuildSeedPopupPanel(RectTransform hotbarRect, float centerOverSlotX, float mainSlotSize)
+    {
+        float popupSlotSize = 68f;
+        float popupGap = 8f;
+        float horizontalPadding = 8f;
+        float topPadding = 8f;
+        float bottomBridgeHeight = 18f; // 2. slot ile popup arasındaki boşluğu kapsayan görünmez köprü
+
+        float panelWidth = (popupSlotSize * 3f) + (popupGap * 2f) + (horizontalPadding * 2f);
+        float visualBoxHeight = popupSlotSize + (topPadding * 2f);
+        float totalPanelHeight = visualBoxHeight + bottomBridgeHeight;
+
+        GameObject popupObj = new GameObject("SeedPopupPanel");
+        popupObj.transform.SetParent(hotbarRect, false);
+        seedPopupPanel = popupObj.AddComponent<RectTransform>();
+        seedPopupPanel.anchorMin = new Vector2(0f, 0f);
+        seedPopupPanel.anchorMax = new Vector2(0f, 0f);
+        seedPopupPanel.pivot = new Vector2(0.5f, 0f);
+
+        seedPopupOpenPos = new Vector2(centerOverSlotX, mainSlotSize - 4f);
+        seedPopupClosedPos = new Vector2(centerOverSlotX, mainSlotSize - 16f);
+        seedPopupPanel.anchoredPosition = seedPopupClosedPos;
+        seedPopupPanel.sizeDelta = new Vector2(panelWidth, totalPanelHeight);
+
+        // Görünmez köprü alanı dahil tüm popup üzerinde raycast yakala ki fare geçişinde kapanmasın
+        Image bridgeCatcher = popupObj.AddComponent<Image>();
+        bridgeCatcher.color = new Color(0f, 0f, 0f, 0f);
+        bridgeCatcher.raycastTarget = true;
+
+        HoverZoneRelay popupHover = popupObj.AddComponent<HoverZoneRelay>();
+        popupHover.onEnter = () =>
+        {
+            if (CanOpenSeedPopup())
+            {
+                isHoveringSeedPopup = true;
+                isSeedPopupOpen = true;
+                seedPopupGraceTimer = SeedPopupCloseGraceSeconds;
+            }
+        };
+        popupHover.onExit = () =>
+        {
+            isHoveringSeedPopup = false;
+        };
+
+        seedPopupGroup = popupObj.AddComponent<CanvasGroup>();
+        seedPopupGroup.alpha = 0f;
+        seedPopupGroup.interactable = false;
+        seedPopupGroup.blocksRaycasts = false;
+
+        // Üstteki 3 buzlu cam slotu saran hafif yarı saydam kutu (alt köprü üstünde)
+        GameObject trayObj = new GameObject("SeedPopupTray");
+        trayObj.transform.SetParent(seedPopupPanel, false);
+        RectTransform trayRect = trayObj.AddComponent<RectTransform>();
+        trayRect.anchorMin = new Vector2(0f, 0f);
+        trayRect.anchorMax = new Vector2(1f, 0f);
+        trayRect.pivot = new Vector2(0.5f, 0f);
+        trayRect.anchoredPosition = new Vector2(0f, bottomBridgeHeight);
+        trayRect.sizeDelta = new Vector2(0f, visualBoxHeight);
+
+        Image trayBg = trayObj.AddComponent<Image>();
+        trayBg.sprite = roundedSquareSprite;
+        trayBg.type = Image.Type.Sliced;
+        trayBg.color = new Color(0.08f, 0.09f, 0.13f, 0.62f);
+        trayBg.raycastTarget = true;
+
+        Shadow trayShadow = trayObj.AddComponent<Shadow>();
+        trayShadow.effectColor = new Color(0f, 0f, 0f, 0.35f);
+        trayShadow.effectDistance = new Vector2(0f, -3f);
+
+        GameObject trayBorderObj = new GameObject("TrayBorder");
+        trayBorderObj.transform.SetParent(trayRect, false);
+        RectTransform trayBorderRect = trayBorderObj.AddComponent<RectTransform>();
+        StretchFill(trayBorderRect);
+        Image trayBorder = trayBorderObj.AddComponent<Image>();
+        trayBorder.sprite = roundedFrameSprite;
+        trayBorder.type = Image.Type.Sliced;
+        trayBorder.color = new Color(1f, 1f, 1f, 0.25f);
+        trayBorder.raycastTarget = false;
 
         CropType[] crops = CropUtility.AllCrops;
         string[] seedShortLabels = { "Kabak", "Buğday", "Mısır" };
         Sprite[] seedIcons = { pumpkinIcon, wheatIcon, cornIcon };
 
+        float sx = horizontalPadding;
         for (int i = 0; i < crops.Length; i++)
         {
             CropType cropType = crops[i];
-            seedSlots[i] = CreateHotbarSlot(
-                rect,
-                $"SeedSlot_{cropType}",
-                x,
-                slotSize,
+            seedPopupSlots[i] = CreateHotbarSlot(
+                trayRect,
+                $"PopupSeed_{cropType}",
+                sx,
+                popupSlotSize,
                 seedIcons[i],
                 seedShortLabels[i],
                 "",
                 true,
                 CropUtility.GetDefaultMatureColor(cropType),
-                () => OnSeedSlotClicked(cropType)
+                () => OnSeedPopupOptionClicked(cropType)
             );
-            x += slotSize + gap;
+            sx += popupSlotSize + popupGap;
         }
     }
 
@@ -736,6 +857,57 @@ public class CozyHUDManager : MonoBehaviour
         rect.offsetMax = Vector2.zero;
     }
 
+    bool CanOpenSeedPopup()
+    {
+        return ShouldShowHUD() && !PauseMenuManager.isPaused && !PlayerToolController.isInventoryOpen;
+    }
+
+    void CloseSeedPopup(bool instant = false)
+    {
+        isHoveringSeedToolSlot = false;
+        isHoveringSeedPopup = false;
+        isSeedPopupOpen = false;
+        seedPopupGraceTimer = 0f;
+
+        if (seedPopupGroup != null)
+        {
+            seedPopupGroup.interactable = false;
+            seedPopupGroup.blocksRaycasts = false;
+            if (instant)
+            {
+                seedPopupProgress = 0f;
+                seedPopupGroup.alpha = 0f;
+            }
+        }
+
+        if (instant && seedPopupPanel != null)
+        {
+            seedPopupPanel.anchoredPosition = seedPopupClosedPos;
+        }
+    }
+
+    Sprite GetSeedIcon(CropType cropType)
+    {
+        switch (cropType)
+        {
+            case CropType.Pumpkin: return pumpkinIcon != null ? pumpkinIcon : seedIcon;
+            case CropType.Wheat: return wheatIcon != null ? wheatIcon : seedIcon;
+            case CropType.Corn: return cornIcon != null ? cornIcon : seedIcon;
+            default: return seedIcon;
+        }
+    }
+
+    string GetSeedShortLabel(CropType cropType)
+    {
+        switch (cropType)
+        {
+            case CropType.Pumpkin: return "Kabak";
+            case CropType.Wheat: return "Buğday";
+            case CropType.Corn: return "Mısır";
+            default: return "Tohum";
+        }
+    }
+
     void OnToolSlotClicked(PlayerToolController.Tool tool)
     {
         if (PauseMenuManager.isPaused || NPCDialogue.isDialogueActive || PlayerToolController.isInventoryOpen) return;
@@ -745,7 +917,7 @@ public class CozyHUDManager : MonoBehaviour
         }
     }
 
-    void OnSeedSlotClicked(CropType cropType)
+    void OnSeedPopupOptionClicked(CropType cropType)
     {
         if (PauseMenuManager.isPaused || NPCDialogue.isDialogueActive || PlayerToolController.isInventoryOpen) return;
 
@@ -758,6 +930,9 @@ public class CozyHUDManager : MonoBehaviour
         {
             PlayerToolController.Instance.currentTool = PlayerToolController.Tool.Seeds;
         }
+
+        UpdateHotbar();
+        CloseSeedPopup(false);
     }
 
     public void ShowNotification(string message, float duration = 2.4f)
@@ -795,6 +970,11 @@ public class CozyHUDManager : MonoBehaviour
             bool interactive = visible && !PauseMenuManager.isPaused && !PlayerToolController.isInventoryOpen;
             hudCanvasGroup.interactable = interactive;
             hudCanvasGroup.blocksRaycasts = interactive;
+
+            if (!interactive && (isSeedPopupOpen || seedPopupProgress > 0f))
+            {
+                CloseSeedPopup(true);
+            }
         }
     }
 
@@ -811,6 +991,7 @@ public class CozyHUDManager : MonoBehaviour
 
         UpdateGauges();
         UpdateHotbar();
+        UpdateSeedPopup();
         UpdateObjectiveBar();
         UpdateNotificationFade();
     }
@@ -910,10 +1091,11 @@ public class CozyHUDManager : MonoBehaviour
 
         PlayerToolController.Tool activeTool = ptc != null ? ptc.currentTool : PlayerToolController.Tool.Hoe;
         CropType activeSeed = gm != null ? gm.selectedSeed : CropType.Pumpkin;
+        if (activeSeed == CropType.None) activeSeed = CropType.Pumpkin;
 
         float dt = Time.unscaledDeltaTime;
 
-        // İlk 4 slot: Aletler
+        // Ana 4 temel alet slotu
         for (int i = 0; i < toolSlots.Length; i++)
         {
             HotbarSlotUI slot = toolSlots[i];
@@ -923,31 +1105,52 @@ public class CozyHUDManager : MonoBehaviour
             slot.background.color = isActive ? SlotBgActive : SlotBgInactive;
             slot.border.color = isActive ? SlotBorderActive : SlotBorderInactive;
 
+            // 2. slot (Tohum): aktif seçili tohumun ikonu/rengi/kısaltması ve kalan adedi
+            if (i == 1)
+            {
+                Sprite activeSeedSprite = GetSeedIcon(activeSeed);
+                bool hasIcon = activeSeedSprite != null;
+
+                if (slot.iconImage != null)
+                {
+                    slot.iconImage.sprite = activeSeedSprite;
+                    slot.iconImage.enabled = hasIcon;
+                }
+                if (slot.accentDot != null)
+                {
+                    slot.accentDot.color = CropUtility.GetDefaultMatureColor(activeSeed);
+                    slot.accentDot.enabled = !hasIcon;
+                }
+                if (slot.fallbackLabel != null)
+                {
+                    slot.fallbackLabel.text = GetSeedShortLabel(activeSeed);
+                    slot.fallbackLabel.enabled = !hasIcon;
+                }
+                if (slot.countText != null)
+                {
+                    int activeSeedCount = gm != null ? gm.GetSeedCount(activeSeed) : 0;
+                    slot.countText.text = activeSeedCount.ToString();
+                    slot.countText.color = activeSeedCount > 0 ? Color.white : new Color(1f, 0.55f, 0.55f, 0.95f);
+                }
+            }
+
             Vector3 targetScale = isActive ? Vector3.one * activeSlotScale : Vector3.one;
             slot.rect.localScale = Vector3.Lerp(slot.rect.localScale, targetScale, dt * slotScaleSpeed);
         }
 
-        // Sonraki 3 slot: Tohumlar (Balkabağı, Buğday, Mısır)
+        // Üst açılır paneldeki 3 tohum seçeneği
         CropType[] crops = CropUtility.AllCrops;
-        for (int i = 0; i < seedSlots.Length && i < crops.Length; i++)
+        for (int i = 0; i < seedPopupSlots.Length && i < crops.Length; i++)
         {
-            HotbarSlotUI slot = seedSlots[i];
+            HotbarSlotUI slot = seedPopupSlots[i];
             if (slot == null) continue;
 
             CropType cropType = crops[i];
             int count = gm != null ? gm.GetSeedCount(cropType) : 0;
             bool isSelectedSeed = cropType == activeSeed;
-            bool isFullyActive = isSelectedSeed && activeTool == PlayerToolController.Tool.Seeds;
 
-            slot.background.color = isFullyActive ? SlotBgActive : SlotBgInactive;
-            slot.border.color = isFullyActive
-                ? SlotBorderActive
-                : (isSelectedSeed ? SlotBorderSubtleSelected : SlotBorderInactive);
-
-            if (slot.cornerBadge != null)
-            {
-                slot.cornerBadge.text = isSelectedSeed ? "Q" : "";
-            }
+            slot.background.color = isSelectedSeed ? SlotBgActive : SlotBgInactive;
+            slot.border.color = isSelectedSeed ? SlotBorderActive : SlotBorderInactive;
 
             if (slot.countText != null)
             {
@@ -955,9 +1158,49 @@ public class CozyHUDManager : MonoBehaviour
                 slot.countText.color = count > 0 ? Color.white : new Color(1f, 0.55f, 0.55f, 0.95f);
             }
 
-            Vector3 targetScale = isFullyActive ? Vector3.one * activeSlotScale : Vector3.one;
+            Vector3 targetScale = isSelectedSeed ? Vector3.one * 1.06f : Vector3.one;
             slot.rect.localScale = Vector3.Lerp(slot.rect.localScale, targetScale, dt * slotScaleSpeed);
         }
+    }
+
+    void UpdateSeedPopup()
+    {
+        if (seedPopupGroup == null || seedPopupPanel == null) return;
+
+        if (!CanOpenSeedPopup())
+        {
+            CloseSeedPopup(true);
+            return;
+        }
+
+        float dt = Time.unscaledDeltaTime;
+
+        if (isHoveringSeedToolSlot || isHoveringSeedPopup)
+        {
+            isSeedPopupOpen = true;
+            seedPopupGraceTimer = SeedPopupCloseGraceSeconds;
+        }
+        else if (isSeedPopupOpen)
+        {
+            seedPopupGraceTimer -= dt;
+            if (seedPopupGraceTimer <= 0f)
+            {
+                isSeedPopupOpen = false;
+                seedPopupGraceTimer = 0f;
+            }
+        }
+
+        float targetProgress = isSeedPopupOpen ? 1f : 0f;
+        float speed = isSeedPopupOpen ? 10f : 8f;
+        seedPopupProgress = Mathf.MoveTowards(seedPopupProgress, targetProgress, dt * speed);
+
+        seedPopupGroup.alpha = seedPopupProgress;
+        seedPopupGroup.interactable = isSeedPopupOpen;
+        seedPopupGroup.blocksRaycasts = isSeedPopupOpen;
+
+        // Yumuşak yukarı açılma efekti (ease-out)
+        float eased = 1f - (1f - seedPopupProgress) * (1f - seedPopupProgress);
+        seedPopupPanel.anchoredPosition = Vector2.Lerp(seedPopupClosedPos, seedPopupOpenPos, eased);
     }
 
     void UpdateObjectiveBar()
