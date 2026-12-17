@@ -1,0 +1,367 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+public static class SaveSystem
+{
+    [Serializable]
+    public class SoilTileSaveData
+    {
+        public string tileKey;
+        public bool isPlowed;
+        public bool isPlanted;
+        public bool isWatered;
+        public int growthStage;
+    }
+
+    [Serializable]
+    public class SaveData
+    {
+        public int currentDay = 1;
+        public float timeOfDay = 0.25f;
+        public int harvestedCrops = 0;
+
+        // Hikâye bayrakları
+        public bool hasTalkedToKeeperDay1 = false;
+        public bool hasReceivedDeliveryQuestDay2 = false;
+        public bool hasDeliveredPumpkins = false;
+        public bool hasReceivedWheatQuestDay3 = false;
+        public bool hasResolvedFlourArgument = false;
+        public bool hasStartedCarnival = false;
+
+        // Sahne ve oyuncu konumu
+        public string sceneName = "FarmScene";
+        public bool hasPlayerPosition = false;
+        public float playerPosX = 0f;
+        public float playerPosY = 0f;
+        public float playerPosZ = 0f;
+        public float playerRotY = 0f;
+
+        // Tarla kareleri
+        public List<SoilTileSaveData> soilTiles = new List<SoilTileSaveData>();
+
+        // Kayıt özeti
+        public string saveSummary = "";
+        public string savedAtRealTime = "";
+    }
+
+    private static SaveData pendingLoadedData = null;
+
+    public static string SaveFilePath => Path.Combine(Application.persistentDataPath, "savegame.json");
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics()
+    {
+        pendingLoadedData = null;
+        SceneManager.sceneLoaded -= OnLoadedSceneReady;
+    }
+
+    public static bool HasSaveFile()
+    {
+        return File.Exists(SaveFilePath);
+    }
+
+    public static void DeleteSave()
+    {
+        try
+        {
+            if (File.Exists(SaveFilePath))
+            {
+                File.Delete(SaveFilePath);
+                Debug.Log("[SaveSystem] Kayıt dosyası silindi.");
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.LogError($"[SaveSystem] Kayıt silinirken hata oluştu: {ex.Message}");
+        }
+    }
+
+    public static bool TryGetSaveSummary(out string summary)
+    {
+        summary = "";
+        if (!HasSaveFile()) return false;
+
+        try
+        {
+            string json = File.ReadAllText(SaveFilePath, Encoding.UTF8);
+            SaveData data = JsonUtility.FromJson<SaveData>(json);
+            if (data == null) return false;
+
+            if (!string.IsNullOrEmpty(data.saveSummary))
+            {
+                summary = data.saveSummary;
+            }
+            else
+            {
+                summary = $"Gün {data.currentDay} - {FormatTimeOfDay(data.timeOfDay)}";
+            }
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Debug.LogWarning($"[SaveSystem] Kayıt özeti okunamadı: {ex.Message}");
+            return false;
+        }
+    }
+
+    public static bool SaveGame()
+    {
+        string activeScene = SceneManager.GetActiveScene().name;
+        if (string.IsNullOrEmpty(activeScene) || activeScene == "MainMenu" || activeScene == "IntroScene")
+        {
+            Debug.LogWarning("[SaveSystem] MainMenu veya IntroScene sahnesinde kayıt alınamaz.");
+            return false;
+        }
+
+        try
+        {
+            SaveData data = new SaveData();
+            data.sceneName = activeScene;
+
+            GameManager gm = GameManager.Instance;
+            if (gm != null)
+            {
+                data.currentDay = gm.currentDay;
+                data.timeOfDay = gm.timeOfDay;
+                data.harvestedCrops = gm.harvestedCrops;
+                data.hasTalkedToKeeperDay1 = gm.hasTalkedToKeeperDay1;
+                data.hasReceivedDeliveryQuestDay2 = gm.hasReceivedDeliveryQuestDay2;
+                data.hasDeliveredPumpkins = gm.hasDeliveredPumpkins;
+                data.hasReceivedWheatQuestDay3 = gm.hasReceivedWheatQuestDay3;
+                data.hasResolvedFlourArgument = gm.hasResolvedFlourArgument;
+                data.hasStartedCarnival = gm.hasStartedCarnival;
+            }
+            else
+            {
+                if (DayNightCycle.Instance != null)
+                {
+                    data.currentDay = DayNightCycle.Instance.currentDay;
+                    data.timeOfDay = DayNightCycle.Instance.timeOfDay;
+                }
+                if (PlayerToolController.Instance != null)
+                {
+                    data.harvestedCrops = PlayerToolController.Instance.harvestedCrops;
+                }
+            }
+
+            // Oyuncu pozisyonu ve Y rotasyonu
+            GameObject player = FindPlayerObject();
+            if (player != null)
+            {
+                Vector3 pos = player.transform.position;
+                data.hasPlayerPosition = true;
+                data.playerPosX = pos.x;
+                data.playerPosY = pos.y;
+                data.playerPosZ = pos.z;
+                data.playerRotY = player.transform.eulerAngles.y;
+            }
+
+            // Tarla karelerini serileştir (önce GameManager'daki kalıcı tablo, yoksa aktif sahnedeki kareler)
+            HashSet<string> addedKeys = new HashSet<string>();
+            if (gm != null && gm.SoilTileStates != null && gm.SoilTileStates.Count > 0)
+            {
+                foreach (KeyValuePair<string, GameManager.SoilTileState> kvp in gm.SoilTileStates)
+                {
+                    if (string.IsNullOrEmpty(kvp.Key) || kvp.Value == null) continue;
+
+                    data.soilTiles.Add(new SoilTileSaveData
+                    {
+                        tileKey = kvp.Key,
+                        isPlowed = kvp.Value.isPlowed,
+                        isPlanted = kvp.Value.isPlanted,
+                        isWatered = kvp.Value.isWatered,
+                        growthStage = kvp.Value.growthStage
+                    });
+                    addedKeys.Add(kvp.Key);
+                }
+            }
+
+            if (SoilTile.allTiles != null)
+            {
+                foreach (SoilTile tile in SoilTile.allTiles)
+                {
+                    if (tile == null) continue;
+                    string key = tile.GetTileKey();
+                    if (addedKeys.Contains(key)) continue;
+
+                    tile.ExportState(out bool plowed, out bool planted, out bool watered, out int stage);
+                    if (plowed || planted || watered || stage > 0)
+                    {
+                        data.soilTiles.Add(new SoilTileSaveData
+                        {
+                            tileKey = key,
+                            isPlowed = plowed,
+                            isPlanted = planted,
+                            isWatered = watered,
+                            growthStage = stage
+                        });
+                        addedKeys.Add(key);
+                    }
+                }
+            }
+
+            string timeStr = gm != null ? gm.GetTimeString() : FormatTimeOfDay(data.timeOfDay);
+            data.saveSummary = $"Gün {data.currentDay} - {timeStr}";
+            data.savedAtRealTime = DateTime.Now.ToString("dd.MM.yyyy HH:mm");
+
+            string json = JsonUtility.ToJson(data, true);
+            File.WriteAllText(SaveFilePath, json, new UTF8Encoding(false));
+
+            Debug.Log($"[SaveSystem] Oyun kaydedildi ({data.saveSummary}, Sahne: {data.sceneName}) -> {SaveFilePath}");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Debug.LogError($"[SaveSystem] Oyun kaydedilirken hata oluştu: {ex.Message}");
+            return false;
+        }
+    }
+
+    public static bool LoadGame()
+    {
+        if (!HasSaveFile())
+        {
+            Debug.LogWarning("[SaveSystem] Kayıt dosyası bulunamadı.");
+            return false;
+        }
+
+        try
+        {
+            string json = File.ReadAllText(SaveFilePath, Encoding.UTF8);
+            SaveData data = JsonUtility.FromJson<SaveData>(json);
+            if (data == null || string.IsNullOrEmpty(data.sceneName))
+            {
+                Debug.LogError("[SaveSystem] Kayıt dosyası geçersiz veya bozuk.");
+                return false;
+            }
+
+            // GameManager'ı garantiye al ve tüm verileri geri yükle
+            GameManager gm = GameManager.EnsureInstance();
+            gm.currentDay = data.currentDay;
+            gm.timeOfDay = data.timeOfDay;
+            gm.harvestedCrops = data.harvestedCrops;
+            gm.hasTalkedToKeeperDay1 = data.hasTalkedToKeeperDay1;
+            gm.hasReceivedDeliveryQuestDay2 = data.hasReceivedDeliveryQuestDay2;
+            gm.hasDeliveredPumpkins = data.hasDeliveredPumpkins;
+            gm.hasReceivedWheatQuestDay3 = data.hasReceivedWheatQuestDay3;
+            gm.hasResolvedFlourArgument = data.hasResolvedFlourArgument;
+            gm.hasStartedCarnival = data.hasStartedCarnival;
+
+            gm.ClearSoilTileStates();
+            if (data.soilTiles != null)
+            {
+                foreach (SoilTileSaveData tileData in data.soilTiles)
+                {
+                    if (tileData == null || string.IsNullOrEmpty(tileData.tileKey)) continue;
+                    gm.SaveSoilTileState(
+                        tileData.tileKey,
+                        tileData.isPlowed,
+                        tileData.isPlanted,
+                        tileData.isWatered,
+                        tileData.growthStage
+                    );
+                }
+            }
+
+            // Sahne geçişi öncesi çakışma ve kilitleri temizle
+            SceneDoor.lastUsedDoorID = "";
+            Time.timeScale = 1f;
+            PauseMenuManager.isPaused = false;
+            NPCDialogue.isDialogueActive = false;
+
+            pendingLoadedData = data;
+            SceneManager.sceneLoaded -= OnLoadedSceneReady;
+            SceneManager.sceneLoaded += OnLoadedSceneReady;
+
+            SceneManager.LoadScene(data.sceneName);
+            Debug.Log($"[SaveSystem] Kayıt yükleniyor ({data.saveSummary}, Sahne: {data.sceneName})");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Debug.LogError($"[SaveSystem] Kayıt yüklenirken hata oluştu: {ex.Message}");
+            return false;
+        }
+    }
+
+    static void OnLoadedSceneReady(Scene scene, LoadSceneMode mode)
+    {
+        SceneManager.sceneLoaded -= OnLoadedSceneReady;
+
+        SaveData data = pendingLoadedData;
+        pendingLoadedData = null;
+
+        if (data == null) return;
+
+        if (data.hasPlayerPosition)
+        {
+            GameObject player = FindPlayerObject();
+            if (player != null)
+            {
+                CharacterController cc = player.GetComponent<CharacterController>();
+                if (cc != null) cc.enabled = false;
+
+                ResetPlayerVelocity(player);
+
+                player.transform.position = new Vector3(data.playerPosX, data.playerPosY, data.playerPosZ);
+                Vector3 euler = player.transform.eulerAngles;
+                euler.y = data.playerRotY;
+                player.transform.eulerAngles = euler;
+                Physics.SyncTransforms();
+
+                ResetPlayerVelocity(player);
+
+                if (cc != null) cc.enabled = true;
+
+                if (PlayerToolController.Instance != null)
+                {
+                    PlayerToolController.Instance.SnapCameraToTarget();
+                }
+            }
+        }
+
+        if (DayNightCycle.Instance != null)
+        {
+            DayNightCycle.Instance.SyncFromGameManager();
+        }
+    }
+
+    static GameObject FindPlayerObject()
+    {
+        GameObject player = GameObject.FindWithTag("Player");
+        if (player == null) player = GameObject.Find("Mobile_FreeSample_male_1");
+        return player;
+    }
+
+    static void ResetPlayerVelocity(GameObject player)
+    {
+        if (player == null) return;
+
+        Rigidbody rb = player.GetComponent<Rigidbody>();
+        if (rb != null && !rb.isKinematic)
+        {
+            rb.linearVelocity = Vector3.zero;
+            rb.angularVelocity = Vector3.zero;
+        }
+
+        Rigidbody2D rb2d = player.GetComponent<Rigidbody2D>();
+        if (rb2d != null && rb2d.bodyType != RigidbodyType2D.Static)
+        {
+            rb2d.linearVelocity = Vector2.zero;
+            rb2d.angularVelocity = 0f;
+        }
+    }
+
+    static string FormatTimeOfDay(float timeOfDay)
+    {
+        float normalized = Mathf.Repeat(Mathf.Max(0f, timeOfDay), 1f);
+        float hoursFloat = normalized * 24f;
+        int totalHours = Mathf.FloorToInt(hoursFloat);
+        int minutes = Mathf.FloorToInt((hoursFloat - totalHours) * 60f);
+        return string.Format("{0:00}:{1:00}", totalHours, minutes);
+    }
+}

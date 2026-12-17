@@ -6,42 +6,42 @@ public class SleepDreamManager : MonoBehaviour
 {
     public static SleepDreamManager Instance;
 
-    [Header("Geçiþ ve Alt Yazý Ayarlarý")]
+    [Header("GeÃ§iÅŸ ve Alt YazÄ± AyarlarÄ±")]
     public float fadeSpeed = 1.5f;
-    public float secondsPerLine = 3.5f; // Her alt yazýnýn ekranda kalma süresi
+    public float secondsPerLine = 3.5f; // Her alt yazÄ±nÄ±n ekranda kalma sÃ¼resi
 
-    [Header("1. Gece Rüyasý (Kabus)")]
+    [Header("1. Gece RÃ¼yasÄ± (Kabus)")]
     [TextArea(2, 4)]
     public string[] night1Dream = new string[]
     {
-        "<i>[Rüzgâr uðultusu ve derin bir sessizlik...]</i>",
-        "<i>Varoluþundan beri ilk kez gözlerini kapatýyorsun.</i>",
-        "<i>[Uzaklardan demir çarpýþmalarý, çýðlýklar ve atlarýn nal sesleri yükselir]</i>",
-        "<i>Kýtlýktan kavrulan insanlarýn fýsýltýlarý karanlýðý dolduruyor...</i>",
+        "<i>[RÃ¼zgÃ¢r uÄŸultusu ve derin bir sessizlik...]</i>",
+        "<i>VaroluÅŸundan beri ilk kez gÃ¶zlerini kapatÄ±yorsun.</i>",
+        "<i>[Uzaklardan demir Ã§arpÄ±ÅŸmalarÄ±, Ã§Ä±ÄŸlÄ±klar ve atlarÄ±n nal sesleri yÃ¼kselir]</i>",
+        "<i>KÄ±tlÄ±ktan kavrulan insanlarÄ±n fÄ±sÄ±ltÄ±larÄ± karanlÄ±ÄŸÄ± dolduruyor...</i>",
         "<i>[Ani bir sessizlik ve derin, kesik bir nefes sesi]</i>",
-        "<b>Ölüm:</b> ...Bu da neydi?"
+        "<b>Ã–lÃ¼m:</b> ...Bu da neydi?"
     };
 
-    [Header("2. Gece Rüyasý (Küçük Kýz)")]
+    [Header("2. Gece RÃ¼yasÄ± (KÃ¼Ã§Ã¼k KÄ±z)")]
     [TextArea(2, 4)]
     public string[] night2Dream = new string[]
     {
-        "<i>[Karanlýkta hafif, sýcak bir meltem sesi]</i>",
-        "<i>Bu kez çýðlýklar yok...</i>",
-        "<i>[Uzakta, güneþli bir parkta yankýlanan küçük bir kýzýn gülüþü]</i>",
-        "<i>Taze piþmiþ balkabaðý turtasý kokusu rüzgârla yayýlýyor.</i>",
-        "<b>Ölüm:</b> Ýlk kez karanlýk bu kadar sessizdi."
+        "<i>[KaranlÄ±kta hafif, sÄ±cak bir meltem sesi]</i>",
+        "<i>Bu kez Ã§Ä±ÄŸlÄ±klar yok...</i>",
+        "<i>[Uzakta, gÃ¼neÅŸli bir parkta yankÄ±lanan kÃ¼Ã§Ã¼k bir kÄ±zÄ±n gÃ¼lÃ¼ÅŸÃ¼]</i>",
+        "<i>Taze piÅŸmiÅŸ balkabaÄŸÄ± turtasÄ± kokusu rÃ¼zgÃ¢rla yayÄ±lÄ±yor.</i>",
+        "<b>Ã–lÃ¼m:</b> Ä°lk kez karanlÄ±k bu kadar sessizdi."
     };
 
-    [Header("Diðer Geceler (Varsayýlan)")]
+    [Header("DiÄŸer Geceler (VarsayÄ±lan)")]
     [TextArea(2, 4)]
     public string[] defaultDream = new string[]
     {
-        "<i>[Gece rüzgârý ve cýrcýr böcekleri...]</i>",
-        "<i>Derin ve sessiz bir uykuya daldýn.</i>"
+        "<i>[Gece rÃ¼zgÃ¢rÄ± ve cÄ±rcÄ±r bÃ¶cekleri...]</i>",
+        "<i>Derin ve sessiz bir uykuya daldÄ±n.</i>"
     };
 
-    [Header("Ýsteðe Baðlý Ses Efektleri")]
+    [Header("Ä°steÄŸe BaÄŸlÄ± Ses Efektleri")]
     public AudioSource audioSource;
     public AudioClip night1Sound;
     public AudioClip night2Sound;
@@ -52,23 +52,127 @@ public class SleepDreamManager : MonoBehaviour
     private int currentLineIndex = 0;
     private bool showingText = false;
 
+    public bool IsSleeping => isSleeping;
+
     void Awake()
     {
+        bool isSharedOrNonRoot = IsSharedOrNonRootObject();
+
+        // Zaten kalÄ±cÄ± bir Ã¶rnek varsa: Player veya ortak objeyi asla silme, sadece bu bileÅŸeni kaldÄ±r
+        if (Instance != null && Instance != this)
+        {
+            if (isSharedOrNonRoot)
+                Destroy(this);
+            else
+                Destroy(gameObject);
+            return;
+        }
+
+        // Player objesine, bir alt objeye veya baÅŸka bileÅŸenlerin bulunduÄŸu ortak objeye baÄŸlÄ±ysa
+        // o objeyi taÅŸÄ±madan/silmeden baÄŸÄ±msÄ±z bir kalÄ±cÄ± obje oluÅŸtur
+        if (isSharedOrNonRoot)
+        {
+            GameObject persistentHost = new GameObject("SleepDreamManager");
+            SleepDreamManager persistentManager = persistentHost.AddComponent<SleepDreamManager>();
+            persistentManager.CopySettingsFrom(this);
+            Destroy(this);
+            return;
+        }
+
         Instance = this;
+        DontDestroyOnLoad(gameObject);
     }
 
-    public void StartSleepSequence(int completedDay, Action onMidnightReached)
+    void OnDestroy()
+    {
+        if (Instance == this)
+        {
+            if (isSleeping)
+            {
+                isSleeping = false;
+                NPCDialogue.isDialogueActive = false;
+            }
+            Instance = null;
+        }
+    }
+
+    bool IsAttachedToPlayer()
+    {
+        if (CompareTag("Player") || transform.root.CompareTag("Player"))
+            return true;
+
+        if (gameObject.name == "Mobile_FreeSample_male_1")
+            return true;
+
+        if (GetComponent<CharacterMovement>() != null || GetComponentInParent<CharacterMovement>() != null)
+            return true;
+
+        if (GetComponent<CharacterController>() != null || GetComponentInParent<CharacterController>() != null)
+            return true;
+
+        return false;
+    }
+
+    bool IsSharedOrNonRootObject()
+    {
+        if (IsAttachedToPlayer())
+            return true;
+
+        if (transform.parent != null || transform.childCount > 0)
+            return true;
+
+        Component[] components = GetComponents<Component>();
+        foreach (Component comp in components)
+        {
+            if (comp == null) continue;
+            if (comp is Transform || comp is SleepDreamManager || comp is AudioSource)
+                continue;
+
+            return true;
+        }
+
+        return false;
+    }
+
+    void CopySettingsFrom(SleepDreamManager source)
+    {
+        fadeSpeed = source.fadeSpeed;
+        secondsPerLine = source.secondsPerLine;
+        night1Dream = source.night1Dream != null ? (string[])source.night1Dream.Clone() : null;
+        night2Dream = source.night2Dream != null ? (string[])source.night2Dream.Clone() : null;
+        defaultDream = source.defaultDream != null ? (string[])source.defaultDream.Clone() : null;
+        night1Sound = source.night1Sound;
+        night2Sound = source.night2Sound;
+
+        if (source.audioSource != null || night1Sound != null || night2Sound != null)
+        {
+            audioSource = GetComponent<AudioSource>();
+            if (audioSource == null)
+                audioSource = gameObject.AddComponent<AudioSource>();
+
+            audioSource.playOnAwake = false;
+            if (source.audioSource != null)
+            {
+                audioSource.volume = source.audioSource.volume;
+                audioSource.pitch = source.audioSource.pitch;
+                audioSource.spatialBlend = 0f;
+                audioSource.outputAudioMixerGroup = source.audioSource.outputAudioMixerGroup;
+            }
+        }
+    }
+
+    public void StartSleepSequence(int completedDay, Action onMidnightReached, Action onWakeUp = null)
     {
         if (isSleeping) return;
-        StartCoroutine(SleepRoutine(completedDay, onMidnightReached));
+        StartCoroutine(SleepRoutine(completedDay, onMidnightReached, onWakeUp));
     }
 
-    IEnumerator SleepRoutine(int completedDay, Action onMidnightReached)
+    IEnumerator SleepRoutine(int completedDay, Action onMidnightReached, Action onWakeUp)
     {
         isSleeping = true;
-        NPCDialogue.isDialogueActive = true; // Hareketi ve zamaný durdur
+        NPCDialogue.isDialogueActive = true; // Hareketi ve zamanÄ± durdur
 
-        // 1. Ekraný karart
+        // 1. EkranÄ± karart
         while (fadeAlpha < 1f)
         {
             fadeAlpha += Time.deltaTime * fadeSpeed;
@@ -76,10 +180,10 @@ public class SleepDreamManager : MonoBehaviour
         }
         fadeAlpha = 1f;
 
-        // 2. Arka planda yeni güne geç
+        // 2. Arka planda yeni gÃ¼ne geÃ§
         onMidnightReached?.Invoke();
 
-        // 3. O geceye ait rüya metnini ve sesi seç
+        // 3. O geceye ait rÃ¼ya metnini ve sesi seÃ§
         if (completedDay == 1)
         {
             currentLines = night1Dream;
@@ -95,23 +199,26 @@ public class SleepDreamManager : MonoBehaviour
             currentLines = defaultDream;
         }
 
-        // 4. Alt yazýlarý otomatik akýt (Test ederken Space ile hýzlý geçilebilir)
-        showingText = true;
-        for (currentLineIndex = 0; currentLineIndex < currentLines.Length; currentLineIndex++)
+        // 4. Alt yazÄ±larÄ± otomatik akÄ±t (Test ederken Space ile hÄ±zlÄ± geÃ§ilebilir)
+        if (currentLines != null && currentLines.Length > 0)
         {
-            float timer = 0f;
-            while (timer < secondsPerLine)
+            showingText = true;
+            for (currentLineIndex = 0; currentLineIndex < currentLines.Length; currentLineIndex++)
             {
-                timer += Time.deltaTime;
-                if (Input.GetKeyDown(KeyCode.Space)) break;
-                yield return null;
+                float timer = 0f;
+                while (timer < secondsPerLine)
+                {
+                    timer += Time.deltaTime;
+                    if (Input.GetKeyDown(KeyCode.Space)) break;
+                    yield return null;
+                }
             }
+            showingText = false;
         }
-        showingText = false;
 
         if (audioSource != null && audioSource.isPlaying) audioSource.Stop();
 
-        // 5. Ekraný tekrar aç (Sabah oldu)
+        // 5. EkranÄ± tekrar aÃ§ (Sabah oldu)
         while (fadeAlpha > 0f)
         {
             fadeAlpha -= Time.deltaTime * fadeSpeed;
@@ -121,6 +228,8 @@ public class SleepDreamManager : MonoBehaviour
 
         NPCDialogue.isDialogueActive = false;
         isSleeping = false;
+
+        onWakeUp?.Invoke();
     }
 
     void PlayDreamSound(AudioClip clip)
@@ -136,13 +245,13 @@ public class SleepDreamManager : MonoBehaviour
     {
         if (fadeAlpha <= 0f) return;
 
-        // Siyah ekran katmaný
+        // Siyah ekran katmanÄ±
         GUI.depth = -100;
         GUI.color = new Color(0f, 0f, 0f, fadeAlpha);
         GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
         GUI.color = Color.white;
 
-        // Ekranýn alt kýsmýnda sinematik alt yazý
+        // EkranÄ±n alt kÄ±smÄ±nda sinematik alt yazÄ±
         if (showingText && currentLines != null && currentLineIndex < currentLines.Length)
         {
             GUIStyle subStyle = new GUIStyle(GUI.skin.label);

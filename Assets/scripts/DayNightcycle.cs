@@ -16,32 +16,27 @@ public class DayNightCycle : MonoBehaviour
         Instance = this;
     }
 
+    void OnDestroy()
+    {
+        if (Instance == this)
+            Instance = null;
+    }
+
     void Start()
     {
         if (directionalLight == null)
             directionalLight = FindAnyObjectByType<Light>();
 
-        if (GameManager.Instance != null)
-        {
-            currentDay = GameManager.Instance.currentDay;
-            timeOfDay = GameManager.Instance.timeOfDay;
-        }
-        UpdateLighting();
+        SyncFromGameManager();
     }
 
     void Update()
     {
-        if (NPCDialogue.isDialogueActive) return;
+        // Zaman yalnızca GameManager üzerinden ilerler; DayNightCycle sadece senkronize olup ışığı günceller
+        SyncFromGameManager();
 
-        timeOfDay += Time.deltaTime / dayDurationInSeconds;
-
-        if (GameManager.Instance != null)
-            GameManager.Instance.timeOfDay = timeOfDay;
-
-        if (timeOfDay >= 1f)
-        {
-            TriggerSleep();
-        }
+        if (PauseMenuManager.isPaused || NPCDialogue.isDialogueActive) return;
+        if (SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping) return;
 
         if (Input.GetKeyDown(KeyCode.U))
         {
@@ -64,7 +59,15 @@ public class DayNightCycle : MonoBehaviour
                 }
             }
         }
+    }
 
+    public void SyncFromGameManager()
+    {
+        if (GameManager.Instance != null)
+        {
+            currentDay = GameManager.Instance.currentDay;
+            timeOfDay = GameManager.Instance.timeOfDay;
+        }
         UpdateLighting();
     }
 
@@ -82,13 +85,14 @@ public class DayNightCycle : MonoBehaviour
 
     public void AdvanceToNextDay()
     {
-        timeOfDay = 0.25f;
-        currentDay++;
-
         if (GameManager.Instance != null)
         {
             GameManager.Instance.NextDay();
+            return;
         }
+
+        timeOfDay = 0.25f;
+        currentDay++;
 
         if (SoilTile.allTiles != null)
         {
@@ -98,6 +102,7 @@ public class DayNightCycle : MonoBehaviour
             }
         }
 
+        UpdateLighting();
         Debug.Log($"Gün {currentDay} başladı! Sulanmış ekinler büyüdü.");
     }
 
@@ -115,8 +120,13 @@ public class DayNightCycle : MonoBehaviour
 
     public string GetTimeString()
     {
-        int totalHours = Mathf.FloorToInt(timeOfDay * 24f);
-        int minutes = Mathf.FloorToInt(((timeOfDay * 24f) - totalHours) * 60f);
+        if (GameManager.Instance != null)
+            return GameManager.Instance.GetTimeString();
+
+        float normalized = Mathf.Repeat(Mathf.Max(0f, timeOfDay), 1f);
+        float hoursFloat = normalized * 24f;
+        int totalHours = Mathf.FloorToInt(hoursFloat);
+        int minutes = Mathf.FloorToInt((hoursFloat - totalHours) * 60f);
         return string.Format("{0:00}:{1:00}", totalHours, minutes);
     }
 }

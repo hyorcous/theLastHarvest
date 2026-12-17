@@ -2,12 +2,12 @@ using UnityEngine;
 
 public class SleepBed : MonoBehaviour
 {
-    [Header("Etkileþim Ayarlarý")]
-    public string promptText = "[E] Uyu (Yeni Gün)";
+    [Header("EtkileÅŸim AyarlarÄ±")]
+    public string promptText = "[E] Uyu (Yeni GÃ¼n)";
     public float interactDistance = 2.8f;
 
-    [Header("Uyku Saati Kontrolü")]
-    [Tooltip("Kapalý yaparsan günün her saatinde uyuyabilirsin")]
+    [Header("Uyku Saati KontrolÃ¼")]
+    [Tooltip("KapalÄ± yaparsan gÃ¼nÃ¼n her saatinde uyuyabilirsin")]
     public bool requireMinSleepTime = true;
     [Range(0f, 1f)] public float minSleepTime = 0.75f; // 0.75 = 18:00
 
@@ -26,6 +26,8 @@ public class SleepBed : MonoBehaviour
 
     void Update()
     {
+        if (PauseMenuManager.isPaused) return;
+
         if (infoTimer > 0f)
         {
             infoTimer -= Time.deltaTime;
@@ -33,6 +35,7 @@ public class SleepBed : MonoBehaviour
         }
 
         if (isSleeping || playerTransform == null || NPCDialogue.isDialogueActive) return;
+        if (SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping) return;
 
         isPlayerNear = Vector3.Distance(transform.position, playerTransform.position) <= interactDistance;
 
@@ -48,7 +51,7 @@ public class SleepBed : MonoBehaviour
 
         if (requireMinSleepTime && currentTime < minSleepTime)
         {
-            ShowMessage("Uyumak için henüz çok erken! (18:00'den sonra uyuyabilirsin)");
+            ShowMessage("Uyumak iÃ§in henÃ¼z Ã§ok erken! (18:00'den sonra uyuyabilirsin)");
             return;
         }
 
@@ -61,36 +64,42 @@ public class SleepBed : MonoBehaviour
 
         if (SleepDreamManager.Instance != null)
         {
-            SleepDreamManager.Instance.StartSleepSequence(currentDay, FinishSleep);
+            SleepDreamManager.Instance.StartSleepSequence(currentDay, AdvanceDayAtMidnight, OnWakeUp);
         }
         else
         {
-            FinishSleep();
+            AdvanceDayAtMidnight();
+            NPCDialogue.isDialogueActive = false;
+            OnWakeUp();
         }
     }
 
-    void FinishSleep()
+    void AdvanceDayAtMidnight()
     {
-        if (DayNightCycle.Instance != null)
-        {
-            DayNightCycle.Instance.AdvanceToNextDay();
-        }
-        else if (GameManager.Instance != null)
+        if (GameManager.Instance != null)
         {
             GameManager.Instance.NextDay();
         }
+        else if (DayNightCycle.Instance != null)
+        {
+            DayNightCycle.Instance.AdvanceToNextDay();
+        }
+    }
 
-        int newDay = GameManager.Instance != null ? GameManager.Instance.currentDay : 2;
+    void OnWakeUp()
+    {
+        int newDay = GameManager.Instance != null
+            ? GameManager.Instance.currentDay
+            : (DayNightCycle.Instance != null ? DayNightCycle.Instance.currentDay : 2);
+
         isSleeping = false;
-        NPCDialogue.isDialogueActive = false;
-
-        ShowMessage($"Gün {newDay} baþladý! Günaydýn.");
+        ShowMessage($"GÃ¼n {newDay} baÅŸladÄ±! GÃ¼naydÄ±n.");
     }
 
     float GetCurrentTimeOfDay()
     {
-        if (DayNightCycle.Instance != null) return DayNightCycle.Instance.timeOfDay;
         if (GameManager.Instance != null) return GameManager.Instance.timeOfDay;
+        if (DayNightCycle.Instance != null) return DayNightCycle.Instance.timeOfDay;
         return 0.75f;
     }
 
@@ -120,7 +129,7 @@ public class SleepBed : MonoBehaviour
             GUI.backgroundColor = new Color(0.08f, 0.08f, 0.12f, 0.92f);
             GUI.Box(new Rect((Screen.width - 440) / 2f, Screen.height - 150, 440, 45), infoMessage, msgStyle);
         }
-        else if (isPlayerNear && !isSleeping && !NPCDialogue.isDialogueActive)
+        else if (isPlayerNear && !isSleeping && !NPCDialogue.isDialogueActive && !PauseMenuManager.isPaused)
         {
             GUIStyle promptStyle = new GUIStyle(GUI.skin.box);
             promptStyle.fontSize = 15;

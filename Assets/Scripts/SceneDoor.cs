@@ -5,24 +5,30 @@ public class SceneDoor : MonoBehaviour
 {
     public static string lastUsedDoorID = "";
 
-    [Header("Sahne ve Kapý Ayarlarý")]
+    [Header("Sahne ve KapÄ± AyarlarÄ±")]
     public string doorID = "MotherHouseDoor";
     public string targetSceneName = "HouseInteriorScene";
     public string promptText = "[E] Eve Gir";
     public float interactDistance = 3f;
 
-    [Header("Dönüþ Konumu")]
-    [Tooltip("Bu kapýdan geri çýkýldýðýnda oyuncunun doðacaðý boþ obje (kapý önü)")]
+    [Header("DÃ¶nÃ¼ÅŸ Konumu")]
+    [Tooltip("Bu kapÄ±dan geri Ã§Ä±kÄ±ldÄ±ÄŸÄ±nda oyuncunun doÄŸacaÄŸÄ± boÅŸ obje (kapÄ± Ã¶nÃ¼)")]
     public Transform arrivalSpawnPoint;
 
-    [Header("1. Gün Kilit Ayarý")]
+    [Header("1. GÃ¼n Kilit AyarÄ±")]
     public bool lockOnDay1 = true;
-    public string lockedMessage = "Kapý kilitli. Ýçeriden zayýf bir öksürük sesi geliyor...";
+    public string lockedMessage = "KapÄ± kilitli. Ä°Ã§eriden zayÄ±f bir Ã¶ksÃ¼rÃ¼k sesi geliyor...";
 
     private Transform playerTransform;
     private bool isPlayerNear = false;
     private string infoMessage = "";
     private float infoTimer = 0f;
+
+    void Awake()
+    {
+        // Sahne aÃ§Ä±lÄ±ÅŸÄ±nda (Start'lardan Ã¶nce) takÄ±lÄ± kalabilecek diyalog kilidini temizle
+        NPCDialogue.isDialogueActive = false;
+    }
 
     void Start()
     {
@@ -33,14 +39,19 @@ public class SceneDoor : MonoBehaviour
         {
             playerTransform = player.transform;
 
-            // Eðer oyuncu baþka sahneden bu kapýyý kullanarak geri döndüyse kapý önüne ýþýnla
+            // EÄŸer oyuncu baÅŸka sahneden bu kapÄ±yÄ± kullanarak geri dÃ¶ndÃ¼yse kapÄ± Ã¶nÃ¼ne Ä±ÅŸÄ±nla
             if (!string.IsNullOrEmpty(lastUsedDoorID) && lastUsedDoorID == doorID && arrivalSpawnPoint != null)
             {
                 CharacterController cc = player.GetComponent<CharacterController>();
                 if (cc != null) cc.enabled = false;
 
+                ResetPlayerVelocity(player);
+
                 playerTransform.position = arrivalSpawnPoint.position;
                 playerTransform.rotation = arrivalSpawnPoint.rotation;
+                Physics.SyncTransforms();
+
+                ResetPlayerVelocity(player);
 
                 if (cc != null) cc.enabled = true;
                 lastUsedDoorID = "";
@@ -50,6 +61,8 @@ public class SceneDoor : MonoBehaviour
 
     void Update()
     {
+        if (PauseMenuManager.isPaused) return;
+
         if (infoTimer > 0f)
         {
             infoTimer -= Time.deltaTime;
@@ -71,8 +84,29 @@ public class SceneDoor : MonoBehaviour
                 return;
             }
 
+            ResetPlayerVelocity(playerTransform.gameObject);
+            NPCDialogue.isDialogueActive = false;
             lastUsedDoorID = doorID;
             SceneManager.LoadScene(targetSceneName);
+        }
+    }
+
+    void ResetPlayerVelocity(GameObject player)
+    {
+        if (player == null) return;
+
+        Rigidbody rb = player.GetComponent<Rigidbody>();
+        if (rb != null && !rb.isKinematic)
+        {
+            rb.linearVelocity = Vector3.zero;
+            rb.angularVelocity = Vector3.zero;
+        }
+
+        Rigidbody2D rb2d = player.GetComponent<Rigidbody2D>();
+        if (rb2d != null && rb2d.bodyType != RigidbodyType2D.Static)
+        {
+            rb2d.linearVelocity = Vector2.zero;
+            rb2d.angularVelocity = 0f;
         }
     }
 
@@ -89,7 +123,7 @@ public class SceneDoor : MonoBehaviour
             GUI.backgroundColor = new Color(0.08f, 0.08f, 0.12f, 0.92f);
             GUI.Box(new Rect((Screen.width - 440) / 2f, Screen.height - 150, 440, 45), infoMessage, msgStyle);
         }
-        else if (isPlayerNear && !NPCDialogue.isDialogueActive)
+        else if (isPlayerNear && !NPCDialogue.isDialogueActive && !PauseMenuManager.isPaused)
         {
             GUIStyle promptStyle = new GUIStyle(GUI.skin.box);
             promptStyle.fontSize = 15;

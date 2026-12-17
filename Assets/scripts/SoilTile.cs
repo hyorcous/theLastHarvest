@@ -7,10 +7,10 @@ public class SoilTile : MonoBehaviour
 
     public GameObject plantPrefab;
 
-    public Color unplowedColor = new Color(0.45f, 0.38f, 0.28f); // Çapalanmamýþ ham toprak
-    public Color dryColor = new Color(0.55f, 0.32f, 0.16f);      // Çapalanmýþ kuru toprak
-    public Color wetColor = new Color(0.30f, 0.16f, 0.08f);      // Sulanmýþ toprak
-    public Color highlightColor = new Color(0.75f, 0.55f, 0.35f);// Mouse üzerindeyken
+    public Color unplowedColor = new Color(0.45f, 0.38f, 0.28f); // Ã‡apalanmamÄ±ÅŸ ham toprak
+    public Color dryColor = new Color(0.55f, 0.32f, 0.16f);      // Ã‡apalanmÄ±ÅŸ kuru toprak
+    public Color wetColor = new Color(0.30f, 0.16f, 0.08f);      // SulanmÄ±ÅŸ toprak
+    public Color highlightColor = new Color(0.75f, 0.55f, 0.35f);// Mouse Ã¼zerindeyken
 
     private Renderer tileRenderer;
 
@@ -20,11 +20,11 @@ public class SoilTile : MonoBehaviour
     private bool isHovered = false;
 
     private GameObject currentPlant;
-    private int growthStage = 0; // 0: Tohum, 1: Olgun (1 günde büyür)
+    private int growthStage = 0; // 0: Tohum, 1: Olgun (1 gÃ¼nde bÃ¼yÃ¼r)
 
     private static Transform playerTransform;
     private static Animator playerAnimator;
-    public float interactDistance = 3.5f; // Stardew tarzý yakýnlýk sýnýrý
+    public float interactDistance = 3.5f; // Stardew tarzÄ± yakÄ±nlÄ±k sÄ±nÄ±rÄ±
 
     void OnEnable() { allTiles.Add(this); }
     void OnDisable() { allTiles.Remove(this); }
@@ -44,11 +44,82 @@ public class SoilTile : MonoBehaviour
                 playerAnimator = player.GetComponent<Animator>();
             }
         }
+
+        LoadStateFromGameManager();
+        UpdatePlantVisual();
         UpdateColor();
+    }
+
+    public string GetTileKey()
+    {
+        Vector3 pos = transform.position;
+        int rx = Mathf.RoundToInt(pos.x * 100f);
+        int ry = Mathf.RoundToInt(pos.y * 100f);
+        int rz = Mathf.RoundToInt(pos.z * 100f);
+        return $"{gameObject.scene.name}_{rx}_{ry}_{rz}";
+    }
+
+    public void ExportState(out bool plowed, out bool planted, out bool watered, out int stage)
+    {
+        plowed = isPlowed;
+        planted = isPlanted;
+        watered = isWatered;
+        stage = growthStage;
+    }
+
+    void SaveStateToGameManager()
+    {
+        if (GameManager.Instance == null) return;
+
+        GameManager.Instance.SaveSoilTileState(
+            GetTileKey(),
+            isPlowed,
+            isPlanted,
+            isWatered,
+            growthStage
+        );
+    }
+
+    void LoadStateFromGameManager()
+    {
+        if (GameManager.Instance == null) return;
+
+        if (GameManager.Instance.TryGetSoilTileState(GetTileKey(), out GameManager.SoilTileState saved))
+        {
+            isPlowed = saved.isPlowed;
+            isPlanted = saved.isPlanted;
+            isWatered = saved.isWatered;
+            growthStage = saved.growthStage;
+        }
+    }
+
+    void UpdatePlantVisual()
+    {
+        if (isPlanted)
+        {
+            if (currentPlant == null && plantPrefab != null)
+            {
+                Vector3 spawnPosition = transform.position + new Vector3(0, 0.2f, 0);
+                currentPlant = Instantiate(plantPrefab, spawnPosition, Quaternion.identity);
+            }
+
+            if (currentPlant != null)
+            {
+                currentPlant.transform.localScale = growthStage >= 1
+                    ? new Vector3(0.4f, 1.1f, 0.4f)
+                    : new Vector3(0.3f, 0.3f, 0.3f);
+            }
+        }
+        else if (currentPlant != null)
+        {
+            Destroy(currentPlant);
+            currentPlant = null;
+        }
     }
 
     void OnMouseEnter()
     {
+        if (PauseMenuManager.isPaused) return;
         isHovered = true;
         UpdateColor();
     }
@@ -61,22 +132,22 @@ public class SoilTile : MonoBehaviour
 
     void OnMouseDown()
     {
-        // Diyalog açýksa iþlem yapma
-        if (NPCDialogue.isDialogueActive) return;
+        // Diyalog aÃ§Ä±ksa veya oyun duraklatÄ±ldÄ±ysa iÅŸlem yapma
+        if (NPCDialogue.isDialogueActive || PauseMenuManager.isPaused) return;
 
-        // Karakter topraða yeterince yakýn mý?
+        // Karakter topraÄŸa yeterince yakÄ±n mÄ±?
         if (playerTransform != null && Vector3.Distance(playerTransform.position, transform.position) > interactDistance)
         {
-            Debug.Log("Çok uzaktasýn! Topraða yaklaþ.");
+            Debug.Log("Ã‡ok uzaktasÄ±n! TopraÄŸa yaklaÅŸ.");
             return;
         }
 
-        // Stardew Valley tarzý seçili alete göre aksiyon
+        // Stardew Valley tarzÄ± seÃ§ili alete gÃ¶re aksiyon
         if (PlayerToolController.Instance != null)
         {
             PlayerToolController.Tool currentTool = PlayerToolController.Instance.currentTool;
 
-            // Karakteri týklanan topraða doðru döndür
+            // Karakteri tÄ±klanan topraÄŸa doÄŸru dÃ¶ndÃ¼r
             if (playerTransform != null)
             {
                 Vector3 lookDir = transform.position - playerTransform.position;
@@ -107,8 +178,9 @@ public class SoilTile : MonoBehaviour
         if (!isPlowed)
         {
             isPlowed = true;
+            SaveStateToGameManager();
             UpdateColor();
-            Debug.Log("Toprak çapalandý, ekime hazýr!");
+            Debug.Log("Toprak Ã§apalandÄ±, ekime hazÄ±r!");
         }
     }
 
@@ -116,7 +188,7 @@ public class SoilTile : MonoBehaviour
     {
         if (!isPlowed)
         {
-            Debug.Log("Önce topraðý çapalamalýsýn (Tuþ 1)!");
+            Debug.Log("Ã–nce topraÄŸÄ± Ã§apalamalÄ±sÄ±n (TuÅŸ 1)!");
             return;
         }
 
@@ -125,11 +197,10 @@ public class SoilTile : MonoBehaviour
             isPlanted = true;
             growthStage = 0;
 
-            Vector3 spawnPosition = transform.position + new Vector3(0, 0.2f, 0);
-            currentPlant = Instantiate(plantPrefab, spawnPosition, Quaternion.identity);
-            currentPlant.transform.localScale = new Vector3(0.3f, 0.3f, 0.3f);
+            UpdatePlantVisual();
+            SaveStateToGameManager();
 
-            Debug.Log("Tohum ekildi! Büyümesi için sulamalýsýn (Tuþ 3).");
+            Debug.Log("Tohum ekildi! BÃ¼yÃ¼mesi iÃ§in sulamalÄ±sÄ±n (TuÅŸ 3).");
         }
     }
 
@@ -138,26 +209,44 @@ public class SoilTile : MonoBehaviour
         if (isPlowed && !isWatered)
         {
             isWatered = true;
+            SaveStateToGameManager();
             UpdateColor();
-            Debug.Log("Toprak sulandý! Ertesi sabah büyüyecek.");
+            Debug.Log("Toprak sulandÄ±! Ertesi sabah bÃ¼yÃ¼yecek.");
         }
     }
 
-    // Gece-Gündüz döngüsünde yeni gün baþladýðýnda çaðrýlýr
+    // Gece-GÃ¼ndÃ¼z dÃ¶ngÃ¼sÃ¼nde yeni gÃ¼n baÅŸladÄ±ÄŸÄ±nda Ã§aÄŸrÄ±lÄ±r
     public void OnNewDay()
     {
-        if (isPlanted && isWatered && growthStage < 1)
+        if (GameManager.Instance != null &&
+            GameManager.Instance.TryGetSoilTileState(GetTileKey(), out GameManager.SoilTileState saved))
         {
-            growthStage = 1; // 1 Günde tam olgunlaþýr
-            if (currentPlant != null)
+            bool grew = saved.growthStage > growthStage;
+            isPlowed = saved.isPlowed;
+            isPlanted = saved.isPlanted;
+            isWatered = saved.isWatered;
+            growthStage = saved.growthStage;
+
+            UpdatePlantVisual();
+            UpdateColor();
+
+            if (grew)
             {
-                currentPlant.transform.localScale = new Vector3(0.4f, 1.1f, 0.4f);
+                Debug.Log("Yeni gÃ¼n: Ekinler olgunlaÅŸtÄ±, hasat edebilirsin!");
             }
-            Debug.Log("Yeni gün: Ekinler olgunlaþtý, hasat edebilirsin!");
+            return;
         }
 
-        // Yeni günde toprak kurur
+        if (isPlanted && isWatered && growthStage < 1)
+        {
+            growthStage = 1; // 1 GÃ¼nde tam olgunlaÅŸÄ±r
+            UpdatePlantVisual();
+            Debug.Log("Yeni gÃ¼n: Ekinler olgunlaÅŸtÄ±, hasat edebilirsin!");
+        }
+
+        // Yeni gÃ¼nde toprak kurur
         isWatered = false;
+        SaveStateToGameManager();
         UpdateColor();
     }
 
@@ -170,15 +259,12 @@ public class SoilTile : MonoBehaviour
                 playerAnimator.SetTrigger("Pickup");
             }
 
-            if (currentPlant != null)
-            {
-                Destroy(currentPlant);
-            }
-
             isPlanted = false;
             isWatered = false;
             growthStage = 0;
-            currentPlant = null;
+
+            UpdatePlantVisual();
+            SaveStateToGameManager();
 
             if (PlayerToolController.Instance != null)
             {
@@ -190,7 +276,7 @@ public class SoilTile : MonoBehaviour
         }
         else if (isPlanted)
         {
-            Debug.Log("Bu ekin henüz olgunlaþmadý! Sulayýp ertesi günü bekle.");
+            Debug.Log("Bu ekin henÃ¼z olgunlaÅŸmadÄ±! SulayÄ±p ertesi gÃ¼nÃ¼ bekle.");
         }
     }
 

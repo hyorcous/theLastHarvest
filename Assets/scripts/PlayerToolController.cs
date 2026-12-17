@@ -1,8 +1,52 @@
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 public class PlayerToolController : MonoBehaviour
 {
     public static PlayerToolController Instance;
+
+    // FarmScene referans kamera değerleri (tüm sahneler için tek standart)
+    private const float DefaultCameraDistance = 3f;
+    private const float DefaultMouseSensitivity = 3.5f;
+    private const float DefaultCameraSmoothness = 5f;
+    private const float DefaultTargetHeightOffset = 1.2f;
+    private const float DefaultFieldOfView = 40f;
+    private const float DefaultYaw = 0f;
+    private const float DefaultPitch = 35f;
+
+    private static bool hasReferenceProfile = false;
+    private static float sharedCameraDistance = DefaultCameraDistance;
+    private static float sharedMouseSensitivity = DefaultMouseSensitivity;
+    private static float sharedCameraSmoothness = DefaultCameraSmoothness;
+    private static float sharedTargetHeightOffset = DefaultTargetHeightOffset;
+    private static float sharedFieldOfView = DefaultFieldOfView;
+    private static float sharedYaw = DefaultYaw;
+    private static float sharedPitch = DefaultPitch;
+    private static bool hasSavedOrbitAngle = false;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetSharedCameraState()
+    {
+        hasReferenceProfile = false;
+        sharedCameraDistance = DefaultCameraDistance;
+        sharedMouseSensitivity = DefaultMouseSensitivity;
+        sharedCameraSmoothness = DefaultCameraSmoothness;
+        sharedTargetHeightOffset = DefaultTargetHeightOffset;
+        sharedFieldOfView = DefaultFieldOfView;
+        sharedYaw = DefaultYaw;
+        sharedPitch = DefaultPitch;
+        hasSavedOrbitAngle = false;
+    }
+
+    public static void SetSharedMouseSensitivity(float sensitivity)
+    {
+        float clamped = Mathf.Clamp(sensitivity, PauseMenuManager.MinMouseSensitivity, PauseMenuManager.MaxMouseSensitivity);
+        sharedMouseSensitivity = clamped;
+        if (Instance != null)
+        {
+            Instance.mouseSensitivity = clamped;
+        }
+    }
 
     public enum Tool { Hoe = 1, Seeds = 2, WateringCan = 3, Scythe = 4 }
     public Tool currentTool = Tool.Hoe;
@@ -11,13 +55,17 @@ public class PlayerToolController : MonoBehaviour
 
     [Header("Mouse Orbit Kamera Ayarları")]
     public Transform playerTransform;
-    public float cameraDistance = 8f;
+    public float cameraDistance = 3f;
     public float mouseSensitivity = 3.5f;
-    public float cameraSmoothness = 10f;
+    public float cameraSmoothness = 5f;
+    public float targetHeightOffset = 1.2f;
+    [Tooltip("Açıkken sahneye her girişte sabit FarmScene başlangıç açısı kullanılır; kapalıyken oyuncunun döndürdüğü açı korunur.")]
+    public bool useFixedAngleOnSceneEnter = false;
 
-    private float yaw = 0f;
-    private float pitch = 35f;
+    private float yaw = DefaultYaw;
+    private float pitch = DefaultPitch;
     private Camera mainCam;
+    private bool needsFirstFrameSnap = true;
 
     private string notificationText = "";
     private float notificationTimer = 0f;
@@ -25,6 +73,12 @@ public class PlayerToolController : MonoBehaviour
     void Awake()
     {
         Instance = this;
+    }
+
+    void OnDestroy()
+    {
+        if (Instance == this)
+            Instance = null;
     }
 
     void Start()
@@ -42,6 +96,62 @@ public class PlayerToolController : MonoBehaviour
             mainCam.transform.SetParent(null);
         }
 
+        // FarmScene açıldığında o sahnedeki kamera ayarlarını tek referans olarak kilitle
+        if (!hasReferenceProfile && SceneManager.GetActiveScene().name == "FarmScene")
+        {
+            sharedCameraDistance = cameraDistance;
+            sharedMouseSensitivity = mouseSensitivity;
+            sharedCameraSmoothness = cameraSmoothness;
+            sharedTargetHeightOffset = targetHeightOffset;
+            if (mainCam != null)
+            {
+                sharedFieldOfView = mainCam.fieldOfView;
+            }
+            hasReferenceProfile = true;
+        }
+
+        // Diğer sahnelerdeki farklı Inspector değerlerini standart FarmScene değerleriyle ez
+        cameraDistance = sharedCameraDistance;
+        mouseSensitivity = sharedMouseSensitivity;
+        cameraSmoothness = sharedCameraSmoothness;
+        targetHeightOffset = sharedTargetHeightOffset;
+
+        // PlayerPrefs'te kaydedilmiş kamera hassasiyeti varsa onu uygula
+        if (PlayerPrefs.HasKey(PauseMenuManager.PrefMouseSensitivity))
+        {
+            float savedSensitivity = Mathf.Clamp(
+                PlayerPrefs.GetFloat(PauseMenuManager.PrefMouseSensitivity, mouseSensitivity),
+                PauseMenuManager.MinMouseSensitivity,
+                PauseMenuManager.MaxMouseSensitivity
+            );
+            mouseSensitivity = savedSensitivity;
+            sharedMouseSensitivity = savedSensitivity;
+        }
+
+        if (mainCam != null)
+        {
+            mainCam.orthographic = false;
+            mainCam.fieldOfView = sharedFieldOfView;
+        }
+
+        if (useFixedAngleOnSceneEnter || !hasSavedOrbitAngle)
+        {
+            yaw = DefaultYaw;
+            pitch = DefaultPitch;
+            sharedYaw = yaw;
+            sharedPitch = pitch;
+            hasSavedOrbitAngle = true;
+        }
+        else
+        {
+            yaw = sharedYaw;
+            pitch = sharedPitch;
+        }
+
+        // Sahne açılışında Lerp kayması olmaması için kamerayı anında hedefe oturt
+        SnapCameraToTarget();
+        needsFirstFrameSnap = true;
+
         if (GameManager.Instance != null)
         {
             harvestedCrops = GameManager.Instance.harvestedCrops;
@@ -50,6 +160,7 @@ public class PlayerToolController : MonoBehaviour
 
     void Update()
     {
+        if (PauseMenuManager.isPaused) return;
         if (notificationTimer > 0) notificationTimer -= Time.deltaTime;
         if (NPCDialogue.isDialogueActive) return;
 
@@ -58,6 +169,10 @@ public class PlayerToolController : MonoBehaviour
             yaw += Input.GetAxis("Mouse X") * mouseSensitivity;
             pitch -= Input.GetAxis("Mouse Y") * mouseSensitivity;
             pitch = Mathf.Clamp(pitch, 15f, 65f);
+
+            sharedYaw = yaw;
+            sharedPitch = pitch;
+            hasSavedOrbitAngle = true;
         }
 
         if (Input.GetKeyDown(KeyCode.Alpha1)) currentTool = Tool.Hoe;
@@ -77,14 +192,42 @@ public class PlayerToolController : MonoBehaviour
 
     void LateUpdate()
     {
-        if (playerTransform != null && mainCam != null)
-        {
-            Quaternion rotation = Quaternion.Euler(pitch, yaw, 0f);
-            Vector3 targetPos = playerTransform.position + Vector3.up * 1.2f - (rotation * Vector3.forward * cameraDistance);
+        if (PauseMenuManager.isPaused) return;
+        if (playerTransform == null || mainCam == null) return;
 
-            mainCam.transform.position = Vector3.Lerp(mainCam.transform.position, targetPos, Time.deltaTime * cameraSmoothness);
-            mainCam.transform.LookAt(playerTransform.position + Vector3.up * 1.2f);
+        Vector3 lookTarget = GetCameraLookTarget();
+        Vector3 targetPos = GetDesiredCameraPosition();
+
+        if (needsFirstFrameSnap)
+        {
+            mainCam.transform.position = targetPos;
+            needsFirstFrameSnap = false;
         }
+        else
+        {
+            mainCam.transform.position = Vector3.Lerp(mainCam.transform.position, targetPos, Time.deltaTime * cameraSmoothness);
+        }
+
+        mainCam.transform.LookAt(lookTarget);
+    }
+
+    Vector3 GetCameraLookTarget()
+    {
+        return playerTransform.position + Vector3.up * targetHeightOffset;
+    }
+
+    Vector3 GetDesiredCameraPosition()
+    {
+        Quaternion rotation = Quaternion.Euler(pitch, yaw, 0f);
+        return GetCameraLookTarget() - (rotation * Vector3.forward * cameraDistance);
+    }
+
+    public void SnapCameraToTarget()
+    {
+        if (playerTransform == null || mainCam == null) return;
+
+        mainCam.transform.position = GetDesiredCameraPosition();
+        mainCam.transform.LookAt(GetCameraLookTarget());
     }
 
     public void AddHarvestedCrop()
@@ -112,7 +255,8 @@ public class PlayerToolController : MonoBehaviour
         if (NPCDialogue.isDialogueActive) return;
 
         int displayCrops = GameManager.Instance != null ? GameManager.Instance.harvestedCrops : harvestedCrops;
-        int displayDay = GameManager.Instance != null ? GameManager.Instance.currentDay : (DayNightCycle.Instance != null ? DayNightCycle.Instance.currentDay : 1);
+        int displayDay = GameManager.Instance != null ? GameManager.Instance.currentDay : 1;
+        string displayTime = GameManager.Instance != null ? GameManager.Instance.GetTimeString() : "06:00";
 
         GUIStyle boxStyle = new GUIStyle(GUI.skin.box);
         boxStyle.fontSize = 15;
@@ -122,7 +266,7 @@ public class PlayerToolController : MonoBehaviour
         // Sol Üst Bilgi Paneli (Enerji satırı kaldırıldı, kutu daraltıldı)
         GUI.backgroundColor = new Color(0.1f, 0.1f, 0.15f, 0.9f);
         GUI.Box(new Rect(15, 15, 310, 115), "", boxStyle);
-        GUI.Label(new Rect(25, 22, 290, 25), $"<b>Gün:</b> {displayDay}   |   <b>Saat:</b> {(DayNightCycle.Instance != null ? DayNightCycle.Instance.GetTimeString() : "06:00")}", boxStyle);
+        GUI.Label(new Rect(25, 22, 290, 25), $"<b>Gün:</b> {displayDay}   |   <b>Saat:</b> {displayTime}", boxStyle);
         GUI.Label(new Rect(25, 47, 290, 25), $"<b>Toplanan Ekin:</b> <color=#90EE90>{displayCrops}</color>", boxStyle);
         GUI.Label(new Rect(25, 72, 290, 25), "<size=13><color=#CCCCCC><i>[U]: Uyu (Yeni Gün) | [Sağ Tık]: Kamera</i></color></size>", boxStyle);
         GUI.Label(new Rect(25, 93, 290, 25), "<size=13><color=#CCCCCC><i>[Sol Tık]: Seçili Aleti Kullan</i></color></size>", boxStyle);

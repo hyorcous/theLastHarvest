@@ -1,32 +1,126 @@
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 public class GameManager : MonoBehaviour
 {
+    [System.Serializable]
+    public class SoilTileState
+    {
+        public bool isPlowed;
+        public bool isPlanted;
+        public bool isWatered;
+        public int growthStage; // 0: Tohum, 1: Olgun
+    }
+
     public static GameManager Instance;
 
-    [Header("Genel Ýlerleme")]
+    [Header("Genel Ä°lerleme")]
     public int currentDay = 1;
-    public float timeOfDay = 0.25f; // Sabah 06:00
+    [Range(0f, 1f)] public float timeOfDay = 0.25f; // Sabah 06:00
+    public float dayDurationInSeconds = 120f;
     public int harvestedCrops = 0;
 
-    [Header("Hikaye Aþamalarý")]
-    public bool hasTalkedToKeeperDay1 = false;        // 1. Gün giriþ diyaloðu bitti mi?
-    public bool hasReceivedDeliveryQuestDay2 = false; // 2. Gün Bekçi kasaba görevini verdi mi?
-    public bool hasDeliveredPumpkins = false;         // 2. Gün balkabaklarý Anneye verildi mi?
-    public bool hasReceivedWheatQuestDay3 = false;    // 3. Gün Bekçi buðday görevini verdi mi?
-    public bool hasResolvedFlourArgument = false;     // 3. Gün un tartýþmasý çözüldü mü?
-    public bool hasStartedCarnival = false;           // 4. Gün mýsýrlar karnavala verildi mi?
+    [Header("Hikaye AÅŸamalarÄ±")]
+    public bool hasTalkedToKeeperDay1 = false;        // 1. GÃ¼n giriÅŸ diyaloÄŸu bitti mi?
+    public bool hasReceivedDeliveryQuestDay2 = false; // 2. GÃ¼n BekÃ§i kasaba gÃ¶revini verdi mi?
+    public bool hasDeliveredPumpkins = false;         // 2. GÃ¼n balkabaklarÄ± Anneye verildi mi?
+    public bool hasReceivedWheatQuestDay3 = false;    // 3. GÃ¼n BekÃ§i buÄŸday gÃ¶revini verdi mi?
+    public bool hasResolvedFlourArgument = false;     // 3. GÃ¼n un tartÄ±ÅŸmasÄ± Ã§Ã¶zÃ¼ldÃ¼ mÃ¼?
+    public bool hasStartedCarnival = false;           // 4. GÃ¼n mÄ±sÄ±rlar karnavala verildi mi?
+
+    [Header("KayÄ±t AyarlarÄ±")]
+    public bool autoSaveOnNewDay = true;
+
+    // Sahne geÃ§iÅŸlerinde tarla karelerinin durumunu koruyan kalÄ±cÄ± veri tablosu
+    private readonly Dictionary<string, SoilTileState> soilTileStates = new Dictionary<string, SoilTileState>();
+    public IReadOnlyDictionary<string, SoilTileState> SoilTileStates => soilTileStates;
+
+    public static GameManager EnsureInstance()
+    {
+        if (Instance != null) return Instance;
+
+        GameManager existing = FindAnyObjectByType<GameManager>();
+        if (existing != null)
+        {
+            Instance = existing;
+            if (existing.transform.parent != null) existing.transform.SetParent(null);
+            DontDestroyOnLoad(existing.gameObject);
+            return Instance;
+        }
+
+        GameObject host = new GameObject("GameManager");
+        Instance = host.AddComponent<GameManager>();
+        DontDestroyOnLoad(host);
+        return Instance;
+    }
 
     void Awake()
     {
         if (Instance == null)
         {
             Instance = this;
+            if (transform.parent != null) transform.SetParent(null);
             DontDestroyOnLoad(gameObject);
+        }
+        else if (Instance != this)
+        {
+            Destroy(gameObject);
+        }
+    }
+
+    void OnDestroy()
+    {
+        if (Instance == this)
+            Instance = null;
+    }
+
+    void Update()
+    {
+        if (!ShouldAdvanceTime()) return;
+
+        if (dayDurationInSeconds > 0f)
+        {
+            timeOfDay += Time.deltaTime / dayDurationInSeconds;
+        }
+
+        if (timeOfDay >= 1f)
+        {
+            timeOfDay = 1f;
+            TriggerMidnightSleep();
+        }
+    }
+
+    bool ShouldAdvanceTime()
+    {
+        string activeScene = SceneManager.GetActiveScene().name;
+        if (activeScene == "MainMenu" || activeScene == "IntroScene")
+            return false;
+
+        if (PauseMenuManager.isPaused)
+            return false;
+
+        if (NPCDialogue.isDialogueActive)
+            return false;
+
+        if (SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping)
+            return false;
+
+        return true;
+    }
+
+    void TriggerMidnightSleep()
+    {
+        if (SleepDreamManager.Instance != null)
+        {
+            if (!SleepDreamManager.Instance.IsSleeping)
+            {
+                SleepDreamManager.Instance.StartSleepSequence(currentDay, NextDay);
+            }
         }
         else
         {
-            Destroy(gameObject);
+            NextDay();
         }
     }
 
@@ -34,6 +128,104 @@ public class GameManager : MonoBehaviour
     {
         currentDay++;
         timeOfDay = 0.25f;
+
+        // DÄ±ÅŸ mekÃ¢n sahnesi kapalÄ± olsa bile kayÄ±tlÄ± tÃ¼m tarla karelerini yeni gÃ¼ne geÃ§ir
+        AdvanceSavedSoilTilesForNewDay();
+
+        if (DayNightCycle.Instance != null)
+        {
+            DayNightCycle.Instance.SyncFromGameManager();
+        }
+
+        if (SoilTile.allTiles != null)
+        {
+            foreach (SoilTile tile in SoilTile.allTiles)
+            {
+                if (tile != null) tile.OnNewDay();
+            }
+        }
+
+        Debug.Log($"GÃ¼n {currentDay} baÅŸladÄ±! SulanmÄ±ÅŸ ekinler bÃ¼yÃ¼dÃ¼.");
+
+        if (autoSaveOnNewDay)
+        {
+            SaveSystem.SaveGame();
+        }
+    }
+
+    public void ResetGame()
+    {
+        currentDay = 1;
+        timeOfDay = 0.25f;
+        harvestedCrops = 0;
+
+        hasTalkedToKeeperDay1 = false;
+        hasReceivedDeliveryQuestDay2 = false;
+        hasDeliveredPumpkins = false;
+        hasReceivedWheatQuestDay3 = false;
+        hasResolvedFlourArgument = false;
+        hasStartedCarnival = false;
+
+        soilTileStates.Clear();
+
+        SceneDoor.lastUsedDoorID = "";
+        NPCDialogue.isDialogueActive = false;
+        PauseMenuManager.isPaused = false;
+        Time.timeScale = 1f;
+    }
+
+    public void ClearSoilTileStates()
+    {
+        soilTileStates.Clear();
+    }
+
+    public void SaveSoilTileState(string tileKey, bool isPlowed, bool isPlanted, bool isWatered, int growthStage)
+    {
+        if (string.IsNullOrEmpty(tileKey)) return;
+
+        if (!soilTileStates.TryGetValue(tileKey, out SoilTileState state))
+        {
+            state = new SoilTileState();
+            soilTileStates[tileKey] = state;
+        }
+
+        state.isPlowed = isPlowed;
+        state.isPlanted = isPlanted;
+        state.isWatered = isWatered;
+        state.growthStage = growthStage;
+    }
+
+    public bool TryGetSoilTileState(string tileKey, out SoilTileState state)
+    {
+        if (string.IsNullOrEmpty(tileKey))
+        {
+            state = null;
+            return false;
+        }
+
+        return soilTileStates.TryGetValue(tileKey, out state);
+    }
+
+    void AdvanceSavedSoilTilesForNewDay()
+    {
+        foreach (SoilTileState state in soilTileStates.Values)
+        {
+            if (state.isPlanted && state.isWatered && state.growthStage < 1)
+            {
+                state.growthStage = 1; // 1 gÃ¼nde tam olgunlaÅŸÄ±r
+            }
+
+            state.isWatered = false;
+        }
+    }
+
+    public string GetTimeString()
+    {
+        float normalized = Mathf.Repeat(Mathf.Max(0f, timeOfDay), 1f);
+        float hoursFloat = normalized * 24f;
+        int totalHours = Mathf.FloorToInt(hoursFloat);
+        int minutes = Mathf.FloorToInt((hoursFloat - totalHours) * 60f);
+        return string.Format("{0:00}:{1:00}", totalHours, minutes);
     }
 
     public void AddCrop(int amount = 1)
@@ -53,57 +245,57 @@ public class GameManager : MonoBehaviour
 
     public string GetCurrentObjective()
     {
-        // 1. GÜN
+        // 1. GÃœN
         if (currentDay == 1)
         {
             if (!hasTalkedToKeeperDay1)
-                return "Eski Fener Bekçisi ile konuþ.";
+                return "Eski Fener BekÃ§isi ile konuÅŸ.";
 
-            return "Tarlayý çapala (1), tohum ek (2) ve sula (3).\nÝþin bitince çiftlikte dolaþýp [U] ile uyu.";
+            return "TarlayÄ± Ã§apala (1), tohum ek (2) ve sula (3).\nÄ°ÅŸin bitince Ã§iftlikte dolaÅŸÄ±p [U] ile uyu.";
         }
 
-        // 2. GÜN (Hasat -> Bekçi -> Kasaba / Anne)
+        // 2. GÃœN (Hasat -> BekÃ§i -> Kasaba / Anne)
         if (currentDay == 2)
         {
             if (!hasReceivedDeliveryQuestDay2)
             {
                 if (harvestedCrops < 3)
-                    return $"Olgunlaþan balkabaklarýný hasat et (4).\nHedef: {harvestedCrops} / 3";
+                    return $"OlgunlaÅŸan balkabaklarÄ±nÄ± hasat et (4).\nHedef: {harvestedCrops} / 3";
                 else
-                    return "Balkabaklarýný topladýn. Çiftlik sahibinin yanýna git [E].";
+                    return "BalkabaklarÄ±nÄ± topladÄ±n. Ã‡iftlik sahibinin yanÄ±na git [E].";
             }
 
             if (!hasDeliveredPumpkins)
-                return "Kasabaya git ve balkabaklarýný tarif edilen eve (Anneye) teslim et.";
+                return "Kasabaya git ve balkabaklarÄ±nÄ± tarif edilen eve (Anneye) teslim et.";
 
-            return "Ekinleri teslim ettin. Çiftliðe dönüp [U] ile uyu.";
+            return "Ekinleri teslim ettin. Ã‡iftliÄŸe dÃ¶nÃ¼p [U] ile uyu.";
         }
 
-        // 3. GÜN (Hasat -> Bekçi -> Kasaba / Un Tartýþmasý)
+        // 3. GÃœN (Hasat -> BekÃ§i -> Kasaba / Un TartÄ±ÅŸmasÄ±)
         if (currentDay == 3)
         {
             if (!hasReceivedWheatQuestDay3)
             {
                 if (harvestedCrops < 3)
-                    return $"Buðdaylarý yetiþtirip hasat et (4).\nHedef: {harvestedCrops} / 3";
+                    return $"BuÄŸdaylarÄ± yetiÅŸtirip hasat et (4).\nHedef: {harvestedCrops} / 3";
                 else
-                    return "Buðdaylarý topladýn. Çiftlik sahibinin yanýna git [E].";
+                    return "BuÄŸdaylarÄ± topladÄ±n. Ã‡iftlik sahibinin yanÄ±na git [E].";
             }
 
             if (!hasResolvedFlourArgument)
-                return "Kasabaya git ve un için tartýþan kasabalýlara buðdaylarý götür.";
+                return "Kasabaya git ve un iÃ§in tartÄ±ÅŸan kasabalÄ±lara buÄŸdaylarÄ± gÃ¶tÃ¼r.";
 
-            return "Tartýþmayý çözdün. Çiftliðe dönüp [U] ile uyu.";
+            return "TartÄ±ÅŸmayÄ± Ã§Ã¶zdÃ¼n. Ã‡iftliÄŸe dÃ¶nÃ¼p [U] ile uyu.";
         }
 
-        // 4. GÜN
+        // 4. GÃœN
         if (currentDay == 4)
         {
             if (!hasStartedCarnival)
-                return "Mýsýrlarý topla ve kasaba meydanýndaki karnaval için götür.";
-            return "Tüm görevler tamamlandý!";
+                return "MÄ±sÄ±rlarÄ± topla ve kasaba meydanÄ±ndaki karnaval iÃ§in gÃ¶tÃ¼r.";
+            return "TÃ¼m gÃ¶revler tamamlandÄ±!";
         }
 
-        return "Çiftlikle ilgilen ve kasabayý keþfet.";
+        return "Ã‡iftlikle ilgilen ve kasabayÄ± keÅŸfet.";
     }
 }

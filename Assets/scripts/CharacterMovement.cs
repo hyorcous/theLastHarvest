@@ -14,7 +14,7 @@ public class CharacterMovement : MonoBehaviour
 
     void Update()
     {
-        if (NPCDialogue.isDialogueActive)
+        if (NPCDialogue.isDialogueActive || PauseMenuManager.isPaused)
         {
             if (animator != null) animator.SetBool("isWalking", false);
             return;
@@ -23,7 +23,7 @@ public class CharacterMovement : MonoBehaviour
         float x = Input.GetAxisRaw("Horizontal");
         float z = Input.GetAxisRaw("Vertical");
 
-        // Kameranýn baktýðý yöne göre hareket vektörü hesapla
+        // KameranÄ±n baktÄ±ÄŸÄ± yÃ¶ne gÃ¶re hareket vektÃ¶rÃ¼ hesapla
         Vector3 forward = camTransform != null ? camTransform.forward : Vector3.forward;
         Vector3 right = camTransform != null ? camTransform.right : Vector3.right;
 
