@@ -5,23 +5,86 @@ public class CharacterMovement : MonoBehaviour
     public float speed = 5f;
     private Animator animator;
     private Transform camTransform;
+    private CharacterController characterController;
+    private float lastBlockWarnTime = -10f;
 
     void Start()
     {
         animator = GetComponent<Animator>();
-        if (Camera.main != null) camTransform = Camera.main.transform;
+        characterController = GetComponent<CharacterController>();
+        RefreshCameraReference();
+    }
+
+    void RefreshCameraReference()
+    {
+        if (Camera.main != null)
+        {
+            camTransform = Camera.main.transform;
+        }
+        else if (camTransform == null || !camTransform.gameObject.activeInHierarchy)
+        {
+            Camera fallbackCam = FindAnyObjectByType<Camera>();
+            if (fallbackCam != null) camTransform = fallbackCam.transform;
+        }
+    }
+
+    void LogMovementBlockWarning(string reason)
+    {
+        if (Time.unscaledTime - lastBlockWarnTime >= 1f)
+        {
+            lastBlockWarnTime = Time.unscaledTime;
+            Debug.LogWarning($"[CharacterMovement] Hareket engellendi ({gameObject.scene.name}): {reason}");
+        }
     }
 
     void Update()
     {
-        if (NPCDialogue.isDialogueActive || PauseMenuManager.isPaused || PlayerToolController.isInventoryOpen)
+        float x = Input.GetAxisRaw("Horizontal");
+        float z = Input.GetAxisRaw("Vertical");
+        bool hasMoveInput = Mathf.Abs(x) > 0.01f || Mathf.Abs(z) > 0.01f;
+
+        bool isSleeping = SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping;
+
+        if (NPCDialogue.isDialogueActive || PauseMenuManager.isPaused || PlayerToolController.isInventoryOpen || isSleeping)
         {
             if (animator != null) animator.SetBool("isWalking", false);
+
+            if (hasMoveInput)
+            {
+                string reasons = "";
+                if (NPCDialogue.isDialogueActive) reasons += "NPCDialogue.isDialogueActive=true ";
+                if (PauseMenuManager.isPaused) reasons += "PauseMenuManager.isPaused=true ";
+                if (PlayerToolController.isInventoryOpen) reasons += "PlayerToolController.isInventoryOpen=true ";
+                if (isSleeping) reasons += "SleepDreamManager.IsSleeping=true ";
+                LogMovementBlockWarning(reasons.Trim());
+            }
             return;
         }
 
-        float x = Input.GetAxisRaw("Horizontal");
-        float z = Input.GetAxisRaw("Vertical");
+        if (Time.timeScale <= 0f)
+        {
+            if (animator != null) animator.SetBool("isWalking", false);
+            if (hasMoveInput)
+                LogMovementBlockWarning($"Time.timeScale={Time.timeScale}");
+            return;
+        }
+
+        if (characterController != null && !characterController.enabled)
+        {
+            if (animator != null) animator.SetBool("isWalking", false);
+            if (hasMoveInput)
+                LogMovementBlockWarning("CharacterController devre dışı (enabled=false)");
+            return;
+        }
+
+        if (camTransform == null || !camTransform.gameObject.activeInHierarchy)
+        {
+            RefreshCameraReference();
+            if (camTransform == null && hasMoveInput)
+            {
+                LogMovementBlockWarning("camTransform == null (Camera.main bulunamadı, dünya eksenine düşülüyor)");
+            }
+        }
 
         // Kameranın baktığı yöne göre hareket vektörü hesapla
         Vector3 forward = camTransform != null ? camTransform.forward : Vector3.forward;
@@ -29,8 +92,12 @@ public class CharacterMovement : MonoBehaviour
 
         forward.y = 0f;
         right.y = 0f;
-        forward.Normalize();
-        right.Normalize();
+
+        if (forward.sqrMagnitude < 0.0001f) forward = Vector3.forward;
+        else forward.Normalize();
+
+        if (right.sqrMagnitude < 0.0001f) right = Vector3.right;
+        else right.Normalize();
 
         Vector3 movement = (forward * z + right * x).normalized;
 

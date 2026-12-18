@@ -26,8 +26,14 @@ public class SceneDoor : MonoBehaviour
 
     void Awake()
     {
-        // Sahne açılışında (Start'lardan önce) takılı kalabilecek diyalog kilidini temizle
-        NPCDialogue.isDialogueActive = false;
+        // Sahne açılışında (Start'lardan önce) takılı kalabilecek hareket/diyalog kilitlerini temizle
+        bool sleeping = SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping;
+        if (!sleeping && !PauseMenuManager.isPaused)
+        {
+            NPCDialogue.isDialogueActive = false;
+            PlayerToolController.isInventoryOpen = false;
+            Time.timeScale = 1f;
+        }
     }
 
     void Start()
@@ -48,12 +54,21 @@ public class SceneDoor : MonoBehaviour
                 ResetPlayerVelocity(player);
 
                 playerTransform.position = arrivalSpawnPoint.position;
-                playerTransform.rotation = arrivalSpawnPoint.rotation;
+                playerTransform.rotation = Quaternion.Euler(0f, arrivalSpawnPoint.eulerAngles.y, 0f);
                 Physics.SyncTransforms();
 
                 ResetPlayerVelocity(player);
 
                 if (cc != null) cc.enabled = true;
+
+                Animator anim = player.GetComponent<Animator>();
+                if (anim != null) anim.SetBool("isWalking", false);
+
+                if (PlayerToolController.Instance != null)
+                {
+                    PlayerToolController.Instance.RebindPlayerAndCamera(playerTransform);
+                }
+
                 lastUsedDoorID = "";
             }
         }
@@ -62,6 +77,7 @@ public class SceneDoor : MonoBehaviour
     void Update()
     {
         if (PauseMenuManager.isPaused) return;
+        if (SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping) return;
 
         if (infoTimer > 0f)
         {
@@ -86,6 +102,9 @@ public class SceneDoor : MonoBehaviour
 
             ResetPlayerVelocity(playerTransform.gameObject);
             NPCDialogue.isDialogueActive = false;
+            PauseMenuManager.isPaused = false;
+            PlayerToolController.isInventoryOpen = false;
+            Time.timeScale = 1f;
             lastUsedDoorID = doorID;
             SceneManager.LoadScene(targetSceneName);
         }

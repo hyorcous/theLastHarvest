@@ -262,6 +262,7 @@ public class SoilTile : MonoBehaviour
             isPlowed = true;
             SaveStateToGameManager();
             UpdateColor();
+            FarmAudioManager.Instance?.PlayHoe();
             Debug.Log("Toprak çapalandı, ekime hazır!");
         }
     }
@@ -300,6 +301,7 @@ public class SoilTile : MonoBehaviour
 
         UpdatePlantVisual();
         SaveStateToGameManager();
+        FarmAudioManager.Instance?.PlaySeed();
 
         string cropName = GameManager.Instance != null
             ? GameManager.Instance.GetCropDisplayName(plantedCrop)
@@ -314,6 +316,7 @@ public class SoilTile : MonoBehaviour
             isWatered = true;
             SaveStateToGameManager();
             UpdateColor();
+            FarmAudioManager.Instance?.PlayWater();
             Debug.Log("Toprak sulandı! Ertesi sabah büyüyecek.");
         }
     }
@@ -374,6 +377,7 @@ public class SoilTile : MonoBehaviour
 
             UpdatePlantVisual();
             SaveStateToGameManager();
+            FarmAudioManager.Instance?.PlayHarvest();
 
             if (PlayerToolController.Instance != null)
             {

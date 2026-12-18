@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 public class SleepDreamManager : MonoBehaviour
 {
@@ -51,6 +52,7 @@ public class SleepDreamManager : MonoBehaviour
     private string[] currentLines;
     private int currentLineIndex = 0;
     private bool showingText = false;
+    private Coroutine activeSleepCoroutine;
 
     public bool IsSleeping => isSleeping;
 
@@ -81,19 +83,55 @@ public class SleepDreamManager : MonoBehaviour
 
         Instance = this;
         DontDestroyOnLoad(gameObject);
+
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+        SceneManager.sceneLoaded += OnSceneLoaded;
+    }
+
+    void OnDisable()
+    {
+        if (Instance == this && isSleeping)
+        {
+            ForceResetSleepState();
+        }
     }
 
     void OnDestroy()
     {
+        SceneManager.sceneLoaded -= OnSceneLoaded;
         if (Instance == this)
         {
-            if (isSleeping)
-            {
-                isSleeping = false;
-                NPCDialogue.isDialogueActive = false;
-            }
+            ForceResetSleepState();
             Instance = null;
         }
+    }
+
+    void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        // Sahne geçişi sırasında yarım kalmış uyku sekansı varsa tüm kilitleri temizle
+        if (isSleeping || fadeAlpha > 0f || showingText)
+        {
+            ForceResetSleepState();
+        }
+    }
+
+    public void ForceResetSleepState()
+    {
+        if (activeSleepCoroutine != null)
+        {
+            StopCoroutine(activeSleepCoroutine);
+            activeSleepCoroutine = null;
+        }
+
+        if (audioSource != null && audioSource.isPlaying)
+            audioSource.Stop();
+
+        showingText = false;
+        currentLines = null;
+        currentLineIndex = 0;
+        fadeAlpha = 0f;
+        isSleeping = false;
+        NPCDialogue.isDialogueActive = false;
     }
 
     bool IsAttachedToPlayer()
@@ -164,7 +202,7 @@ public class SleepDreamManager : MonoBehaviour
     public void StartSleepSequence(int completedDay, Action onMidnightReached, Action onWakeUp = null)
     {
         if (isSleeping) return;
-        StartCoroutine(SleepRoutine(completedDay, onMidnightReached, onWakeUp));
+        activeSleepCoroutine = StartCoroutine(SleepRoutine(completedDay, onMidnightReached, onWakeUp));
     }
 
     IEnumerator SleepRoutine(int completedDay, Action onMidnightReached, Action onWakeUp)
@@ -172,64 +210,96 @@ public class SleepDreamManager : MonoBehaviour
         isSleeping = true;
         NPCDialogue.isDialogueActive = true; // Hareketi ve zamanı durdur
 
-        // 1. Ekranı karart
-        while (fadeAlpha < 1f)
-        {
-            fadeAlpha += Time.deltaTime * fadeSpeed;
-            yield return null;
-        }
-        fadeAlpha = 1f;
+        float safeFadeSpeed = Mathf.Max(0.1f, fadeSpeed);
+        bool wokeUpNormally = false;
 
-        // 2. Arka planda yeni güne geç
-        onMidnightReached?.Invoke();
-
-        // 3. O geceye ait rüya metnini ve sesi seç
-        if (completedDay == 1)
+        try
         {
-            currentLines = night1Dream;
-            PlayDreamSound(night1Sound);
-        }
-        else if (completedDay == 2)
-        {
-            currentLines = night2Dream;
-            PlayDreamSound(night2Sound);
-        }
-        else
-        {
-            currentLines = defaultDream;
-        }
-
-        // 4. Alt yazıları otomatik akıt (Test ederken Space ile hızlı geçilebilir)
-        if (currentLines != null && currentLines.Length > 0)
-        {
-            showingText = true;
-            for (currentLineIndex = 0; currentLineIndex < currentLines.Length; currentLineIndex++)
+            // 1. Ekranı karart (Time.timeScale=0 olsa bile takılmaması için unscaledDeltaTime kullan)
+            while (fadeAlpha < 1f)
             {
-                float timer = 0f;
-                while (timer < secondsPerLine)
-                {
-                    timer += Time.deltaTime;
-                    if (Input.GetKeyDown(KeyCode.Space)) break;
-                    yield return null;
-                }
+                fadeAlpha += Time.unscaledDeltaTime * safeFadeSpeed;
+                yield return null;
             }
-            showingText = false;
+            fadeAlpha = 1f;
+
+            // 2. Arka planda yeni güne geç (hata olsa bile sekans kilitli kalmasın)
+            try
+            {
+                onMidnightReached?.Invoke();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"[SleepDreamManager] onMidnightReached hatası: {ex}");
+            }
+
+            // 3. O geceye ait rüya metnini ve sesi seç
+            if (completedDay == 1)
+            {
+                currentLines = night1Dream;
+                PlayDreamSound(night1Sound);
+            }
+            else if (completedDay == 2)
+            {
+                currentLines = night2Dream;
+                PlayDreamSound(night2Sound);
+            }
+            else
+            {
+                currentLines = defaultDream;
+            }
+
+            // 4. Alt yazıları otomatik akıt (Test ederken Space ile hızlı geçilebilir)
+            if (currentLines != null && currentLines.Length > 0)
+            {
+                showingText = true;
+                for (currentLineIndex = 0; currentLineIndex < currentLines.Length; currentLineIndex++)
+                {
+                    float timer = 0f;
+                    while (timer < secondsPerLine)
+                    {
+                        timer += Time.unscaledDeltaTime;
+                        if (Input.GetKeyDown(KeyCode.Space)) break;
+                        yield return null;
+                    }
+                }
+                showingText = false;
+            }
+
+            if (audioSource != null && audioSource.isPlaying) audioSource.Stop();
+
+            // 5. Ekranı tekrar aç (Sabah oldu)
+            while (fadeAlpha > 0f)
+            {
+                fadeAlpha -= Time.unscaledDeltaTime * safeFadeSpeed;
+                yield return null;
+            }
+            fadeAlpha = 0f;
+            wokeUpNormally = true;
         }
-
-        if (audioSource != null && audioSource.isPlaying) audioSource.Stop();
-
-        // 5. Ekranı tekrar aç (Sabah oldu)
-        while (fadeAlpha > 0f)
+        finally
         {
-            fadeAlpha -= Time.deltaTime * fadeSpeed;
-            yield return null;
+            if (audioSource != null && audioSource.isPlaying) audioSource.Stop();
+            showingText = false;
+            currentLines = null;
+            currentLineIndex = 0;
+            fadeAlpha = 0f;
+            NPCDialogue.isDialogueActive = false;
+            isSleeping = false;
+            activeSleepCoroutine = null;
         }
-        fadeAlpha = 0f;
 
-        NPCDialogue.isDialogueActive = false;
-        isSleeping = false;
-
-        onWakeUp?.Invoke();
+        if (wokeUpNormally)
+        {
+            try
+            {
+                onWakeUp?.Invoke();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"[SleepDreamManager] onWakeUp hatası: {ex}");
+            }
+        }
     }
 
     void PlayDreamSound(AudioClip clip)

@@ -79,6 +79,7 @@ public class PlayerToolController : MonoBehaviour
     void Awake()
     {
         Instance = this;
+        isInventoryOpen = false;
     }
 
     void OnDestroy()
@@ -92,18 +93,7 @@ public class PlayerToolController : MonoBehaviour
 
     void Start()
     {
-        mainCam = Camera.main;
-        if (playerTransform == null)
-        {
-            GameObject player = GameObject.FindWithTag("Player");
-            if (player == null) player = GameObject.Find("Mobile_FreeSample_male_1");
-            if (player != null) playerTransform = player.transform;
-        }
-
-        if (mainCam != null && mainCam.transform.parent != null)
-        {
-            mainCam.transform.SetParent(null);
-        }
+        RebindPlayerAndCamera(playerTransform);
 
         // FarmScene açıldığında o sahnedeki kamera ayarlarını tek referans olarak kilitle
         if (!hasReferenceProfile && SceneManager.GetActiveScene().name == "FarmScene")
@@ -165,6 +155,34 @@ public class PlayerToolController : MonoBehaviour
         {
             harvestedCrops = GameManager.Instance.harvestedCrops;
         }
+    }
+
+    public void RebindPlayerAndCamera(Transform explicitPlayer = null)
+    {
+        if (explicitPlayer != null)
+        {
+            playerTransform = explicitPlayer;
+        }
+        else if (playerTransform == null || !playerTransform.gameObject.activeInHierarchy)
+        {
+            GameObject player = GameObject.FindWithTag("Player");
+            if (player == null) player = GameObject.Find("Mobile_FreeSample_male_1");
+            if (player != null) playerTransform = player.transform;
+        }
+
+        if (mainCam == null || !mainCam.gameObject.activeInHierarchy)
+        {
+            mainCam = Camera.main;
+            if (mainCam == null) mainCam = FindAnyObjectByType<Camera>();
+        }
+
+        if (mainCam != null && mainCam.transform.parent != null)
+        {
+            mainCam.transform.SetParent(null);
+        }
+
+        SnapCameraToTarget();
+        needsFirstFrameSnap = true;
     }
 
     void Update()
@@ -236,7 +254,11 @@ public class PlayerToolController : MonoBehaviour
     void LateUpdate()
     {
         if (PauseMenuManager.isPaused) return;
-        if (playerTransform == null || mainCam == null) return;
+        if (playerTransform == null || mainCam == null)
+        {
+            RebindPlayerAndCamera();
+            if (playerTransform == null || mainCam == null) return;
+        }
 
         Vector3 lookTarget = GetCameraLookTarget();
         Vector3 targetPos = GetDesiredCameraPosition();

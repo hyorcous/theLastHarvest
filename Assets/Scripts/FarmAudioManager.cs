@@ -1,0 +1,152 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+public class FarmAudioManager : MonoBehaviour
+{
+    public static FarmAudioManager Instance { get; private set; }
+
+    [Header("Tarım Ses Efektleri (Birden Fazla Varyasyon Destekler)")]
+    public AudioClip[] hoeClips;
+    public AudioClip[] seedClips;
+    public AudioClip[] waterClips;
+    public AudioClip[] harvestClips;
+
+    [Header("Ses Ayarları")]
+    [Range(0f, 1f)] public float sfxVolume = 1f;
+    public float minPitch = 0.92f;
+    public float maxPitch = 1.08f;
+
+    private AudioSource sfxSource;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics()
+    {
+        Instance = null;
+    }
+
+    public static FarmAudioManager EnsureInstance()
+    {
+        if (Instance != null) return Instance;
+
+        FarmAudioManager existing = FindAnyObjectByType<FarmAudioManager>();
+        if (existing != null)
+        {
+            Instance = existing;
+            if (existing.transform.parent != null) existing.transform.SetParent(null);
+            DontDestroyOnLoad(existing.gameObject);
+            return Instance;
+        }
+
+        GameObject host = new GameObject("FarmAudioManager");
+        Instance = host.AddComponent<FarmAudioManager>();
+        DontDestroyOnLoad(host);
+        return Instance;
+    }
+
+    void Awake()
+    {
+        if (Instance != null && Instance != this)
+        {
+            if (GetComponent<GameManager>() != null)
+                Destroy(this);
+            else
+                Destroy(gameObject);
+            return;
+        }
+
+        Instance = this;
+        if (transform.parent != null) transform.SetParent(null);
+        DontDestroyOnLoad(gameObject);
+
+        SetupAudioSource();
+        LoadFallbackClipsFromResources();
+    }
+
+    void OnDestroy()
+    {
+        if (Instance == this)
+            Instance = null;
+    }
+
+    void SetupAudioSource()
+    {
+        sfxSource = GetComponent<AudioSource>();
+        if (sfxSource == null)
+        {
+            sfxSource = gameObject.AddComponent<AudioSource>();
+        }
+
+        sfxSource.playOnAwake = false;
+        sfxSource.loop = false;
+        sfxSource.spatialBlend = 0f;
+    }
+
+    void LoadFallbackClipsFromResources()
+    {
+        LoadFallbackClipIfEmpty(ref hoeClips, "Audio/hoe");
+        LoadFallbackClipIfEmpty(ref seedClips, "Audio/seed");
+        LoadFallbackClipIfEmpty(ref waterClips, "Audio/water");
+        LoadFallbackClipIfEmpty(ref harvestClips, "Audio/harvest");
+    }
+
+    static void LoadFallbackClipIfEmpty(ref AudioClip[] clips, string resourcePath)
+    {
+        if (HasAnyValidClip(clips)) return;
+
+        AudioClip loaded = Resources.Load<AudioClip>(resourcePath);
+        if (loaded != null)
+        {
+            clips = new AudioClip[] { loaded };
+        }
+    }
+
+    static bool HasAnyValidClip(AudioClip[] clips)
+    {
+        if (clips == null || clips.Length == 0) return false;
+        for (int i = 0; i < clips.Length; i++)
+        {
+            if (clips[i] != null) return true;
+        }
+        return false;
+    }
+
+    public void PlayHoe() => PlayRandomClip(hoeClips);
+    public void PlaySeed() => PlayRandomClip(seedClips);
+    public void PlayWater() => PlayRandomClip(waterClips);
+    public void PlayHarvest() => PlayRandomClip(harvestClips);
+
+    void PlayRandomClip(AudioClip[] clips)
+    {
+        if (sfxSource == null || clips == null || clips.Length == 0) return;
+
+        List<AudioClip> validClips = null;
+        AudioClip singleClip = null;
+
+        for (int i = 0; i < clips.Length; i++)
+        {
+            if (clips[i] == null) continue;
+
+            if (singleClip == null && validClips == null)
+            {
+                singleClip = clips[i];
+            }
+            else
+            {
+                if (validClips == null)
+                {
+                    validClips = new List<AudioClip> { singleClip };
+                }
+                validClips.Add(clips[i]);
+            }
+        }
+
+        AudioClip chosen = validClips != null
+            ? validClips[Random.Range(0, validClips.Count)]
+            : singleClip;
+
+        if (chosen == null) return;
+
+        sfxSource.pitch = Random.Range(minPitch, maxPitch);
+        sfxSource.PlayOneShot(chosen, sfxVolume);
+    }
+}

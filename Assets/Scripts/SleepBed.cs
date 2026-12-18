@@ -47,6 +47,9 @@ public class SleepBed : MonoBehaviour
 
     void TrySleep()
     {
+        if (isSleeping || (SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping))
+            return;
+
         float currentTime = GetCurrentTimeOfDay();
 
         if (requireMinSleepTime && currentTime < minSleepTime)

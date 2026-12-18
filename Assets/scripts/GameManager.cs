@@ -86,6 +86,11 @@ public class GameManager : MonoBehaviour
             if (transform.parent != null) transform.SetParent(null);
             DontDestroyOnLoad(gameObject);
             InitializeInventory(false);
+            FarmAudioManager.EnsureInstance();
+            WorldProgressionManager.EnsureInstance();
+
+            SceneManager.sceneLoaded -= OnSceneLoaded;
+            SceneManager.sceneLoaded += OnSceneLoaded;
         }
         else if (Instance != this)
         {
@@ -325,8 +330,21 @@ public class GameManager : MonoBehaviour
 
     void OnDestroy()
     {
+        SceneManager.sceneLoaded -= OnSceneLoaded;
         if (Instance == this)
             Instance = null;
+    }
+
+    void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        bool sleeping = SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping;
+        if (!sleeping && !PauseMenuManager.isPaused)
+        {
+            NPCDialogue.isDialogueActive = false;
+            PauseMenuManager.isPaused = false;
+            PlayerToolController.isInventoryOpen = false;
+            Time.timeScale = 1f;
+        }
     }
 
     void Update()
@@ -391,6 +409,11 @@ public class GameManager : MonoBehaviour
             DayNightCycle.Instance.SyncFromGameManager();
         }
 
+        if (WorldProgressionManager.Instance != null)
+        {
+            WorldProgressionManager.Instance.ApplyDayAtmosphere(currentDay);
+        }
+
         if (SoilTile.allTiles != null)
         {
             foreach (SoilTile tile in SoilTile.allTiles)
@@ -427,6 +450,11 @@ public class GameManager : MonoBehaviour
         NPCDialogue.isDialogueActive = false;
         PauseMenuManager.isPaused = false;
         Time.timeScale = 1f;
+
+        if (WorldProgressionManager.Instance != null)
+        {
+            WorldProgressionManager.Instance.ApplyDayAtmosphere(currentDay);
+        }
     }
 
     public void ClearSoilTileStates()

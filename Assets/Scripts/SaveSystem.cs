@@ -369,6 +369,9 @@ public static class SaveSystem
         {
             DayNightCycle.Instance.SyncFromGameManager();
         }
+
+        int loadedDay = GameManager.Instance != null ? GameManager.Instance.currentDay : data.currentDay;
+        WorldProgressionManager.EnsureInstance().ApplyDayAtmosphere(loadedDay);
     }
 
     static GameObject FindPlayerObject()
