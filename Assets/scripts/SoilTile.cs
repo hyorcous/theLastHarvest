@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -28,6 +29,23 @@ public class SoilTile : MonoBehaviour
     private int lastInteractFrame = -1;
 
     public bool isMature => isPlanted && growthStage >= 1;
+
+    public Transform GetActiveCropVisualTransform()
+    {
+        if (customCropModel != null && customCropModel.activeInHierarchy)
+            return customCropModel.transform;
+        if (currentPlant != null && currentPlant.activeInHierarchy)
+            return currentPlant.transform;
+        return null;
+    }
+
+    public string GetPlantedCropDisplayName()
+    {
+        CropType crop = plantedCrop != CropType.None ? plantedCrop : CropType.Pumpkin;
+        return GameManager.Instance != null
+            ? GameManager.Instance.GetCropDisplayName(crop)
+            : CropUtility.GetDefaultDisplayName(crop);
+    }
 
     private static Transform playerTransform;
     private static Animator playerAnimator;
@@ -239,8 +257,9 @@ public class SoilTile : MonoBehaviour
 
     void OnMouseDown()
     {
-        // Diyalog, envanter, duraklatma veya UI üzerindeyken işlem yapma
+        // Diyalog, envanter, duraklatma, sinematik veya UI üzerindeyken işlem yapma
         if (NPCDialogue.isDialogueActive || PauseMenuManager.isPaused || PlayerToolController.isInventoryOpen) return;
+        if (FlowerBloomCinematic.isCinematicActive || EndingManager.isEndingActive || SceneFader.IsFading) return;
         if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
 
         InteractWithActiveTool();
@@ -253,6 +272,7 @@ public class SoilTile : MonoBehaviour
 
         if (NPCDialogue.isDialogueActive || PauseMenuManager.isPaused || PlayerToolController.isInventoryOpen) return;
         if (SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping) return;
+        if (FlowerBloomCinematic.isCinematicActive || EndingManager.isEndingActive || SceneFader.IsFading) return;
 
         EnsurePlayerReference();
 
@@ -279,32 +299,34 @@ public class SoilTile : MonoBehaviour
 
         PlayerToolController.Tool currentTool = ptc.currentTool;
 
-        // Karakteri tıklanan toprağa doğru döndür
-        if (playerTransform != null)
-        {
-            Vector3 lookDir = transform.position - playerTransform.position;
-            lookDir.y = 0;
-            if (lookDir != Vector3.zero) playerTransform.rotation = Quaternion.LookRotation(lookDir);
-        }
+        // Karakteri tıklanan toprağa doğru Y ekseninde yumuşakça döndür
+        ptc.FaceTargetSmoothly(transform.position);
 
         switch (currentTool)
         {
             case PlayerToolController.Tool.Hoe:
-                PlowTile();
+                if (PlowTile()) ptc.TriggerHoeAnimation();
                 break;
             case PlayerToolController.Tool.Seeds:
-                PlantSeed();
+                if (PlantSeed()) ptc.TriggerPlantAnimation();
                 break;
             case PlayerToolController.Tool.WateringCan:
-                WaterTile();
+                if (WaterTile()) ptc.TriggerWaterAnimation();
                 break;
             case PlayerToolController.Tool.Scythe:
-                Harvest();
+                if (isMature)
+                {
+                    ptc.BeginHarvestPull(this);
+                }
+                else if (isPlanted)
+                {
+                    Debug.Log("Bu ekin henüz olgunlaşmadı! Sulayıp ertesi günü bekle.");
+                }
                 break;
         }
     }
 
-    public void PlowTile()
+    public bool PlowTile()
     {
         if (!isPlowed)
         {
@@ -313,18 +335,20 @@ public class SoilTile : MonoBehaviour
             UpdateColor();
             FarmAudioManager.Instance?.PlayHoe();
             Debug.Log("Toprak çapalandı, ekime hazır!");
+            return true;
         }
+        return false;
     }
 
-    public void PlantSeed()
+    public bool PlantSeed()
     {
         if (!isPlowed)
         {
             Debug.Log("Önce toprağı çapalamalısın (Tuş 1)!");
-            return;
+            return false;
         }
 
-        if (isPlanted) return;
+        if (isPlanted) return false;
 
         CropType seedToPlant = CropType.Pumpkin;
         if (GameManager.Instance != null)
@@ -340,7 +364,7 @@ public class SoilTile : MonoBehaviour
                     PlayerToolController.Instance.ShowNotification("Seçili tohumdan kalmadı!");
                 }
                 Debug.Log("Seçili tohumdan kalmadı!");
-                return;
+                return false;
             }
         }
 
@@ -356,9 +380,10 @@ public class SoilTile : MonoBehaviour
             ? GameManager.Instance.GetCropDisplayName(plantedCrop)
             : CropUtility.GetDefaultDisplayName(plantedCrop);
         Debug.Log($"{cropName} tohumu ekildi! Büyümesi için sulamalısın (Tuş 3).");
+        return true;
     }
 
-    public void WaterTile()
+    public bool WaterTile()
     {
         if (isPlowed && !isWatered)
         {
@@ -367,7 +392,9 @@ public class SoilTile : MonoBehaviour
             UpdateColor();
             FarmAudioManager.Instance?.PlayWater();
             Debug.Log("Toprak sulandı! Ertesi sabah büyüyecek.");
+            return true;
         }
+        return false;
     }
 
     // Gece-Gündüz döngüsünde yeni gün başladığında çağrılır
@@ -410,14 +437,38 @@ public class SoilTile : MonoBehaviour
 
     public void Harvest()
     {
+        CompleteHarvestWithPopEffect(triggerAnimationFromTile: true);
+    }
+
+    public void CompleteHarvestWithPopEffect(bool triggerAnimationFromTile = false)
+    {
         if (isPlanted && growthStage >= 1)
         {
-            if (playerAnimator != null)
+            if (triggerAnimationFromTile && PlayerToolController.Instance != null)
             {
-                playerAnimator.SetTrigger("Pickup");
+                PlayerToolController.Instance.TriggerPullCompleteAnimation();
             }
 
             CropType harvestedType = plantedCrop != CropType.None ? plantedCrop : CropType.Pumpkin;
+
+            // Kısa kopma/zıplama efekti için mevcut olgun görseli ayır ve kareyi hemen temizle
+            GameObject poppedVisual = null;
+            if (customCropModel != null)
+            {
+                poppedVisual = customCropModel;
+                customCropModel = null;
+                activeCustomPrefab = null;
+                if (currentPlant != null)
+                {
+                    Destroy(currentPlant);
+                    currentPlant = null;
+                }
+            }
+            else if (currentPlant != null)
+            {
+                poppedVisual = currentPlant;
+                currentPlant = null;
+            }
 
             isPlanted = false;
             isWatered = false;
@@ -438,11 +489,52 @@ public class SoilTile : MonoBehaviour
             }
 
             UpdateColor();
+
+            if (poppedVisual != null)
+            {
+                poppedVisual.transform.SetParent(null, true);
+                StartCoroutine(PlayCropPopEffectRoutine(poppedVisual));
+            }
+
             Debug.Log($"{CropUtility.GetDefaultDisplayName(harvestedType)} hasat edildi!");
         }
         else if (isPlanted)
         {
             Debug.Log("Bu ekin henüz olgunlaşmadı! Sulayıp ertesi günü bekle.");
+        }
+    }
+
+    IEnumerator PlayCropPopEffectRoutine(GameObject visualObj)
+    {
+        if (visualObj == null) yield break;
+
+        Vector3 startPos = visualObj.transform.position;
+        Vector3 startScale = visualObj.transform.localScale;
+        float duration = 0.24f;
+        float elapsed = 0f;
+
+        while (elapsed < duration)
+        {
+            if (visualObj == null) yield break;
+
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / duration);
+
+            // Kısa yukarı zıplama + hafif esneme + küçülerek toplanma
+            float jumpY = Mathf.Sin(t * Mathf.PI * 0.85f) * 0.42f;
+            visualObj.transform.position = startPos + Vector3.up * jumpY;
+
+            float scaleFactor = t < 0.35f
+                ? Mathf.Lerp(1f, 1.18f, t / 0.35f)
+                : Mathf.Lerp(1.18f, 0f, (t - 0.35f) / 0.65f);
+            visualObj.transform.localScale = startScale * Mathf.Max(0f, scaleFactor);
+
+            yield return null;
+        }
+
+        if (visualObj != null)
+        {
+            Destroy(visualObj);
         }
     }
 

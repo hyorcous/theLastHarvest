@@ -70,10 +70,49 @@ public class PlayerToolController : MonoBehaviour
     [Tooltip("Kapalıyken yeni uGUI CozyHUDManager kullanılır; açılırsa eski OnGUI HUD çizilir.")]
     public bool useLegacyOnGUI = false;
 
+    [Header("Tarım Animasyon Parametreleri")]
+    public string hoeTrigger = "Hoe";
+    public string plantTrigger = "Plant";
+    public string waterTrigger = "Water";
+    public string pullBool = "IsPulling";
+    public string pullCompleteTrigger = "HarvestPull";
+    public string fallbackPickupTrigger = "Pickup";
+    public float farmTurnSpeed = 14f;
+
+    [Header("Çekip Koparma (Hasat) Ayarları")]
+    public float harvestPullDuration = 0.85f;
+
+    public bool IsPullingHarvest => activePullTile != null;
+
     private float yaw = DefaultYaw;
     private float pitch = DefaultPitch;
     private Camera mainCam;
     private bool needsFirstFrameSnap = true;
+
+    private Animator playerAnimator;
+    private bool hasHoeTrigger = false;
+    private bool hasPlantTrigger = false;
+    private bool hasWaterTrigger = false;
+    private bool hasPullBool = false;
+    private bool hasPullCompleteTrigger = false;
+    private bool hasPickupTrigger = false;
+    private int hoeTriggerHash;
+    private int plantTriggerHash;
+    private int waterTriggerHash;
+    private int pullBoolHash;
+    private int pullCompleteTriggerHash;
+    private int pickupTriggerHash;
+
+    // Yumuşak Y ekseni dönüş hedefi
+    private Vector3 smoothTurnDirection = Vector3.zero;
+    private float smoothTurnTimer = 0f;
+
+    // Aktif çekip koparma durumu
+    private SoilTile activePullTile = null;
+    private Transform activePullVisual = null;
+    private Vector3 pullVisualOrigLocalPos = Vector3.zero;
+    private Vector3 pullVisualOrigLocalScale = Vector3.one;
+    private float pullProgress = 0f;
 
     private string notificationText = "";
     private float notificationTimer = 0f;
@@ -87,8 +126,14 @@ public class PlayerToolController : MonoBehaviour
         SceneManager.sceneLoaded += OnSceneLoaded;
     }
 
+    void OnDisable()
+    {
+        CancelHarvestPull();
+    }
+
     void OnDestroy()
     {
+        CancelHarvestPull();
         SceneManager.sceneLoaded -= OnSceneLoaded;
         if (Instance == this)
         {
@@ -99,6 +144,7 @@ public class PlayerToolController : MonoBehaviour
 
     void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
+        CancelHarvestPull();
         isInventoryOpen = false;
         RebindPlayerAndCamera();
     }
@@ -168,6 +214,8 @@ public class PlayerToolController : MonoBehaviour
         {
             harvestedCrops = GameManager.Instance.harvestedCrops;
         }
+
+        CachePlayerAnimator();
     }
 
     public void RebindPlayerAndCamera(Transform explicitPlayer = null)
@@ -194,8 +242,269 @@ public class PlayerToolController : MonoBehaviour
             mainCam.transform.SetParent(null);
         }
 
+        CachePlayerAnimator();
         SnapCameraToTarget();
         needsFirstFrameSnap = true;
+    }
+
+    void CachePlayerAnimator()
+    {
+        hasHoeTrigger = false;
+        hasPlantTrigger = false;
+        hasWaterTrigger = false;
+        hasPullBool = false;
+        hasPullCompleteTrigger = false;
+        hasPickupTrigger = false;
+
+        playerAnimator = null;
+        if (playerTransform != null)
+        {
+            playerAnimator = playerTransform.GetComponent<Animator>();
+            if (playerAnimator == null)
+                playerAnimator = playerTransform.GetComponentInChildren<Animator>();
+        }
+
+        if (playerAnimator == null || playerAnimator.runtimeAnimatorController == null)
+            return;
+
+        AnimatorControllerParameter[] parameters = playerAnimator.parameters;
+        if (parameters == null) return;
+
+        for (int i = 0; i < parameters.Length; i++)
+        {
+            AnimatorControllerParameter p = parameters[i];
+            if (p.type == AnimatorControllerParameterType.Trigger)
+            {
+                if (!string.IsNullOrEmpty(hoeTrigger) && p.name == hoeTrigger)
+                {
+                    hasHoeTrigger = true;
+                    hoeTriggerHash = Animator.StringToHash(hoeTrigger);
+                }
+                if (!string.IsNullOrEmpty(plantTrigger) && p.name == plantTrigger)
+                {
+                    hasPlantTrigger = true;
+                    plantTriggerHash = Animator.StringToHash(plantTrigger);
+                }
+                if (!string.IsNullOrEmpty(waterTrigger) && p.name == waterTrigger)
+                {
+                    hasWaterTrigger = true;
+                    waterTriggerHash = Animator.StringToHash(waterTrigger);
+                }
+                if (!string.IsNullOrEmpty(pullCompleteTrigger) && p.name == pullCompleteTrigger)
+                {
+                    hasPullCompleteTrigger = true;
+                    pullCompleteTriggerHash = Animator.StringToHash(pullCompleteTrigger);
+                }
+                if (!string.IsNullOrEmpty(fallbackPickupTrigger) && p.name == fallbackPickupTrigger)
+                {
+                    hasPickupTrigger = true;
+                    pickupTriggerHash = Animator.StringToHash(fallbackPickupTrigger);
+                }
+            }
+            else if (p.type == AnimatorControllerParameterType.Bool)
+            {
+                if (!string.IsNullOrEmpty(pullBool) && p.name == pullBool)
+                {
+                    hasPullBool = true;
+                    pullBoolHash = Animator.StringToHash(pullBool);
+                }
+            }
+        }
+    }
+
+    public void FaceTargetSmoothly(Vector3 worldTargetPos)
+    {
+        if (playerTransform == null) return;
+        Vector3 dir = worldTargetPos - playerTransform.position;
+        dir.y = 0f;
+        if (dir.sqrMagnitude < 0.0001f) return;
+
+        smoothTurnDirection = dir.normalized;
+        smoothTurnTimer = 0.28f;
+    }
+
+    void UpdateSmoothFarmTurn()
+    {
+        if (playerTransform == null) return;
+
+        if (activePullTile != null)
+        {
+            Vector3 dir = activePullTile.transform.position - playerTransform.position;
+            dir.y = 0f;
+            if (dir.sqrMagnitude > 0.0001f)
+            {
+                Quaternion targetRot = Quaternion.LookRotation(dir.normalized, Vector3.up);
+                playerTransform.rotation = Quaternion.Slerp(playerTransform.rotation, targetRot, Mathf.Clamp01(Time.deltaTime * farmTurnSpeed));
+            }
+            return;
+        }
+
+        if (smoothTurnTimer > 0f && smoothTurnDirection.sqrMagnitude > 0.0001f)
+        {
+            smoothTurnTimer -= Time.deltaTime;
+            Quaternion targetRot = Quaternion.LookRotation(smoothTurnDirection, Vector3.up);
+            playerTransform.rotation = Quaternion.Slerp(playerTransform.rotation, targetRot, Mathf.Clamp01(Time.deltaTime * farmTurnSpeed));
+        }
+    }
+
+    public void TriggerHoeAnimation()
+    {
+        TriggerOrFallback(hasHoeTrigger, hoeTriggerHash);
+    }
+
+    public void TriggerPlantAnimation()
+    {
+        TriggerOrFallback(hasPlantTrigger, plantTriggerHash);
+    }
+
+    public void TriggerWaterAnimation()
+    {
+        TriggerOrFallback(hasWaterTrigger, waterTriggerHash);
+    }
+
+    public void SetPullingAnimation(bool pulling)
+    {
+        if (playerAnimator == null || playerAnimator.runtimeAnimatorController == null) return;
+        if (hasPullBool)
+        {
+            playerAnimator.SetBool(pullBoolHash, pulling);
+        }
+    }
+
+    public void TriggerPullCompleteAnimation()
+    {
+        TriggerOrFallback(hasPullCompleteTrigger, pullCompleteTriggerHash);
+    }
+
+    void TriggerOrFallback(bool hasPrimary, int primaryHash)
+    {
+        if (playerAnimator == null || playerAnimator.runtimeAnimatorController == null) return;
+
+        if (hasPrimary)
+        {
+            playerAnimator.SetTrigger(primaryHash);
+        }
+        else if (hasPickupTrigger)
+        {
+            playerAnimator.SetTrigger(pickupTriggerHash);
+        }
+    }
+
+    public void BeginHarvestPull(SoilTile tile)
+    {
+        if (tile == null || !tile.isMature || currentTool != Tool.Scythe) return;
+
+        CancelHarvestPull();
+
+        activePullTile = tile;
+        activePullVisual = tile.GetActiveCropVisualTransform();
+        if (activePullVisual != null)
+        {
+            pullVisualOrigLocalPos = activePullVisual.localPosition;
+            pullVisualOrigLocalScale = activePullVisual.localScale;
+        }
+        pullProgress = 0f;
+
+        FaceTargetSmoothly(tile.transform.position);
+        SetPullingAnimation(true);
+
+        if (CozyHUDManager.Instance != null)
+        {
+            CozyHUDManager.Instance.ShowHarvestPullProgress(0f, "Çekip Koparılıyor...");
+        }
+    }
+
+    void UpdateHarvestPull()
+    {
+        if (activePullTile == null) return;
+
+        // Erken bırakma, alet değiştirme, menzil dışına çıkma veya ekinin geçersiz olması -> temiz iptal
+        if (!Input.GetMouseButton(0) || currentTool != Tool.Scythe || !activePullTile.isMature)
+        {
+            CancelHarvestPull();
+            return;
+        }
+
+        if (playerTransform != null)
+        {
+            float dist = Vector3.Distance(playerTransform.position, activePullTile.transform.position);
+            if (dist > activePullTile.interactDistance + 0.35f)
+            {
+                CancelHarvestPull();
+                return;
+            }
+        }
+
+        SetPullingAnimation(true);
+
+        float safeDuration = Mathf.Max(0.15f, harvestPullDuration);
+        pullProgress = Mathf.Clamp01(pullProgress + (Time.deltaTime / safeDuration));
+
+        // Olgun ekin 3D görseline gerilim / çekme hissi uygula
+        if (activePullVisual != null)
+        {
+            float wobbleAmp = 0.024f * (0.35f + 0.65f * pullProgress);
+            float wobbleX = Mathf.Sin(Time.time * 42f) * wobbleAmp;
+            float wobbleZ = Mathf.Cos(Time.time * 36f) * wobbleAmp * 0.6f;
+            float liftY = 0.10f * pullProgress;
+
+            activePullVisual.localPosition = pullVisualOrigLocalPos + new Vector3(wobbleX, liftY, wobbleZ);
+            activePullVisual.localScale = new Vector3(
+                pullVisualOrigLocalScale.x * (1f - 0.05f * pullProgress),
+                pullVisualOrigLocalScale.y * (1f + 0.14f * pullProgress),
+                pullVisualOrigLocalScale.z * (1f - 0.05f * pullProgress)
+            );
+        }
+
+        if (CozyHUDManager.Instance != null)
+        {
+            CozyHUDManager.Instance.ShowHarvestPullProgress(pullProgress, "Çekip Koparılıyor...");
+        }
+
+        // Tamamlandı!
+        if (pullProgress >= 1f)
+        {
+            SoilTile completedTile = activePullTile;
+            activePullTile = null;
+            activePullVisual = null;
+            pullProgress = 0f;
+
+            SetPullingAnimation(false);
+            TriggerPullCompleteAnimation();
+
+            if (CozyHUDManager.Instance != null)
+            {
+                CozyHUDManager.Instance.HideHarvestPullProgress();
+            }
+
+            if (completedTile != null)
+            {
+                completedTile.CompleteHarvestWithPopEffect(triggerAnimationFromTile: false);
+            }
+        }
+    }
+
+    public void CancelHarvestPull()
+    {
+        if (activePullVisual != null)
+        {
+            activePullVisual.localPosition = pullVisualOrigLocalPos;
+            activePullVisual.localScale = pullVisualOrigLocalScale;
+        }
+
+        bool wasPulling = activePullTile != null;
+        activePullTile = null;
+        activePullVisual = null;
+        pullProgress = 0f;
+
+        if (wasPulling)
+        {
+            SetPullingAnimation(false);
+            if (CozyHUDManager.Instance != null)
+            {
+                CozyHUDManager.Instance.HideHarvestPullProgress();
+            }
+        }
     }
 
     void Update()
@@ -204,6 +513,7 @@ public class PlayerToolController : MonoBehaviour
 
         if (PauseMenuManager.isPaused)
         {
+            CancelHarvestPull();
             isInventoryOpen = false;
             if (leftClicked)
                 Debug.LogWarning("[PlayerToolController] Sol tık engellendi: PauseMenuManager.isPaused = true");
@@ -215,6 +525,7 @@ public class PlayerToolController : MonoBehaviour
         bool isSleeping = SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping;
         if (NPCDialogue.isDialogueActive || isSleeping || FlowerBloomCinematic.isCinematicActive || SceneFader.IsFading || EndingManager.isEndingActive)
         {
+            CancelHarvestPull();
             isInventoryOpen = false;
             if (leftClicked)
                 Debug.LogWarning($"[PlayerToolController] Sol tık engellendi: isDialogueActive={NPCDialogue.isDialogueActive}, isSleeping={isSleeping}, isCinematic={FlowerBloomCinematic.isCinematicActive}, isFading={SceneFader.IsFading}, isEnding={EndingManager.isEndingActive}");
@@ -223,6 +534,7 @@ public class PlayerToolController : MonoBehaviour
 
         if (Time.timeScale <= 0f)
         {
+            CancelHarvestPull();
             if (leftClicked)
                 Debug.LogWarning($"[PlayerToolController] Sol tık engellendi: Time.timeScale={Time.timeScale}");
             return;
@@ -231,6 +543,7 @@ public class PlayerToolController : MonoBehaviour
         // [I] veya [Tab] ile Envanter panelini aç/kapa
         if (Input.GetKeyDown(KeyCode.I) || Input.GetKeyDown(KeyCode.Tab))
         {
+            CancelHarvestPull();
             isInventoryOpen = !isInventoryOpen;
             if (isInventoryOpen)
             {
@@ -242,6 +555,7 @@ public class PlayerToolController : MonoBehaviour
 
         if (isInventoryOpen)
         {
+            CancelHarvestPull();
             if (leftClicked)
                 Debug.LogWarning("[PlayerToolController] Sol tık engellendi: PlayerToolController.isInventoryOpen = true");
             return;
@@ -286,6 +600,9 @@ public class PlayerToolController : MonoBehaviour
         {
             TryUseActiveToolWithRaycast();
         }
+
+        UpdateHarvestPull();
+        UpdateSmoothFarmTurn();
     }
 
     void TryUseActiveToolWithRaycast()

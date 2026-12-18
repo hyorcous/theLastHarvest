@@ -102,6 +102,12 @@ public class CozyHUDManager : MonoBehaviour
     private Image interactionProgressFill;
     private Object interactionPromptOwner;
 
+    // Çekip koparma (hasat) uGUI ilerleme göstergesi (raycastTarget = false, boşta SetActive(false))
+    private GameObject harvestPullRoot;
+    private CanvasGroup harvestPullGroup;
+    private Text harvestPullText;
+    private Image harvestPullFill;
+
     // Renk paleti (Cozy Minimalist)
     private static readonly Color InnerCircleColor = new Color(0.08f, 0.09f, 0.13f, 0.80f);
     private static readonly Color RingTrackColor = new Color(1f, 1f, 1f, 0.14f);
@@ -184,6 +190,7 @@ public class CozyHUDManager : MonoBehaviour
         RefreshToolControllerReference();
         CloseSeedPopup(true);
         ForceHideInteractionPrompt();
+        HideHarvestPullProgress();
         UpdateVisibility();
     }
 
@@ -433,8 +440,89 @@ public class CozyHUDManager : MonoBehaviour
         BuildCircularGauges(rootRect);
         BuildHotbar(rootRect);
         BuildInteractionPrompt(rootRect);
+        BuildHarvestPullUI(rootRect);
         BuildMinimalObjectiveBar(rootRect);
         BuildNotificationPill(rootRect);
+    }
+
+    void BuildHarvestPullUI(RectTransform parent)
+    {
+        harvestPullRoot = new GameObject("HarvestPullUI");
+        harvestPullRoot.transform.SetParent(parent, false);
+        RectTransform rect = harvestPullRoot.AddComponent<RectTransform>();
+        rect.anchorMin = new Vector2(0.5f, 0f);
+        rect.anchorMax = new Vector2(0.5f, 0f);
+        rect.pivot = new Vector2(0.5f, 0f);
+        rect.anchoredPosition = new Vector2(0f, 196f);
+        rect.sizeDelta = new Vector2(340f, 58f);
+
+        Image bg = harvestPullRoot.AddComponent<Image>();
+        bg.sprite = roundedSquareSprite;
+        bg.type = Image.Type.Sliced;
+        bg.color = new Color(0.09f, 0.085f, 0.08f, 0.90f);
+        bg.raycastTarget = false;
+
+        Shadow shadow = harvestPullRoot.AddComponent<Shadow>();
+        shadow.effectColor = new Color(0f, 0f, 0f, 0.35f);
+        shadow.effectDistance = new Vector2(0f, -3f);
+
+        GameObject borderObj = new GameObject("Border");
+        borderObj.transform.SetParent(rect, false);
+        RectTransform borderRect = borderObj.AddComponent<RectTransform>();
+        StretchFill(borderRect);
+        Image borderImg = borderObj.AddComponent<Image>();
+        borderImg.sprite = roundedFrameSprite;
+        borderImg.type = Image.Type.Sliced;
+        borderImg.color = new Color(0.95f, 0.86f, 0.56f, 0.55f);
+        borderImg.raycastTarget = false;
+
+        harvestPullGroup = harvestPullRoot.AddComponent<CanvasGroup>();
+        harvestPullGroup.alpha = 1f;
+        harvestPullGroup.interactable = false;
+        harvestPullGroup.blocksRaycasts = false;
+
+        GameObject labelObj = new GameObject("PullLabel");
+        labelObj.transform.SetParent(rect, false);
+        RectTransform labelRect = labelObj.AddComponent<RectTransform>();
+        labelRect.anchorMin = new Vector2(0f, 1f);
+        labelRect.anchorMax = new Vector2(1f, 1f);
+        labelRect.pivot = new Vector2(0.5f, 1f);
+        labelRect.anchoredPosition = new Vector2(0f, -6f);
+        labelRect.sizeDelta = new Vector2(-24f, 26f);
+
+        harvestPullText = CreateText(labelObj, "Çekip Koparılıyor...", 15, FontStyle.Bold, TextAnchor.MiddleCenter, new Color(0.98f, 0.95f, 0.87f, 1f));
+        harvestPullText.raycastTarget = false;
+
+        GameObject trackObj = new GameObject("PullBarTrack");
+        trackObj.transform.SetParent(rect, false);
+        RectTransform trackRect = trackObj.AddComponent<RectTransform>();
+        trackRect.anchorMin = new Vector2(0f, 0f);
+        trackRect.anchorMax = new Vector2(1f, 0f);
+        trackRect.pivot = new Vector2(0.5f, 0f);
+        trackRect.anchoredPosition = new Vector2(0f, 10f);
+        trackRect.sizeDelta = new Vector2(-36f, 11f);
+
+        Image trackImg = trackObj.AddComponent<Image>();
+        trackImg.sprite = roundedSquareSprite;
+        trackImg.type = Image.Type.Sliced;
+        trackImg.color = new Color(1f, 1f, 1f, 0.16f);
+        trackImg.raycastTarget = false;
+
+        GameObject fillObj = new GameObject("PullBarFill");
+        fillObj.transform.SetParent(trackRect, false);
+        RectTransform fillRect = fillObj.AddComponent<RectTransform>();
+        StretchFill(fillRect);
+
+        harvestPullFill = fillObj.AddComponent<Image>();
+        harvestPullFill.sprite = roundedSquareSprite;
+        harvestPullFill.type = Image.Type.Filled;
+        harvestPullFill.fillMethod = Image.FillMethod.Horizontal;
+        harvestPullFill.fillOrigin = (int)Image.OriginHorizontal.Left;
+        harvestPullFill.fillAmount = 0f;
+        harvestPullFill.color = new Color(0.98f, 0.82f, 0.36f, 0.96f);
+        harvestPullFill.raycastTarget = false;
+
+        harvestPullRoot.SetActive(false);
     }
 
     void BuildInteractionPrompt(RectTransform parent)
@@ -1175,6 +1263,50 @@ public class CozyHUDManager : MonoBehaviour
             interactionPromptRoot.SetActive(false);
     }
 
+    public void ShowHarvestPullProgress(float progress01, string label = "Çekip Koparılıyor...")
+    {
+        if (harvestPullRoot == null) return;
+
+        if (!ShouldShowHUD() || PauseMenuManager.isPaused || PlayerToolController.isInventoryOpen)
+        {
+            HideHarvestPullProgress();
+            return;
+        }
+
+        float p = Mathf.Clamp01(progress01);
+
+        if (harvestPullText != null && !string.IsNullOrEmpty(label))
+            harvestPullText.text = label;
+
+        if (harvestPullFill != null)
+        {
+            harvestPullFill.fillAmount = p;
+            harvestPullFill.color = Color.Lerp(
+                new Color(0.98f, 0.80f, 0.34f, 0.96f),
+                new Color(0.48f, 0.86f, 0.44f, 0.98f),
+                p
+            );
+        }
+
+        if (harvestPullGroup != null)
+        {
+            harvestPullGroup.interactable = false;
+            harvestPullGroup.blocksRaycasts = false;
+        }
+
+        if (!harvestPullRoot.activeSelf)
+            harvestPullRoot.SetActive(true);
+    }
+
+    public void HideHarvestPullProgress()
+    {
+        if (harvestPullFill != null)
+            harvestPullFill.fillAmount = 0f;
+
+        if (harvestPullRoot != null && harvestPullRoot.activeSelf)
+            harvestPullRoot.SetActive(false);
+    }
+
     bool ShouldShowHUD()
     {
         string sceneName = SceneManager.GetActiveScene().name;
@@ -1217,6 +1349,7 @@ public class CozyHUDManager : MonoBehaviour
                     CloseSeedPopup(true);
                 }
                 ForceHideInteractionPrompt();
+                HideHarvestPullProgress();
             }
         }
     }
