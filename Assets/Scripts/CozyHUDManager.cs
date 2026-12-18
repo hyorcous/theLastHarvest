@@ -36,6 +36,7 @@ public class CozyHUDManager : MonoBehaviour
     private Canvas hudCanvas;
     private GameObject hudRoot;
     private CanvasGroup hudCanvasGroup;
+    private PlayerToolController activeToolController;
 
     // Sol alt 3 dairesel gösterge
     private Image clockRingFill;
@@ -155,6 +156,7 @@ public class CozyHUDManager : MonoBehaviour
         GenerateProceduralSprites();
         BuildHUDCanvas();
         EnsureSceneEventSystem();
+        RefreshToolControllerReference();
 
         SceneManager.sceneLoaded -= OnSceneLoaded;
         SceneManager.sceneLoaded += OnSceneLoaded;
@@ -170,17 +172,83 @@ public class CozyHUDManager : MonoBehaviour
     void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
         EnsureSceneEventSystem();
+        RefreshToolControllerReference();
         CloseSeedPopup(true);
         UpdateVisibility();
     }
 
+    PlayerToolController GetActiveToolController()
+    {
+        if (activeToolController == null || !activeToolController.isActiveAndEnabled)
+        {
+            RefreshToolControllerReference();
+        }
+        return activeToolController;
+    }
+
+    void RefreshToolControllerReference()
+    {
+        if (PlayerToolController.Instance != null && PlayerToolController.Instance.isActiveAndEnabled)
+        {
+            activeToolController = PlayerToolController.Instance;
+        }
+        else
+        {
+            activeToolController = FindAnyObjectByType<PlayerToolController>();
+            if (activeToolController != null && PlayerToolController.Instance == null)
+            {
+                PlayerToolController.Instance = activeToolController;
+            }
+        }
+    }
+
     void EnsureSceneEventSystem()
     {
-        if (FindAnyObjectByType<EventSystem>() != null) return;
+        EventSystem[] systems = FindObjectsByType<EventSystem>(FindObjectsInactive.Include);
 
-        GameObject esObj = new GameObject("EventSystem");
-        esObj.AddComponent<EventSystem>();
-        esObj.AddComponent<StandaloneInputModule>();
+        if (systems == null || systems.Length == 0)
+        {
+            GameObject esObj = new GameObject("EventSystem");
+            esObj.AddComponent<EventSystem>();
+            esObj.AddComponent<StandaloneInputModule>();
+            return;
+        }
+
+        // Sahnede tam 1 adet aktif EventSystem olmasını garanti et (çiftlenmeleri kapat)
+        EventSystem primary = null;
+        for (int i = 0; i < systems.Length; i++)
+        {
+            if (systems[i] != null && systems[i].gameObject.activeInHierarchy && systems[i].enabled)
+            {
+                primary = systems[i];
+                break;
+            }
+        }
+        if (primary == null) primary = systems[0];
+
+        if (primary != null)
+        {
+            if (!primary.gameObject.activeSelf) primary.gameObject.SetActive(true);
+            primary.enabled = true;
+
+            BaseInputModule inputModule = primary.GetComponent<BaseInputModule>();
+            if (inputModule == null)
+            {
+                primary.gameObject.AddComponent<StandaloneInputModule>();
+            }
+            else if (!inputModule.enabled)
+            {
+                inputModule.enabled = true;
+            }
+        }
+
+        for (int i = 0; i < systems.Length; i++)
+        {
+            if (systems[i] != null && systems[i] != primary)
+            {
+                systems[i].gameObject.SetActive(false);
+            }
+        }
     }
 
     void LoadUIFont()
@@ -581,6 +649,7 @@ public class CozyHUDManager : MonoBehaviour
         seedPopupGroup.alpha = 0f;
         seedPopupGroup.interactable = false;
         seedPopupGroup.blocksRaycasts = false;
+        popupObj.SetActive(false);
 
         // Üstteki 3 buzlu cam slotu saran hafif yarı saydam kutu (alt köprü üstünde)
         GameObject trayObj = new GameObject("SeedPopupTray");
@@ -819,6 +888,7 @@ public class CozyHUDManager : MonoBehaviour
         notificationGroup.alpha = 0f;
         notificationGroup.interactable = false;
         notificationGroup.blocksRaycasts = false;
+        pillObj.SetActive(false);
 
         GameObject txtObj = new GameObject("Text");
         txtObj.transform.SetParent(rect, false);
@@ -877,6 +947,7 @@ public class CozyHUDManager : MonoBehaviour
             {
                 seedPopupProgress = 0f;
                 seedPopupGroup.alpha = 0f;
+                if (seedPopupPanel != null) seedPopupPanel.gameObject.SetActive(false);
             }
         }
 
@@ -911,9 +982,10 @@ public class CozyHUDManager : MonoBehaviour
     void OnToolSlotClicked(PlayerToolController.Tool tool)
     {
         if (PauseMenuManager.isPaused || NPCDialogue.isDialogueActive || PlayerToolController.isInventoryOpen) return;
-        if (PlayerToolController.Instance != null)
+        PlayerToolController ptc = GetActiveToolController();
+        if (ptc != null)
         {
-            PlayerToolController.Instance.currentTool = tool;
+            ptc.currentTool = tool;
         }
     }
 
@@ -926,9 +998,10 @@ public class CozyHUDManager : MonoBehaviour
             GameManager.Instance.SetSelectedSeed(cropType);
         }
 
-        if (PlayerToolController.Instance != null)
+        PlayerToolController ptc = GetActiveToolController();
+        if (ptc != null)
         {
-            PlayerToolController.Instance.currentTool = PlayerToolController.Tool.Seeds;
+            ptc.currentTool = PlayerToolController.Tool.Seeds;
         }
 
         UpdateHotbar();
@@ -940,6 +1013,10 @@ public class CozyHUDManager : MonoBehaviour
         if (notificationText == null || string.IsNullOrEmpty(message)) return;
         notificationText.text = message;
         notificationHoldTimer = Mathf.Max(0.5f, duration);
+        if (notificationGroup != null && !notificationGroup.gameObject.activeSelf)
+        {
+            notificationGroup.gameObject.SetActive(true);
+        }
     }
 
     bool ShouldShowHUD()
@@ -1086,7 +1163,7 @@ public class CozyHUDManager : MonoBehaviour
 
     void UpdateHotbar()
     {
-        PlayerToolController ptc = PlayerToolController.Instance;
+        PlayerToolController ptc = GetActiveToolController();
         GameManager gm = GameManager.Instance;
 
         PlayerToolController.Tool activeTool = ptc != null ? ptc.currentTool : PlayerToolController.Tool.Hoe;
@@ -1194,6 +1271,12 @@ public class CozyHUDManager : MonoBehaviour
         float speed = isSeedPopupOpen ? 10f : 8f;
         seedPopupProgress = Mathf.MoveTowards(seedPopupProgress, targetProgress, dt * speed);
 
+        bool shouldShowPopupObject = isSeedPopupOpen || seedPopupProgress > 0.001f;
+        if (seedPopupPanel.gameObject.activeSelf != shouldShowPopupObject)
+        {
+            seedPopupPanel.gameObject.SetActive(shouldShowPopupObject);
+        }
+
         seedPopupGroup.alpha = seedPopupProgress;
         seedPopupGroup.interactable = isSeedPopupOpen;
         seedPopupGroup.blocksRaycasts = isSeedPopupOpen;
@@ -1236,5 +1319,13 @@ public class CozyHUDManager : MonoBehaviour
         }
 
         notificationGroup.alpha = notificationAlpha;
+        notificationGroup.interactable = false;
+        notificationGroup.blocksRaycasts = false;
+
+        bool pillVisible = notificationAlpha > 0.001f;
+        if (notificationGroup.gameObject.activeSelf != pillVisible)
+        {
+            notificationGroup.gameObject.SetActive(pillVisible);
+        }
     }
 }

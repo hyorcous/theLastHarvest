@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
-using TMPro; // TextMeshPro için gerekli
+using TMPro; // TextMeshPro iÃ§in gerekli
 
 public class IntroCutscene : MonoBehaviour
 {
@@ -10,9 +10,9 @@ public class IntroCutscene : MonoBehaviour
 
     public Sprite[] storyPanels;
     [TextArea(2, 4)]
-    public string[] subtitles; // Her kareye denk gelen alt yazý
+    public string[] subtitles; // Her kareye denk gelen alt yazÄ±
 
-    public string nextSceneName = "FarmScene";
+    public string nextSceneName = "IslandScene";
 
     private int currentIndex = 0;
 
@@ -30,7 +30,7 @@ public class IntroCutscene : MonoBehaviour
 
         if (Input.GetKeyDown(KeyCode.Escape))
         {
-            SceneManager.LoadScene(nextSceneName);
+            LoadNextScene();
         }
     }
 
@@ -44,8 +44,27 @@ public class IntroCutscene : MonoBehaviour
         }
         else
         {
-            SceneManager.LoadScene(nextSceneName);
+            LoadNextScene();
         }
+    }
+
+    void LoadNextScene()
+    {
+        // IslandScene Build Settings'te varsa birincil hedef olarak onu yÃ¼kle; yoksa eski nextSceneName (FarmScene) yedek kalÄ±r
+        if ((string.IsNullOrEmpty(nextSceneName) || nextSceneName == "FarmScene") &&
+            Application.CanStreamedLevelBeLoaded("IslandScene"))
+        {
+            SceneManager.LoadScene("IslandScene");
+            return;
+        }
+
+        if (!string.IsNullOrEmpty(nextSceneName) && Application.CanStreamedLevelBeLoaded(nextSceneName))
+        {
+            SceneManager.LoadScene(nextSceneName);
+            return;
+        }
+
+        SceneManager.LoadScene("FarmScene");
     }
 
     void ShowPanel(int index)
@@ -57,7 +76,7 @@ public class IntroCutscene : MonoBehaviour
 
         if (subtitleText != null)
         {
-            // Eðer bu kare için alt yazý girildiyse göster, girilmediyse boþ býrak
+            // EÄŸer bu kare iÃ§in alt yazÄ± girildiyse gÃ¶ster, girilmediyse boÅŸ bÄ±rak
             if (index < subtitles.Length)
                 subtitleText.text = subtitles[index];
             else

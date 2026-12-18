@@ -11,12 +11,20 @@ public class FarmAudioManager : MonoBehaviour
     public AudioClip[] waterClips;
     public AudioClip[] harvestClips;
 
+    [Header("Adım Sesleri (Yüzeye Göre Varyasyon Destekler)")]
+    public AudioClip[] grassFootstepClips;
+    public AudioClip[] dirtFootstepClips;
+    public AudioClip[] stoneFootstepClips;
+    public AudioClip[] woodFootstepClips;
+    [Range(0f, 1f)] public float footstepVolume = 0.65f;
+
     [Header("Ses Ayarları")]
     [Range(0f, 1f)] public float sfxVolume = 1f;
     public float minPitch = 0.92f;
     public float maxPitch = 1.08f;
 
     private AudioSource sfxSource;
+    private readonly Dictionary<FootstepSurface, AudioClip> lastPlayedFootstep = new Dictionary<FootstepSurface, AudioClip>();
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
@@ -87,6 +95,11 @@ public class FarmAudioManager : MonoBehaviour
         LoadFallbackClipIfEmpty(ref seedClips, "Audio/seed");
         LoadFallbackClipIfEmpty(ref waterClips, "Audio/water");
         LoadFallbackClipIfEmpty(ref harvestClips, "Audio/harvest");
+
+        LoadFallbackClipIfEmpty(ref grassFootstepClips, "Audio/step_grass");
+        LoadFallbackClipIfEmpty(ref dirtFootstepClips, "Audio/step_dirt");
+        LoadFallbackClipIfEmpty(ref stoneFootstepClips, "Audio/step_stone");
+        LoadFallbackClipIfEmpty(ref woodFootstepClips, "Audio/step_wood");
     }
 
     static void LoadFallbackClipIfEmpty(ref AudioClip[] clips, string resourcePath)
@@ -114,6 +127,55 @@ public class FarmAudioManager : MonoBehaviour
     public void PlaySeed() => PlayRandomClip(seedClips);
     public void PlayWater() => PlayRandomClip(waterClips);
     public void PlayHarvest() => PlayRandomClip(harvestClips);
+
+    public void PlayFootstep(FootstepSurface surface)
+    {
+        if (sfxSource == null) return;
+
+        AudioClip[] clips = GetFootstepClipsForSurface(surface);
+        if (clips == null || clips.Length == 0) return;
+
+        List<AudioClip> validClips = new List<AudioClip>();
+        for (int i = 0; i < clips.Length; i++)
+        {
+            if (clips[i] != null) validClips.Add(clips[i]);
+        }
+
+        if (validClips.Count == 0) return;
+
+        AudioClip chosen;
+        if (validClips.Count == 1)
+        {
+            chosen = validClips[0];
+        }
+        else
+        {
+            lastPlayedFootstep.TryGetValue(surface, out AudioClip previous);
+            int idx = Random.Range(0, validClips.Count);
+            if (validClips[idx] == previous)
+            {
+                idx = (idx + 1 + Random.Range(0, validClips.Count - 1)) % validClips.Count;
+            }
+            chosen = validClips[idx];
+        }
+
+        lastPlayedFootstep[surface] = chosen;
+
+        sfxSource.pitch = Random.Range(0.90f, 1.10f);
+        float variedVolume = footstepVolume * Random.Range(0.85f, 1.0f);
+        sfxSource.PlayOneShot(chosen, variedVolume);
+    }
+
+    AudioClip[] GetFootstepClipsForSurface(FootstepSurface surface)
+    {
+        switch (surface)
+        {
+            case FootstepSurface.Dirt: return dirtFootstepClips;
+            case FootstepSurface.Stone: return stoneFootstepClips;
+            case FootstepSurface.Wood: return woodFootstepClips;
+            default: return grassFootstepClips;
+        }
+    }
 
     void PlayRandomClip(AudioClip[] clips)
     {

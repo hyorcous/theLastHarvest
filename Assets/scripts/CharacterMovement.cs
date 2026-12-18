@@ -8,6 +8,14 @@ public class CharacterMovement : MonoBehaviour
     private CharacterController characterController;
     private float lastBlockWarnTime = -10f;
 
+    void Awake()
+    {
+        if (GetComponent<FootstepDetector>() == null)
+        {
+            gameObject.AddComponent<FootstepDetector>();
+        }
+    }
+
     void Start()
     {
         animator = GetComponent<Animator>();

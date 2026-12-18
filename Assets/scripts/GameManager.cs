@@ -12,6 +12,7 @@ public class GameManager : MonoBehaviour
         public bool isWatered;
         public int growthStage; // 0: Tohum, 1: Olgun
         public CropType plantedCrop = CropType.None;
+        public bool isMature => isPlanted && growthStage >= 1;
     }
 
     public static GameManager Instance;
@@ -494,9 +495,15 @@ public class GameManager : MonoBehaviour
     {
         foreach (SoilTileState state in soilTileStates.Values)
         {
-            if (state.isPlanted && state.isWatered && state.growthStage < 1)
+            if (state.isPlanted)
             {
-                state.growthStage = 1; // 1 günde tam olgunlaşır
+                if (state.plantedCrop == CropType.None)
+                    state.plantedCrop = CropType.Pumpkin;
+
+                if (state.isWatered && state.growthStage < 1)
+                {
+                    state.growthStage = 1; // 1 günde tam olgunlaşır
+                }
             }
 
             state.isWatered = false;

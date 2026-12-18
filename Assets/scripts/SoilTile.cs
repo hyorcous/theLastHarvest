@@ -25,6 +25,9 @@ public class SoilTile : MonoBehaviour
     private GameObject customCropModel;
     private GameObject activeCustomPrefab;
     private int growthStage = 0; // 0: Tohum, 1: Olgun (1 günde büyür)
+    private int lastInteractFrame = -1;
+
+    public bool isMature => isPlanted && growthStage >= 1;
 
     private static Transform playerTransform;
     private static Animator playerAnimator;
@@ -37,17 +40,7 @@ public class SoilTile : MonoBehaviour
     {
         tileRenderer = GetComponent<Renderer>();
 
-        if (playerTransform == null)
-        {
-            GameObject player = GameObject.FindWithTag("Player");
-            if (player == null) player = GameObject.Find("Mobile_FreeSample_male_1");
-
-            if (player != null)
-            {
-                playerTransform = player.transform;
-                playerAnimator = player.GetComponent<Animator>();
-            }
-        }
+        EnsurePlayerReference();
 
         LoadStateFromGameManager();
         UpdatePlantVisual();
@@ -146,6 +139,7 @@ public class SoilTile : MonoBehaviour
                 customCropModel = Instantiate(desiredCustomPrefab, spawnPos, Quaternion.identity);
                 customCropModel.transform.localScale = visual.modelScale == Vector3.zero ? Vector3.one : visual.modelScale;
                 customCropModel.transform.SetParent(transform, true);
+                DisableCollidersOnVisual(customCropModel);
                 activeCustomPrefab = desiredCustomPrefab;
             }
             return;
@@ -169,14 +163,14 @@ public class SoilTile : MonoBehaviour
             else
             {
                 currentPlant = GameObject.CreatePrimitive(isMature ? PrimitiveType.Cylinder : PrimitiveType.Sphere);
-                Collider primitiveCol = currentPlant.GetComponent<Collider>();
-                if (primitiveCol != null) Destroy(primitiveCol);
                 currentPlant.transform.position = spawnPosition;
             }
+            DisableCollidersOnVisual(currentPlant);
         }
 
         if (currentPlant != null)
         {
+            DisableCollidersOnVisual(currentPlant);
             currentPlant.SetActive(true);
             currentPlant.transform.localScale = isMature
                 ? new Vector3(0.4f, 1.1f, 0.4f)
@@ -193,6 +187,38 @@ public class SoilTile : MonoBehaviour
                 {
                     if (r != null) r.material.color = matureColor;
                 }
+            }
+        }
+    }
+
+    static void DisableCollidersOnVisual(GameObject visualRoot)
+    {
+        if (visualRoot == null) return;
+
+        Collider[] cols3D = visualRoot.GetComponentsInChildren<Collider>(true);
+        for (int i = 0; i < cols3D.Length; i++)
+        {
+            if (cols3D[i] != null) cols3D[i].enabled = false;
+        }
+
+        Collider2D[] cols2D = visualRoot.GetComponentsInChildren<Collider2D>(true);
+        for (int i = 0; i < cols2D.Length; i++)
+        {
+            if (cols2D[i] != null) cols2D[i].enabled = false;
+        }
+    }
+
+    void EnsurePlayerReference()
+    {
+        if (playerTransform == null || !playerTransform.gameObject.activeInHierarchy)
+        {
+            GameObject player = GameObject.FindWithTag("Player");
+            if (player == null) player = GameObject.Find("Mobile_FreeSample_male_1");
+
+            if (player != null)
+            {
+                playerTransform = player.transform;
+                playerAnimator = player.GetComponent<Animator>();
             }
         }
     }
@@ -217,41 +243,64 @@ public class SoilTile : MonoBehaviour
         if (NPCDialogue.isDialogueActive || PauseMenuManager.isPaused || PlayerToolController.isInventoryOpen) return;
         if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
 
+        InteractWithActiveTool();
+    }
+
+    public void InteractWithActiveTool()
+    {
+        if (lastInteractFrame == Time.frameCount) return;
+        lastInteractFrame = Time.frameCount;
+
+        if (NPCDialogue.isDialogueActive || PauseMenuManager.isPaused || PlayerToolController.isInventoryOpen) return;
+        if (SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping) return;
+
+        EnsurePlayerReference();
+
         // Karakter toprağa yeterince yakın mı?
-        if (playerTransform != null && Vector3.Distance(playerTransform.position, transform.position) > interactDistance)
+        if (playerTransform != null)
         {
-            Debug.Log("Çok uzaktasın! Toprağa yaklaş.");
+            float dist = Vector3.Distance(playerTransform.position, transform.position);
+            if (dist > interactDistance)
+            {
+                Debug.LogWarning($"[SoilTile] Çok uzaktasın ({dist:0.0}m > {interactDistance:0.0}m)! Toprağa yaklaş.");
+                return;
+            }
+        }
+
+        PlayerToolController ptc = PlayerToolController.Instance != null
+            ? PlayerToolController.Instance
+            : FindAnyObjectByType<PlayerToolController>();
+
+        if (ptc == null)
+        {
+            Debug.LogWarning("[SoilTile] PlayerToolController bulunamadı!");
             return;
         }
 
-        // Stardew Valley tarzı seçili alete göre aksiyon
-        if (PlayerToolController.Instance != null)
+        PlayerToolController.Tool currentTool = ptc.currentTool;
+
+        // Karakteri tıklanan toprağa doğru döndür
+        if (playerTransform != null)
         {
-            PlayerToolController.Tool currentTool = PlayerToolController.Instance.currentTool;
+            Vector3 lookDir = transform.position - playerTransform.position;
+            lookDir.y = 0;
+            if (lookDir != Vector3.zero) playerTransform.rotation = Quaternion.LookRotation(lookDir);
+        }
 
-            // Karakteri tıklanan toprağa doğru döndür
-            if (playerTransform != null)
-            {
-                Vector3 lookDir = transform.position - playerTransform.position;
-                lookDir.y = 0;
-                if (lookDir != Vector3.zero) playerTransform.rotation = Quaternion.LookRotation(lookDir);
-            }
-
-            switch (currentTool)
-            {
-                case PlayerToolController.Tool.Hoe:
-                    PlowTile();
-                    break;
-                case PlayerToolController.Tool.Seeds:
-                    PlantSeed();
-                    break;
-                case PlayerToolController.Tool.WateringCan:
-                    WaterTile();
-                    break;
-                case PlayerToolController.Tool.Scythe:
-                    Harvest();
-                    break;
-            }
+        switch (currentTool)
+        {
+            case PlayerToolController.Tool.Hoe:
+                PlowTile();
+                break;
+            case PlayerToolController.Tool.Seeds:
+                PlantSeed();
+                break;
+            case PlayerToolController.Tool.WateringCan:
+                WaterTile();
+                break;
+            case PlayerToolController.Tool.Scythe:
+                Harvest();
+                break;
         }
     }
 

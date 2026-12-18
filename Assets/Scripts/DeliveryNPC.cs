@@ -27,13 +27,23 @@ public class DeliveryNPC : MonoBehaviour
 
     void Start()
     {
-        GameObject player = GameObject.FindWithTag("Player");
-        if (player == null) player = GameObject.Find("Mobile_FreeSample_male_1");
-        if (player != null) playerTransform = player.transform;
+        EnsurePlayerReference();
+    }
+
+    void EnsurePlayerReference()
+    {
+        if (playerTransform == null || !playerTransform.gameObject.activeInHierarchy)
+        {
+            GameObject player = GameObject.FindWithTag("Player");
+            if (player == null) player = GameObject.Find("Mobile_FreeSample_male_1");
+            if (player != null) playerTransform = player.transform;
+        }
     }
 
     void Update()
     {
+        if (PauseMenuManager.isPaused) return;
+
         if (activeLines != null)
         {
             if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetMouseButtonDown(0))
@@ -48,7 +58,11 @@ public class DeliveryNPC : MonoBehaviour
             return;
         }
 
-        if (playerTransform == null || NPCDialogue.isDialogueActive) return;
+        if (NPCDialogue.isDialogueActive || PlayerToolController.isInventoryOpen) return;
+        if (SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping) return;
+
+        EnsurePlayerReference();
+        if (playerTransform == null) return;
 
         isPlayerNear = Vector3.Distance(transform.position, playerTransform.position) <= interactDistance;
 
@@ -60,22 +74,53 @@ public class DeliveryNPC : MonoBehaviour
 
     void TryDeliver()
     {
-        if (GameManager.Instance == null) return;
+        GameManager gm = GameManager.Instance;
+        if (gm == null)
+        {
+            Debug.LogWarning("[DeliveryNPC/Anne] GameManager.Instance == null, teslimat yapılamıyor.");
+            StartLines(new string[] { needCropsText });
+            return;
+        }
 
-        if (GameManager.Instance.hasDeliveredPumpkins)
+        int pumpkinCount = gm.GetCropCount(CropType.Pumpkin);
+        Debug.Log($"[DeliveryNPC/Anne] Etkileşim | Gün={gm.currentDay}, Balkabağı={pumpkinCount}/{requiredCrops}, hasTalkedDay1={gm.hasTalkedToKeeperDay1}, hasQuestDay2={gm.hasReceivedDeliveryQuestDay2}, hasDeliveredPumpkins={gm.hasDeliveredPumpkins}");
+
+        if (gm.hasDeliveredPumpkins)
         {
             StartLines(new string[] { alreadyDoneText });
             return;
         }
 
-        if (GameManager.Instance.hasReceivedDeliveryQuestDay2 && GameManager.Instance.UseCrop(CropType.Pumpkin, requiredCrops))
+        // Yeterli Balkabağı varsa 1. gün/Bekçi konuşması atlanmış olsa bile teslimatı kilitlemeden tamamla
+        if (pumpkinCount >= requiredCrops && gm.UseCrop(CropType.Pumpkin, requiredCrops))
         {
-            GameManager.Instance.hasDeliveredPumpkins = true;
+            gm.hasTalkedToKeeperDay1 = true;
+            gm.hasReceivedDeliveryQuestDay2 = true;
+            gm.hasDeliveredPumpkins = true;
+
+            if (PlayerToolController.Instance != null)
+            {
+                PlayerToolController.Instance.ShowNotification($"-{requiredCrops} Balkabağı Anneye teslim edildi!");
+            }
+
             StartLines(deliveryDialogue);
+        }
+        else if (pumpkinCount > 0)
+        {
+            int missing = requiredCrops - pumpkinCount;
+            if (PlayerToolController.Instance != null)
+            {
+                PlayerToolController.Instance.ShowNotification($"Teslim için {missing} Balkabağı daha gerekiyor ({pumpkinCount}/{requiredCrops})");
+            }
+            StartLines(new string[] {
+                $"{needCropsText}\n\n<color=#FFD740><i>(Elinde {pumpkinCount}/{requiredCrops} Balkabağı var — teslim için {missing} adet daha gerekli.)</i></color>"
+            });
         }
         else
         {
-            StartLines(new string[] { needCropsText });
+            StartLines(new string[] {
+                $"{needCropsText}\n\n<color=#FFD740><i>(Teslim için {requiredCrops} Balkabağı gerekiyor — 0/{requiredCrops})</i></color>"
+            });
         }
     }
 
@@ -106,7 +151,7 @@ public class DeliveryNPC : MonoBehaviour
             GUI.backgroundColor = new Color(0.08f, 0.08f, 0.12f, 0.95f);
             GUI.Box(new Rect(x, y, width, height), $"{activeLines[currentLine]}\n\n<size=13><color=#AAAAAA><i>[Sol Tık veya Boşluk ile devam et...]</i></color></size>", dialogStyle);
         }
-        else if (isPlayerNear && !NPCDialogue.isDialogueActive)
+        else if (isPlayerNear && !NPCDialogue.isDialogueActive && !PauseMenuManager.isPaused && !PlayerToolController.isInventoryOpen)
         {
             GUIStyle promptStyle = new GUIStyle(GUI.skin.box);
             promptStyle.fontSize = 15;
