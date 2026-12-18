@@ -43,6 +43,10 @@ public static class SaveSystem
         public bool hasResolvedFlourArgument = false;
         public bool hasStartedCarnival = false;
 
+        // Rüya bayrakları
+        public bool hasSeenNight1Dream = false;
+        public bool hasSeenGirlSmileDream = false;
+
         // Sahne ve oyuncu konumu
         public string sceneName = "IslandScene";
         public bool hasPlayerPosition = false;
@@ -150,6 +154,8 @@ public static class SaveSystem
                 data.hasReceivedWheatQuestDay3 = gm.hasReceivedWheatQuestDay3;
                 data.hasResolvedFlourArgument = gm.hasResolvedFlourArgument;
                 data.hasStartedCarnival = gm.hasStartedCarnival;
+                data.hasSeenNight1Dream = gm.hasSeenNight1Dream;
+                data.hasSeenGirlSmileDream = gm.hasSeenGirlSmileDream;
 
                 data.hasInventoryData = true;
                 data.pumpkinSeeds = gm.GetSeedCount(CropType.Pumpkin);
@@ -285,6 +291,8 @@ public static class SaveSystem
             gm.hasReceivedWheatQuestDay3 = data.hasReceivedWheatQuestDay3;
             gm.hasResolvedFlourArgument = data.hasResolvedFlourArgument;
             gm.hasStartedCarnival = data.hasStartedCarnival;
+            gm.hasSeenNight1Dream = data.hasSeenNight1Dream;
+            gm.hasSeenGirlSmileDream = data.hasSeenGirlSmileDream;
 
             if (data.hasInventoryData)
             {

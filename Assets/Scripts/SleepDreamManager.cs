@@ -42,6 +42,11 @@ public class SleepDreamManager : MonoBehaviour
         "<i>Derin ve sessiz bir uykuya daldın.</i>"
     };
 
+    [Header("Normal Uyku (Hikâye Rüyası Tetiklenmediğinde)")]
+    [TextArea(1, 3)]
+    public string normalSleepText = "<i>Gece sessizce geçti...</i>";
+    public float normalSleepHoldSeconds = 1.6f;
+
     [Header("İsteğe Bağlı Ses Efektleri")]
     public AudioSource audioSource;
     public AudioClip night1Sound;
@@ -192,6 +197,8 @@ public class SleepDreamManager : MonoBehaviour
         night1Dream = source.night1Dream != null ? (string[])source.night1Dream.Clone() : null;
         night2Dream = source.night2Dream != null ? (string[])source.night2Dream.Clone() : null;
         defaultDream = source.defaultDream != null ? (string[])source.defaultDream.Clone() : null;
+        normalSleepText = source.normalSleepText;
+        normalSleepHoldSeconds = source.normalSleepHoldSeconds;
         night1Sound = source.night1Sound;
         night2Sound = source.night2Sound;
 
@@ -236,7 +243,39 @@ public class SleepDreamManager : MonoBehaviour
             }
             fadeAlpha = 1f;
 
-            // 2. Arka planda yeni güne geç (hata olsa bile sekans kilitli kalmasın)
+            // 2. O geceye ait hikâye rüyasını görev koşuluna göre seç ve görüldü bayrağını
+            //    NextDay() içindeki otomatik kayıttan hemen önce işaretle
+            GameManager gm = GameManager.Instance;
+            AudioClip selectedDreamSound = null;
+            float lineDisplayDuration = Mathf.Max(0.4f, secondsPerLine);
+
+            bool canPlayGirlSmileDream = gm != null && gm.hasDeliveredPumpkins && !gm.hasSeenGirlSmileDream;
+            bool canPlayNight1Dream = completedDay == 1 && (gm == null || !gm.hasSeenNight1Dream);
+
+            if (canPlayGirlSmileDream)
+            {
+                currentLines = night2Dream;
+                selectedDreamSound = night2Sound;
+                gm.hasSeenGirlSmileDream = true;
+                Debug.Log("[SleepDreamManager] Küçük kızın güldüğü rüya oynatılıyor (hasDeliveredPumpkins=true, hasSeenGirlSmileDream -> true).");
+            }
+            else if (canPlayNight1Dream)
+            {
+                currentLines = night1Dream;
+                selectedDreamSound = night1Sound;
+                if (gm != null) gm.hasSeenNight1Dream = true;
+                Debug.Log("[SleepDreamManager] 1. Gece kabus rüyası oynatılıyor (completedDay=1, hasSeenNight1Dream -> true).");
+            }
+            else
+            {
+                string quietText = !string.IsNullOrWhiteSpace(normalSleepText)
+                    ? normalSleepText
+                    : "<i>Gece sessizce geçti...</i>";
+                currentLines = new string[] { quietText };
+                lineDisplayDuration = Mathf.Max(0.4f, normalSleepHoldSeconds);
+            }
+
+            // 3. Arka planda yeni güne geç (hata olsa bile sekans kilitli kalmasın)
             try
             {
                 onMidnightReached?.Invoke();
@@ -246,20 +285,9 @@ public class SleepDreamManager : MonoBehaviour
                 Debug.LogError($"[SleepDreamManager] onMidnightReached hatası: {ex}");
             }
 
-            // 3. O geceye ait rüya metnini ve sesi seç
-            if (completedDay == 1)
+            if (selectedDreamSound != null)
             {
-                currentLines = night1Dream;
-                PlayDreamSound(night1Sound);
-            }
-            else if (completedDay == 2)
-            {
-                currentLines = night2Dream;
-                PlayDreamSound(night2Sound);
-            }
-            else
-            {
-                currentLines = defaultDream;
+                PlayDreamSound(selectedDreamSound);
             }
 
             // 4. Alt yazıları otomatik akıt (Test ederken Space ile hızlı geçilebilir)
@@ -269,7 +297,7 @@ public class SleepDreamManager : MonoBehaviour
                 for (currentLineIndex = 0; currentLineIndex < currentLines.Length; currentLineIndex++)
                 {
                     float timer = 0f;
-                    while (timer < secondsPerLine)
+                    while (timer < lineDisplayDuration)
                     {
                         timer += Time.unscaledDeltaTime;
                         if (Input.GetKeyDown(KeyCode.Space)) break;

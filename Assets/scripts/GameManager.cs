@@ -31,6 +31,10 @@ public class GameManager : MonoBehaviour
     public bool hasResolvedFlourArgument = false;     // 3. Gün un tartışması çözüldü mü?
     public bool hasStartedCarnival = false;           // 4. Gün mısırlar karnavala verildi mi?
 
+    [Header("Rüya İlerlemesi")]
+    public bool hasSeenNight1Dream = false;           // 1. Gece kabus rüyası görüldü mü?
+    public bool hasSeenGirlSmileDream = false;        // Balkabağı teslimatı sonrası küçük kız rüyası görüldü mü?
+
     [Header("Kayıt Ayarları")]
     public bool autoSaveOnNewDay = true;
 
@@ -448,6 +452,9 @@ public class GameManager : MonoBehaviour
         hasReceivedWheatQuestDay3 = false;
         hasResolvedFlourArgument = false;
         hasStartedCarnival = false;
+
+        hasSeenNight1Dream = false;
+        hasSeenGirlSmileDream = false;
 
         soilTileStates.Clear();
         InitializeInventory(true);
