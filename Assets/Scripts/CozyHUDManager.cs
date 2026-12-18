@@ -1187,6 +1187,12 @@ public class CozyHUDManager : MonoBehaviour
         if (SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping)
             return false;
 
+        if (FlowerBloomCinematic.isCinematicActive)
+            return false;
+
+        if (EndingManager.isEndingActive)
+            return false;
+
         return true;
     }
 

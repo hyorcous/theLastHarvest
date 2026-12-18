@@ -213,11 +213,11 @@ public class PlayerToolController : MonoBehaviour
         if (notificationTimer > 0) notificationTimer -= Time.deltaTime;
 
         bool isSleeping = SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping;
-        if (NPCDialogue.isDialogueActive || isSleeping)
+        if (NPCDialogue.isDialogueActive || isSleeping || FlowerBloomCinematic.isCinematicActive || SceneFader.IsFading || EndingManager.isEndingActive)
         {
             isInventoryOpen = false;
             if (leftClicked)
-                Debug.LogWarning($"[PlayerToolController] Sol tık engellendi: isDialogueActive={NPCDialogue.isDialogueActive}, isSleeping={isSleeping}");
+                Debug.LogWarning($"[PlayerToolController] Sol tık engellendi: isDialogueActive={NPCDialogue.isDialogueActive}, isSleeping={isSleeping}, isCinematic={FlowerBloomCinematic.isCinematicActive}, isFading={SceneFader.IsFading}, isEnding={EndingManager.isEndingActive}");
             return;
         }
 
@@ -380,7 +380,7 @@ public class PlayerToolController : MonoBehaviour
 
     void LateUpdate()
     {
-        if (PauseMenuManager.isPaused) return;
+        if (PauseMenuManager.isPaused || FlowerBloomCinematic.isCinematicActive || EndingManager.isEndingActive) return;
         if (playerTransform == null || mainCam == null)
         {
             RebindPlayerAndCamera();

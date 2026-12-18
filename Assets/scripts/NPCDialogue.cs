@@ -65,13 +65,11 @@ public class NPCDialogue : MonoBehaviour
         "<b>Eski Fener Bekçisi:</b>\n\n— Kasaba sonunda yeniden gülümsüyor. Her şey için teşekkürler dostum."
     };
 
-    private string[] activeLines;
-    private int currentLine = 0;
-    private int activeQuestFlag = 0; // 0: normal, 2: 2. gün görevi, 3: 3. gün görevi
-
     public bool triggerOnGameStart = true;
+
     private Transform playerTransform;
     private bool isPlayerNear = false;
+    private bool isShowingPrompt = false;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
@@ -121,6 +119,16 @@ public class NPCDialogue : MonoBehaviour
         }
     }
 
+    void OnDisable()
+    {
+        HidePrompt();
+    }
+
+    void OnDestroy()
+    {
+        HidePrompt();
+    }
+
     void EnsurePlayerReference()
     {
         if (playerTransform == null || !playerTransform.gameObject.activeInHierarchy)
@@ -131,21 +139,25 @@ public class NPCDialogue : MonoBehaviour
         }
     }
 
+    bool IsInteractionBlocked()
+    {
+        if (PauseMenuManager.isPaused) return true;
+        if (isDialogueActive) return true;
+        if (PlayerToolController.isInventoryOpen) return true;
+        if (SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping) return true;
+        if (FlowerBloomCinematic.isCinematicActive) return true;
+        if (SceneFader.IsFading) return true;
+        return false;
+    }
+
     void Update()
     {
-        if (PauseMenuManager.isPaused) return;
-
-        if (isDialogueActive && activeLines != null)
+        if (IsInteractionBlocked())
         {
-            if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetMouseButtonDown(0))
-            {
-                NextLine();
-            }
+            isPlayerNear = false;
+            HidePrompt();
             return;
         }
-
-        if (isDialogueActive || PlayerToolController.isInventoryOpen) return;
-        if (SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping) return;
 
         EnsurePlayerReference();
 
@@ -153,14 +165,44 @@ public class NPCDialogue : MonoBehaviour
         {
             isPlayerNear = Vector3.Distance(transform.position, playerTransform.position) < 3f;
 
-            if (isPlayerNear && Input.GetKeyDown(KeyCode.E))
+            if (isPlayerNear)
             {
-                HandleInteract();
+                ShowPrompt();
+
+                if (Input.GetKeyDown(KeyCode.E))
+                {
+                    HidePrompt();
+                    HandleInteract();
+                }
+            }
+            else
+            {
+                HidePrompt();
             }
         }
         else
         {
             isPlayerNear = false;
+            HidePrompt();
+        }
+    }
+
+    void ShowPrompt()
+    {
+        if (CozyHUDManager.Instance != null)
+        {
+            CozyHUDManager.Instance.ShowInteractionPrompt(this, "[E] Eski Fener Bekçisi");
+            isShowingPrompt = true;
+        }
+    }
+
+    void HidePrompt()
+    {
+        if (isShowingPrompt)
+        {
+            if (CozyHUDManager.Instance != null)
+                CozyHUDManager.Instance.HideInteractionPrompt(this);
+            isShowingPrompt = false;
         }
     }
 
@@ -276,110 +318,30 @@ public class NPCDialogue : MonoBehaviour
         if (lines == null || lines.Length == 0)
             return;
 
-        activeLines = lines;
-        activeQuestFlag = questFlag;
-        isDialogueActive = true;
-        currentLine = 0;
-    }
+        HidePrompt();
 
-    void NextLine()
-    {
-        if (activeLines == null || activeLines.Length == 0)
-        {
-            isDialogueActive = false;
-            activeLines = null;
-            activeQuestFlag = 0;
-            return;
-        }
-
-        currentLine++;
-        if (currentLine >= activeLines.Length)
-        {
-            isDialogueActive = false;
-            activeLines = null;
-
-            if (GameManager.Instance != null)
+        int capturedQuestFlag = questFlag;
+        CozyDialogueUI.Show(
+            lines,
+            onComplete: () =>
             {
-                if (activeQuestFlag == 2)
-                    GameManager.Instance.hasReceivedDeliveryQuestDay2 = true;
-                else if (activeQuestFlag == 3)
-                    GameManager.Instance.hasReceivedWheatQuestDay3 = true;
-                else if (triggerOnGameStart)
-                    GameManager.Instance.hasTalkedToKeeperDay1 = true;
-            }
-            activeQuestFlag = 0;
-        }
-    }
-
-    void OnGUI()
-    {
-        if (isDialogueActive && activeLines != null && currentLine >= 0 && currentLine < activeLines.Length)
-        {
-            string line = activeLines[currentLine];
-            Texture2D activePortrait = null;
-            bool drawOnRight = false;
-
-            if (!string.IsNullOrEmpty(line))
-            {
-                if (line.Contains("Eski Fener Bekçisi"))
+                if (GameManager.Instance != null)
                 {
-                    activePortrait = keeperPortrait;
-                    drawOnRight = false;
+                    if (capturedQuestFlag == 2)
+                        GameManager.Instance.hasReceivedDeliveryQuestDay2 = true;
+                    else if (capturedQuestFlag == 3)
+                        GameManager.Instance.hasReceivedWheatQuestDay3 = true;
+                    else if (triggerOnGameStart)
+                        GameManager.Instance.hasTalkedToKeeperDay1 = true;
                 }
-                else if (line.Contains("Ölüm"))
-                {
-                    activePortrait = deathPortrait;
-                    drawOnRight = true;
-                }
-            }
-
-            // 1. ÖNCE PORTRE (Diyalog kutusunun arkasında kalır)
-            if (activePortrait != null && activePortrait.height > 0)
-            {
-                float portraitHeight = Screen.height * portraitHeightRatio;
-                float aspect = (float)activePortrait.width / activePortrait.height;
-                float portraitWidth = portraitHeight * aspect;
-
-                float portraitX = drawOnRight ? (Screen.width - portraitWidth - deathOffsetX) : keeperOffsetX;
-                float portraitY = Screen.height - portraitHeight;
-
-                GUI.color = Color.white;
-                GUI.DrawTexture(new Rect(portraitX, portraitY, portraitWidth, portraitHeight), activePortrait, ScaleMode.ScaleToFit, true);
-            }
-
-            // 2. SONRA DİYALOG KUTUSU (Portrenin önüne gelir)
-            GUIStyle dialogStyle = new GUIStyle(GUI.skin.box);
-            dialogStyle.fontSize = 18;
-            dialogStyle.wordWrap = true;
-            dialogStyle.richText = true;
-            dialogStyle.alignment = TextAnchor.UpperLeft;
-            dialogStyle.normal.textColor = Color.white;
-            dialogStyle.padding = new RectOffset(25, 25, 20, 20);
-
-            float width = Screen.width * 0.75f;
-            float height = 160f;
-            float x = (Screen.width - width) / 2f;
-            float y = Screen.height - height - 30f;
-
-            GUI.backgroundColor = new Color(0.08f, 0.08f, 0.12f, 0.95f);
-            GUI.Box(new Rect(x, y, width, height), $"{line}\n\n<size=13><color=#AAAAAA><i>[Sol Tık veya Boşluk ile devam et...]</i></color></size>", dialogStyle);
-
-            GUI.backgroundColor = Color.white;
-        }
-        else if (isPlayerNear &&
-                 !isDialogueActive &&
-                 !PauseMenuManager.isPaused &&
-                 !PlayerToolController.isInventoryOpen &&
-                 !(SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping))
-        {
-            GUIStyle promptStyle = new GUIStyle(GUI.skin.box);
-            promptStyle.fontSize = 15;
-            promptStyle.alignment = TextAnchor.MiddleCenter;
-            promptStyle.normal.textColor = Color.white;
-
-            GUI.backgroundColor = new Color(0f, 0f, 0f, 0.85f);
-            GUI.Box(new Rect((Screen.width - 240) / 2f, Screen.height - 130, 240, 35), "<b>[E] Eski Fener Bekçisi</b>", promptStyle);
-            GUI.backgroundColor = Color.white;
-        }
+            },
+            leftPortrait: keeperPortrait,
+            rightPortrait: deathPortrait,
+            leftSpeakerKey: "Eski Fener Bekçisi",
+            rightSpeakerKey: "Ölüm",
+            portraitHeightRatio: portraitHeightRatio,
+            leftOffsetX: keeperOffsetX,
+            rightOffsetX: deathOffsetX
+        );
     }
 }

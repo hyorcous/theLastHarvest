@@ -41,60 +41,103 @@ public class FlourArgumentNPC : MonoBehaviour
 
     private Transform playerTransform;
     private bool isPlayerNear = false;
-    private bool isTalking = false;
-    private string[] activeLines;
-    private int currentLine = 0;
-    private bool isResolvingNow = false;
+    private bool isShowingPrompt = false;
     private bool isCurrentlyVisible = true;
 
     void Start()
     {
-        GameObject player = GameObject.FindWithTag("Player");
-        if (player == null) player = GameObject.Find("Mobile_FreeSample_male_1");
-        if (player != null) playerTransform = player.transform;
-
+        EnsurePlayerReference();
         UpdateVisibility(true);
+    }
+
+    void OnDisable()
+    {
+        HidePrompt();
+    }
+
+    void OnDestroy()
+    {
+        HidePrompt();
+    }
+
+    void EnsurePlayerReference()
+    {
+        if (playerTransform == null || !playerTransform.gameObject.activeInHierarchy)
+        {
+            GameObject player = GameObject.FindWithTag("Player");
+            if (player == null) player = GameObject.Find("Mobile_FreeSample_male_1");
+            if (player != null) playerTransform = player.transform;
+        }
+    }
+
+    bool IsInteractionBlocked()
+    {
+        if (PauseMenuManager.isPaused) return true;
+        if (NPCDialogue.isDialogueActive) return true;
+        if (PlayerToolController.isInventoryOpen) return true;
+        if (SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping) return true;
+        if (FlowerBloomCinematic.isCinematicActive) return true;
+        if (SceneFader.IsFading) return true;
+        return false;
     }
 
     void Update()
     {
-        if (!isTalking)
+        if (!NPCDialogue.isDialogueActive)
         {
             UpdateVisibility(false);
         }
 
-        if (!isCurrentlyVisible)
+        if (!isCurrentlyVisible || IsInteractionBlocked())
         {
             isPlayerNear = false;
+            HidePrompt();
             return;
         }
 
-        if (isTalking && activeLines != null)
+        EnsurePlayerReference();
+        if (playerTransform == null)
         {
-            if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetMouseButtonDown(0))
-            {
-                currentLine++;
-                if (currentLine >= activeLines.Length)
-                {
-                    EndDialogue();
-                }
-            }
+            isPlayerNear = false;
+            HidePrompt();
             return;
         }
-
-        if (playerTransform == null || NPCDialogue.isDialogueActive) return;
 
         isPlayerNear = Vector3.Distance(transform.position, playerTransform.position) <= interactDistance;
 
-        if (isPlayerNear && Input.GetKeyDown(KeyCode.E))
+        if (isPlayerNear)
         {
-            StartInteraction();
+            if (CozyHUDManager.Instance != null)
+            {
+                CozyHUDManager.Instance.ShowInteractionPrompt(this, $"[E] {npcGroupName}");
+                isShowingPrompt = true;
+            }
+
+            if (Input.GetKeyDown(KeyCode.E))
+            {
+                HidePrompt();
+                StartInteraction();
+            }
+        }
+        else
+        {
+            HidePrompt();
+        }
+    }
+
+    void HidePrompt()
+    {
+        if (isShowingPrompt)
+        {
+            if (CozyHUDManager.Instance != null)
+                CozyHUDManager.Instance.HideInteractionPrompt(this);
+            isShowingPrompt = false;
         }
     }
 
     bool ShouldBeVisible()
     {
-        if (GameManager.Instance == null) return true; // TownScene tek başına açıldığında test için görünür kalsın
+        if (GameManager.Instance == null) return true;
 
         int day = GameManager.Instance.currentDay;
         if (day < appearOnDay) return false;
@@ -123,74 +166,34 @@ public class FlourArgumentNPC : MonoBehaviour
 
     void StartInteraction()
     {
+        string[] chosenLines;
+        bool resolvingNow = false;
+
         if (GameManager.Instance != null && GameManager.Instance.hasResolvedFlourArgument)
         {
-            activeLines = afterResolvedLines;
-            isResolvingNow = false;
+            chosenLines = afterResolvedLines;
         }
         else if (GameManager.Instance != null &&
                  GameManager.Instance.hasReceivedWheatQuestDay3 &&
                  GameManager.Instance.GetCropCount(CropType.Wheat) >= requiredWheatCount)
         {
-            activeLines = resolveLines;
-            isResolvingNow = true;
+            chosenLines = resolveLines;
+            resolvingNow = true;
         }
         else
         {
-            activeLines = arguingLines;
-            isResolvingNow = false;
+            chosenLines = arguingLines;
         }
 
-        currentLine = 0;
-        isTalking = true;
-        NPCDialogue.isDialogueActive = true;
-    }
-
-    void EndDialogue()
-    {
-        isTalking = false;
-        activeLines = null;
-        NPCDialogue.isDialogueActive = false;
-
-        if (isResolvingNow && GameManager.Instance != null)
+        CozyDialogueUI.Show(chosenLines, onComplete: () =>
         {
-            GameManager.Instance.UseCrop(CropType.Wheat, requiredWheatCount);
-            GameManager.Instance.hasResolvedFlourArgument = true;
-            isResolvingNow = false;
-        }
-    }
-
-    void OnGUI()
-    {
-        if (!isCurrentlyVisible) return;
-
-        if (isTalking && activeLines != null && currentLine < activeLines.Length)
-        {
-            GUIStyle dialogStyle = new GUIStyle(GUI.skin.box);
-            dialogStyle.fontSize = 18;
-            dialogStyle.wordWrap = true;
-            dialogStyle.richText = true;
-            dialogStyle.alignment = TextAnchor.UpperLeft;
-            dialogStyle.normal.textColor = Color.white;
-            dialogStyle.padding = new RectOffset(25, 25, 20, 20);
-
-            float width = Screen.width * 0.75f;
-            float height = 160f;
-            float x = (Screen.width - width) / 2f;
-            float y = Screen.height - height - 40f;
-
-            GUI.backgroundColor = new Color(0.08f, 0.08f, 0.12f, 0.95f);
-            GUI.Box(new Rect(x, y, width, height), $"{activeLines[currentLine]}\n\n<size=13><color=#AAAAAA><i>[Sol Tık veya Boşluk ile devam et...]</i></color></size>", dialogStyle);
-        }
-        else if (isPlayerNear && !NPCDialogue.isDialogueActive)
-        {
-            GUIStyle promptStyle = new GUIStyle(GUI.skin.box);
-            promptStyle.fontSize = 15;
-            promptStyle.alignment = TextAnchor.MiddleCenter;
-            promptStyle.normal.textColor = Color.white;
-
-            GUI.backgroundColor = new Color(0f, 0f, 0f, 0.85f);
-            GUI.Box(new Rect((Screen.width - 260) / 2f, Screen.height - 130, 260, 35), $"<b>[E] {npcGroupName}</b>", promptStyle);
-        }
+            if (resolvingNow && GameManager.Instance != null)
+            {
+                if (GameManager.Instance.UseCrop(CropType.Wheat, requiredWheatCount))
+                {
+                    GameManager.Instance.hasResolvedFlourArgument = true;
+                }
+            }
+        });
     }
 }

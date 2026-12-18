@@ -1,37 +1,46 @@
+using System;
 using UnityEngine;
+using UnityEngine.Events;
 
 public class InspectableObject : MonoBehaviour
 {
-    [Header("Obje ve Etkileþim Ayarlarý")]
-    public string objectName = "Üç Bacaklý Kara Kedi";
-    public string actionVerb = "Sev"; // Ekranda "[E] Üç Bacaklý Kara Kedi - Sev" þeklinde görünür
+    [Header("Obje ve EtkileÅŸim AyarlarÄ±")]
+    public string objectName = "ÃœÃ§ BacaklÄ± Kara Kedi";
+    public string actionVerb = "Sev"; // Ekranda "[E] ÃœÃ§ BacaklÄ± Kara Kedi (Sev)" ÅŸeklinde gÃ¶rÃ¼nÃ¼r
     public float interactDistance = 3f;
 
-    [Header("Görünürlük Koþulu (Ýsteðe Baðlý)")]
-    public int minDay = 1; // Obje kaçýncý günden itibaren aktif olsun?
-    public bool requirePumpkinsDelivered = false; // Örn: Çiçek için tikle, teslimattan sonra görünsün
-    public bool hideVisualUntilReady = false; // Koþul saðlanana kadar objeyi gizle
+    [Header("GÃ¶rÃ¼nÃ¼rlÃ¼k KoÅŸulu (Ä°steÄŸe BaÄŸlÄ±)")]
+    public int minDay = 1; // Obje kaÃ§Ä±ncÄ± gÃ¼nden itibaren aktif olsun?
+    public bool requirePumpkinsDelivered = false; // Ã–rn: Ã‡iÃ§ek iÃ§in tikle, teslimattan sonra gÃ¶rÃ¼nsÃ¼n
+    public bool hideVisualUntilReady = false; // KoÅŸul saÄŸlanana kadar objeyi gizle
 
-    [Header("Ýnceleme / Düþünce Metinleri")]
+    [Header("Ä°nceleme / DÃ¼ÅŸÃ¼nce Metinleri")]
     [TextArea(2, 4)]
     public string[] inspectLines = new string[]
     {
-        "<i>(Üç bacaklý kara kedi bacaklarýna sürtünüp mýrlamaya baþlar.)</i>",
-        "<b>Ölüm:</b>\n\n— Hâlâ buradasýn, küçük þey."
+        "<i>(ÃœÃ§ bacaklÄ± kara kedi bacaklarÄ±na sÃ¼rtÃ¼nÃ¼p mÄ±rlamaya baÅŸlar.)</i>",
+        "<b>Ã–lÃ¼m:</b>\n\nâ€” HÃ¢lÃ¢ buradasÄ±n, kÃ¼Ã§Ã¼k ÅŸey."
     };
+
+    [Header("EtkileÅŸim OlaylarÄ± (Ä°steÄŸe BaÄŸlÄ±)")]
+    public UnityEvent onInspectStartedEvent;
+    public UnityEvent onInspectEndedEvent;
+
+    public Action onInspectStarted;
+    public Action onInspectEnded;
+
+    public bool IsInspecting => isInspecting;
 
     private Transform playerTransform;
     private bool isPlayerNear = false;
+    private bool isShowingPrompt = false;
     private bool isInspecting = false;
-    private int currentLine = 0;
     private Renderer[] objectRenderers;
     private Collider[] objectColliders;
 
     void Start()
     {
-        GameObject player = GameObject.FindWithTag("Player");
-        if (player == null) player = GameObject.Find("Mobile_FreeSample_male_1");
-        if (player != null) playerTransform = player.transform;
+        EnsurePlayerReference();
 
         objectRenderers = GetComponentsInChildren<Renderer>();
         objectColliders = GetComponentsInChildren<Collider>();
@@ -39,36 +48,122 @@ public class InspectableObject : MonoBehaviour
         UpdateVisibility();
     }
 
+    void OnDisable()
+    {
+        HidePrompt();
+        if (isInspecting)
+        {
+            EndInspect();
+        }
+    }
+
+    void OnDestroy()
+    {
+        HidePrompt();
+        if (isInspecting)
+        {
+            isInspecting = false;
+            onInspectEnded?.Invoke();
+        }
+    }
+
+    void EnsurePlayerReference()
+    {
+        if (playerTransform == null || !playerTransform.gameObject.activeInHierarchy)
+        {
+            GameObject player = GameObject.FindWithTag("Player");
+            if (player == null) player = GameObject.Find("Mobile_FreeSample_male_1");
+            if (player != null) playerTransform = player.transform;
+        }
+    }
+
+    bool IsInteractionBlocked()
+    {
+        if (PauseMenuManager.isPaused) return true;
+        if (NPCDialogue.isDialogueActive) return true;
+        if (PlayerToolController.isInventoryOpen) return true;
+        if (SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping) return true;
+        if (FlowerBloomCinematic.isCinematicActive) return true;
+        if (SceneFader.IsFading) return true;
+        if (EndingManager.isEndingActive) return true;
+        return false;
+    }
+
     void Update()
     {
         if (hideVisualUntilReady)
             UpdateVisibility();
 
-        if (!IsConditionMet()) return;
-
-        if (isInspecting)
+        // Diyalog dÄ±ÅŸarÄ±dan zorla kapatÄ±ldÄ±ysa (Ã¶r. sahne geÃ§iÅŸi/final) inceleme durumunu temizle
+        if (isInspecting && !CozyDialogueUI.IsOpen && !NPCDialogue.isDialogueActive)
         {
-            if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetMouseButtonDown(0))
-            {
-                currentLine++;
-                if (currentLine >= inspectLines.Length)
-                {
-                    isInspecting = false;
-                    NPCDialogue.isDialogueActive = false;
-                }
-            }
+            EndInspect();
+        }
+
+        if (!IsConditionMet() || IsInteractionBlocked())
+        {
+            isPlayerNear = false;
+            HidePrompt();
             return;
         }
 
-        if (playerTransform == null || NPCDialogue.isDialogueActive) return;
+        EnsurePlayerReference();
+        if (playerTransform == null)
+        {
+            isPlayerNear = false;
+            HidePrompt();
+            return;
+        }
 
         isPlayerNear = Vector3.Distance(transform.position, playerTransform.position) <= interactDistance;
 
-        if (isPlayerNear && Input.GetKeyDown(KeyCode.E))
+        if (isPlayerNear)
         {
-            isInspecting = true;
-            currentLine = 0;
-            NPCDialogue.isDialogueActive = true;
+            if (CozyHUDManager.Instance != null)
+            {
+                string prompt = string.IsNullOrWhiteSpace(actionVerb)
+                    ? $"[E] {objectName}"
+                    : $"[E] {objectName} ({actionVerb})";
+                CozyHUDManager.Instance.ShowInteractionPrompt(this, prompt);
+                isShowingPrompt = true;
+            }
+
+            if (Input.GetKeyDown(KeyCode.E))
+            {
+                StartInspect();
+            }
+        }
+        else
+        {
+            HidePrompt();
+        }
+    }
+
+    void StartInspect()
+    {
+        HidePrompt();
+        isInspecting = true;
+        onInspectStarted?.Invoke();
+        onInspectStartedEvent?.Invoke();
+
+        CozyDialogueUI.Show(inspectLines, onComplete: EndInspect);
+    }
+
+    void EndInspect()
+    {
+        if (!isInspecting) return;
+        isInspecting = false;
+        onInspectEnded?.Invoke();
+        onInspectEndedEvent?.Invoke();
+    }
+
+    void HidePrompt()
+    {
+        if (isShowingPrompt)
+        {
+            if (CozyHUDManager.Instance != null)
+                CozyHUDManager.Instance.HideInteractionPrompt(this);
+            isShowingPrompt = false;
         }
     }
 
@@ -89,39 +184,16 @@ public class InspectableObject : MonoBehaviour
     {
         bool visible = !hideVisualUntilReady || IsConditionMet();
 
-        foreach (var r in objectRenderers) r.enabled = visible;
-        foreach (var c in objectColliders) c.enabled = visible;
-    }
-
-    void OnGUI()
-    {
-        if (isInspecting && inspectLines != null && currentLine < inspectLines.Length)
+        if (objectRenderers != null)
         {
-            GUIStyle dialogStyle = new GUIStyle(GUI.skin.box);
-            dialogStyle.fontSize = 18;
-            dialogStyle.wordWrap = true;
-            dialogStyle.richText = true;
-            dialogStyle.alignment = TextAnchor.UpperLeft;
-            dialogStyle.normal.textColor = Color.white;
-            dialogStyle.padding = new RectOffset(25, 25, 20, 20);
-
-            float width = Screen.width * 0.75f;
-            float height = 150f;
-            float x = (Screen.width - width) / 2f;
-            float y = Screen.height - height - 40f;
-
-            GUI.backgroundColor = new Color(0.08f, 0.08f, 0.12f, 0.95f);
-            GUI.Box(new Rect(x, y, width, height), $"{inspectLines[currentLine]}\n\n<size=13><color=#AAAAAA><i>[Sol Týk veya Boþluk ile devam et...]</i></color></size>", dialogStyle);
+            foreach (var r in objectRenderers)
+                if (r != null) r.enabled = visible;
         }
-        else if (isPlayerNear && !NPCDialogue.isDialogueActive && IsConditionMet())
-        {
-            GUIStyle promptStyle = new GUIStyle(GUI.skin.box);
-            promptStyle.fontSize = 15;
-            promptStyle.alignment = TextAnchor.MiddleCenter;
-            promptStyle.normal.textColor = Color.white;
 
-            GUI.backgroundColor = new Color(0f, 0f, 0f, 0.85f);
-            GUI.Box(new Rect((Screen.width - 280) / 2f, Screen.height - 130, 280, 35), $"<b>[E] {objectName} ({actionVerb})</b>", promptStyle);
+        if (objectColliders != null)
+        {
+            foreach (var c in objectColliders)
+                if (c != null) c.enabled = visible;
         }
     }
 }

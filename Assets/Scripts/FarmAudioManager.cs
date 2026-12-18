@@ -15,6 +15,9 @@ public class FarmAudioManager : MonoBehaviour
     public AudioClip[] weedClearClips;
     public AudioClip[] repairClips;
 
+    [Header("Sinematik Ses Efektleri")]
+    public AudioClip flowerBloomClip;
+
     [Header("Adım Sesleri (Yüzeye Göre Varyasyon Destekler)")]
     public AudioClip[] grassFootstepClips;
     public AudioClip[] dirtFootstepClips;
@@ -103,6 +106,11 @@ public class FarmAudioManager : MonoBehaviour
         LoadFallbackClipIfEmpty(ref weedClearClips, "Audio/weed_clear");
         LoadFallbackClipIfEmpty(ref repairClips, "Audio/repair");
 
+        if (flowerBloomClip == null)
+        {
+            flowerBloomClip = Resources.Load<AudioClip>("Audio/flower_bloom");
+        }
+
         LoadFallbackClipIfEmpty(ref grassFootstepClips, "Audio/step_grass");
         LoadFallbackClipIfEmpty(ref dirtFootstepClips, "Audio/step_dirt");
         LoadFallbackClipIfEmpty(ref stoneFootstepClips, "Audio/step_stone");
@@ -144,6 +152,13 @@ public class FarmAudioManager : MonoBehaviour
     }
 
     public void PlayRepair() => PlayRandomClip(repairClips);
+
+    public void PlayFlowerBloom()
+    {
+        if (sfxSource == null || flowerBloomClip == null) return;
+        sfxSource.pitch = 1f;
+        sfxSource.PlayOneShot(flowerBloomClip, sfxVolume);
+    }
 
     public void PlayFootstep(FootstepSurface surface)
     {

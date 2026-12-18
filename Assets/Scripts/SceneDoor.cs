@@ -21,8 +21,7 @@ public class SceneDoor : MonoBehaviour
 
     private Transform playerTransform;
     private bool isPlayerNear = false;
-    private string infoMessage = "";
-    private float infoTimer = 0f;
+    private bool isShowingPrompt = false;
 
     void Awake()
     {
@@ -38,12 +37,11 @@ public class SceneDoor : MonoBehaviour
 
     void Start()
     {
-        GameObject player = GameObject.FindWithTag("Player");
-        if (player == null) player = GameObject.Find("Mobile_FreeSample_male_1");
+        EnsurePlayerReference();
 
-        if (player != null)
+        if (playerTransform != null)
         {
-            playerTransform = player.transform;
+            GameObject player = playerTransform.gameObject;
 
             // Eğer oyuncu başka sahneden bu kapıyı kullanarak geri döndüyse kapı önüne ışınla
             if (!string.IsNullOrEmpty(lastUsedDoorID) && lastUsedDoorID == doorID && arrivalSpawnPoint != null)
@@ -74,39 +72,105 @@ public class SceneDoor : MonoBehaviour
         }
     }
 
+    void OnDisable()
+    {
+        HidePrompt();
+    }
+
+    void OnDestroy()
+    {
+        HidePrompt();
+    }
+
+    void EnsurePlayerReference()
+    {
+        if (playerTransform == null || !playerTransform.gameObject.activeInHierarchy)
+        {
+            GameObject player = GameObject.FindWithTag("Player");
+            if (player == null) player = GameObject.Find("Mobile_FreeSample_male_1");
+            if (player != null) playerTransform = player.transform;
+        }
+    }
+
+    bool IsInteractionBlocked()
+    {
+        if (PauseMenuManager.isPaused) return true;
+        if (NPCDialogue.isDialogueActive) return true;
+        if (PlayerToolController.isInventoryOpen) return true;
+        if (SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping) return true;
+        if (FlowerBloomCinematic.isCinematicActive) return true;
+        if (SceneFader.IsFading) return true;
+        return false;
+    }
+
     void Update()
     {
-        if (PauseMenuManager.isPaused) return;
-        if (SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping) return;
-
-        if (infoTimer > 0f)
+        if (IsInteractionBlocked())
         {
-            infoTimer -= Time.deltaTime;
-            if (infoTimer <= 0f) infoMessage = "";
+            isPlayerNear = false;
+            HidePrompt();
+            return;
         }
 
-        if (playerTransform == null || NPCDialogue.isDialogueActive) return;
+        EnsurePlayerReference();
+        if (playerTransform == null)
+        {
+            isPlayerNear = false;
+            HidePrompt();
+            return;
+        }
 
         isPlayerNear = Vector3.Distance(transform.position, playerTransform.position) <= interactDistance;
 
-        if (isPlayerNear && Input.GetKeyDown(KeyCode.E))
+        if (isPlayerNear)
         {
-            int currentDay = GameManager.Instance != null ? GameManager.Instance.currentDay : 1;
+            ShowPrompt();
 
-            if (lockOnDay1 && currentDay <= 1)
+            if (Input.GetKeyDown(KeyCode.E))
             {
-                infoMessage = lockedMessage;
-                infoTimer = 2.5f;
-                return;
-            }
+                int currentDay = GameManager.Instance != null ? GameManager.Instance.currentDay : 1;
 
-            ResetPlayerVelocity(playerTransform.gameObject);
-            NPCDialogue.isDialogueActive = false;
-            PauseMenuManager.isPaused = false;
-            PlayerToolController.isInventoryOpen = false;
-            Time.timeScale = 1f;
-            lastUsedDoorID = doorID;
-            SceneManager.LoadScene(targetSceneName);
+                if (lockOnDay1 && currentDay <= 1)
+                {
+                    if (PlayerToolController.Instance != null)
+                        PlayerToolController.Instance.ShowNotification(lockedMessage);
+                    else
+                        CozyHUDManager.Notify(lockedMessage);
+                    return;
+                }
+
+                HidePrompt();
+                ResetPlayerVelocity(playerTransform.gameObject);
+                NPCDialogue.isDialogueActive = false;
+                PauseMenuManager.isPaused = false;
+                PlayerToolController.isInventoryOpen = false;
+                Time.timeScale = 1f;
+                lastUsedDoorID = doorID;
+                SceneFader.FadeAndLoadScene(targetSceneName);
+            }
+        }
+        else
+        {
+            HidePrompt();
+        }
+    }
+
+    void ShowPrompt()
+    {
+        if (CozyHUDManager.Instance != null)
+        {
+            CozyHUDManager.Instance.ShowInteractionPrompt(this, promptText);
+            isShowingPrompt = true;
+        }
+    }
+
+    void HidePrompt()
+    {
+        if (isShowingPrompt)
+        {
+            if (CozyHUDManager.Instance != null)
+                CozyHUDManager.Instance.HideInteractionPrompt(this);
+            isShowingPrompt = false;
         }
     }
 
@@ -126,31 +190,6 @@ public class SceneDoor : MonoBehaviour
         {
             rb2d.linearVelocity = Vector2.zero;
             rb2d.angularVelocity = 0f;
-        }
-    }
-
-    void OnGUI()
-    {
-        if (!string.IsNullOrEmpty(infoMessage))
-        {
-            GUIStyle msgStyle = new GUIStyle(GUI.skin.box);
-            msgStyle.fontSize = 16;
-            msgStyle.wordWrap = true;
-            msgStyle.alignment = TextAnchor.MiddleCenter;
-            msgStyle.normal.textColor = Color.white;
-
-            GUI.backgroundColor = new Color(0.08f, 0.08f, 0.12f, 0.92f);
-            GUI.Box(new Rect((Screen.width - 440) / 2f, Screen.height - 150, 440, 45), infoMessage, msgStyle);
-        }
-        else if (isPlayerNear && !NPCDialogue.isDialogueActive && !PauseMenuManager.isPaused)
-        {
-            GUIStyle promptStyle = new GUIStyle(GUI.skin.box);
-            promptStyle.fontSize = 15;
-            promptStyle.alignment = TextAnchor.MiddleCenter;
-            promptStyle.normal.textColor = Color.white;
-
-            GUI.backgroundColor = new Color(0f, 0f, 0f, 0.85f);
-            GUI.Box(new Rect((Screen.width - 240) / 2f, Screen.height - 130, 240, 35), $"<b>{promptText}</b>", promptStyle);
         }
     }
 }

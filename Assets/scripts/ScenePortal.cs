@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 public class ScenePortal : MonoBehaviour
 {
@@ -8,38 +7,91 @@ public class ScenePortal : MonoBehaviour
 
     private Transform playerTransform;
     private bool isPlayerNear = false;
+    private bool isShowingPrompt = false;
 
     void Start()
     {
-        GameObject player = GameObject.FindWithTag("Player");
-        if (player == null) player = GameObject.Find("Mobile_FreeSample_male_1");
-        if (player != null) playerTransform = player.transform;
+        EnsurePlayerReference();
+    }
+
+    void OnDisable()
+    {
+        HidePrompt();
+    }
+
+    void OnDestroy()
+    {
+        HidePrompt();
+    }
+
+    void EnsurePlayerReference()
+    {
+        if (playerTransform == null || !playerTransform.gameObject.activeInHierarchy)
+        {
+            GameObject player = GameObject.FindWithTag("Player");
+            if (player == null) player = GameObject.Find("Mobile_FreeSample_male_1");
+            if (player != null) playerTransform = player.transform;
+        }
+    }
+
+    bool IsInteractionBlocked()
+    {
+        if (PauseMenuManager.isPaused) return true;
+        if (NPCDialogue.isDialogueActive) return true;
+        if (PlayerToolController.isInventoryOpen) return true;
+        if (SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping) return true;
+        if (FlowerBloomCinematic.isCinematicActive) return true;
+        if (SceneFader.IsFading) return true;
+        return false;
     }
 
     void Update()
     {
-        if (NPCDialogue.isDialogueActive || playerTransform == null) return;
+        if (IsInteractionBlocked())
+        {
+            isPlayerNear = false;
+            HidePrompt();
+            return;
+        }
+
+        EnsurePlayerReference();
+        if (playerTransform == null)
+        {
+            isPlayerNear = false;
+            HidePrompt();
+            return;
+        }
 
         float dist = Vector3.Distance(transform.position, playerTransform.position);
         isPlayerNear = dist <= interactDistance;
 
-        if (isPlayerNear && Input.GetKeyDown(KeyCode.E))
+        if (isPlayerNear)
         {
-            SceneManager.LoadScene(targetSceneName);
+            if (CozyHUDManager.Instance != null)
+            {
+                CozyHUDManager.Instance.ShowInteractionPrompt(this, $"[E] {targetSceneName} Sahnesine GeÃ§");
+                isShowingPrompt = true;
+            }
+
+            if (Input.GetKeyDown(KeyCode.E))
+            {
+                HidePrompt();
+                SceneFader.FadeAndLoadScene(targetSceneName);
+            }
+        }
+        else
+        {
+            HidePrompt();
         }
     }
 
-    void OnGUI()
+    void HidePrompt()
     {
-        if (!isPlayerNear || NPCDialogue.isDialogueActive) return;
-
-        GUIStyle style = new GUIStyle(GUI.skin.box);
-        style.fontSize = 16;
-        style.fontStyle = FontStyle.Bold;
-        style.alignment = TextAnchor.MiddleCenter;
-        style.normal.textColor = Color.white;
-
-        GUI.backgroundColor = new Color(0f, 0f, 0f, 0.8f);
-        GUI.Box(new Rect((Screen.width - 260) / 2f, Screen.height - 130, 260, 38), $"[E] {targetSceneName} Sahnesine Geç", style);
+        if (isShowingPrompt)
+        {
+            if (CozyHUDManager.Instance != null)
+                CozyHUDManager.Instance.HideInteractionPrompt(this);
+            isShowingPrompt = false;
+        }
     }
 }

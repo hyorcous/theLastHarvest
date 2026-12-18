@@ -221,7 +221,17 @@ public class SleepDreamManager : MonoBehaviour
 
     public void StartSleepSequence(int completedDay, Action onMidnightReached, Action onWakeUp = null)
     {
-        if (isSleeping) return;
+        if (isSleeping || EndingManager.isEndingActive) return;
+
+        // 4. gün karnavalı tamamlandıktan sonra uyunduğunda yeni güne geçmek yerine final & jenerik başlat
+        if (GameManager.Instance != null && GameManager.Instance.hasStartedCarnival)
+        {
+            Debug.Log("[SleepDreamManager] 4. gün karnavalı tamamlandı — uyku yerine Final & Jenerik başlatılıyor.");
+            NPCDialogue.isDialogueActive = false;
+            EndingManager.TriggerEnding();
+            return;
+        }
+
         activeSleepCoroutine = StartCoroutine(SleepRoutine(completedDay, onMidnightReached, onWakeUp));
     }
 

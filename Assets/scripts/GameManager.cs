@@ -34,6 +34,7 @@ public class GameManager : MonoBehaviour
     [Header("Rüya İlerlemesi")]
     public bool hasSeenNight1Dream = false;           // 1. Gece kabus rüyası görüldü mü?
     public bool hasSeenGirlSmileDream = false;        // Balkabağı teslimatı sonrası küçük kız rüyası görüldü mü?
+    public bool hasSeenFlowerBloomCinematic = false;  // İlk görev sonrası çiçek açma sinematiği oynadı mı?
 
     [Header("Kayıt Ayarları")]
     public bool autoSaveOnNewDay = true;
@@ -388,6 +389,12 @@ public class GameManager : MonoBehaviour
         if (SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping)
             return false;
 
+        if (FlowerBloomCinematic.isCinematicActive)
+            return false;
+
+        if (EndingManager.isEndingActive)
+            return false;
+
         return true;
     }
 
@@ -455,6 +462,7 @@ public class GameManager : MonoBehaviour
 
         hasSeenNight1Dream = false;
         hasSeenGirlSmileDream = false;
+        hasSeenFlowerBloomCinematic = false;
 
         soilTileStates.Clear();
         InitializeInventory(true);

@@ -52,8 +52,11 @@ public class CharacterMovement : MonoBehaviour
         bool hasMoveInput = Mathf.Abs(x) > 0.01f || Mathf.Abs(z) > 0.01f;
 
         bool isSleeping = SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping;
+        bool isCinematic = FlowerBloomCinematic.isCinematicActive;
+        bool isFading = SceneFader.IsFading;
+        bool isEnding = EndingManager.isEndingActive;
 
-        if (NPCDialogue.isDialogueActive || PauseMenuManager.isPaused || PlayerToolController.isInventoryOpen || isSleeping)
+        if (NPCDialogue.isDialogueActive || PauseMenuManager.isPaused || PlayerToolController.isInventoryOpen || isSleeping || isCinematic || isFading || isEnding)
         {
             if (animator != null) animator.SetBool("isWalking", false);
 
@@ -64,6 +67,9 @@ public class CharacterMovement : MonoBehaviour
                 if (PauseMenuManager.isPaused) reasons += "PauseMenuManager.isPaused=true ";
                 if (PlayerToolController.isInventoryOpen) reasons += "PlayerToolController.isInventoryOpen=true ";
                 if (isSleeping) reasons += "SleepDreamManager.IsSleeping=true ";
+                if (isCinematic) reasons += "FlowerBloomCinematic.isCinematicActive=true ";
+                if (isFading) reasons += "SceneFader.IsFading=true ";
+                if (isEnding) reasons += "EndingManager.isEndingActive=true ";
                 LogMovementBlockWarning(reasons.Trim());
             }
             return;

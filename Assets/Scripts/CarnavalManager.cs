@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 public class CarnivalManager : MonoBehaviour
 {
@@ -41,70 +40,145 @@ public class CarnivalManager : MonoBehaviour
 
     private Transform playerTransform;
     private bool isPlayerNear = false;
-    private bool isTalking = false;
-    private bool isStartingCarnivalNow = false;
+    private bool isShowingPrompt = false;
     private bool showEndingScreen = false;
-    private string[] activeLines;
-    private int currentLine = 0;
+    private int celebrationOpenedFrame = -1;
     private bool isCurrentlyVisible = true;
+
+    public static void HideAllCelebrationScreens()
+    {
+        CarnivalManager[] managers = FindObjectsByType<CarnivalManager>(FindObjectsInactive.Include);
+        if (managers == null) return;
+
+        for (int i = 0; i < managers.Length; i++)
+        {
+            if (managers[i] != null)
+            {
+                managers[i].HideCelebrationScreen();
+            }
+        }
+    }
+
+    public void HideCelebrationScreen()
+    {
+        showEndingScreen = false;
+    }
 
     void Start()
     {
-        GameObject player = GameObject.FindWithTag("Player");
-        if (player == null) player = GameObject.Find("Mobile_FreeSample_male_1");
-        if (player != null) playerTransform = player.transform;
-
+        EnsurePlayerReference();
         UpdateVisibility(true);
+    }
+
+    void OnDisable()
+    {
+        HidePrompt();
+    }
+
+    void OnDestroy()
+    {
+        HidePrompt();
+    }
+
+    void EnsurePlayerReference()
+    {
+        if (playerTransform == null || !playerTransform.gameObject.activeInHierarchy)
+        {
+            GameObject player = GameObject.FindWithTag("Player");
+            if (player == null) player = GameObject.Find("Mobile_FreeSample_male_1");
+            if (player != null) playerTransform = player.transform;
+        }
+    }
+
+    bool IsInteractionBlocked()
+    {
+        if (PauseMenuManager.isPaused) return true;
+        if (NPCDialogue.isDialogueActive) return true;
+        if (PlayerToolController.isInventoryOpen) return true;
+        if (SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping) return true;
+        if (FlowerBloomCinematic.isCinematicActive) return true;
+        if (SceneFader.IsFading) return true;
+        if (EndingManager.isEndingActive) return true;
+        return false;
     }
 
     void Update()
     {
         if (showEndingScreen)
         {
+            HidePrompt();
+
+            if (EndingManager.isEndingActive)
+            {
+                showEndingScreen = false;
+                return;
+            }
+
+            if (Time.frameCount <= celebrationOpenedFrame) return;
+
             if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space))
             {
                 showEndingScreen = false;
                 NPCDialogue.isDialogueActive = false;
             }
-            else if (Input.GetKeyDown(KeyCode.M))
+            else if (Input.GetKeyDown(KeyCode.F))
             {
+                showEndingScreen = false;
                 NPCDialogue.isDialogueActive = false;
-                SceneManager.LoadScene(mainMenuSceneName);
+                EndingManager.TriggerEnding();
             }
             return;
         }
 
-        if (!isTalking)
+        if (!NPCDialogue.isDialogueActive)
         {
             UpdateVisibility(false);
         }
 
-        if (!isCurrentlyVisible)
+        if (!isCurrentlyVisible || IsInteractionBlocked())
         {
             isPlayerNear = false;
+            HidePrompt();
             return;
         }
 
-        if (isTalking && activeLines != null)
+        EnsurePlayerReference();
+        if (playerTransform == null)
         {
-            if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetMouseButtonDown(0))
-            {
-                currentLine++;
-                if (currentLine >= activeLines.Length)
-                {
-                    EndDialogue();
-                }
-            }
+            isPlayerNear = false;
+            HidePrompt();
             return;
         }
-
-        if (playerTransform == null || NPCDialogue.isDialogueActive) return;
 
         isPlayerNear = Vector3.Distance(transform.position, playerTransform.position) <= interactDistance;
 
-        if (isPlayerNear && Input.GetKeyDown(KeyCode.E))
+        if (isPlayerNear)
         {
-            StartInteraction();
+            if (CozyHUDManager.Instance != null)
+            {
+                CozyHUDManager.Instance.ShowInteractionPrompt(this, $"[E] {promptName}");
+                isShowingPrompt = true;
+            }
+
+            if (Input.GetKeyDown(KeyCode.E))
+            {
+                HidePrompt();
+                StartInteraction();
+            }
+        }
+        else
+        {
+            HidePrompt();
+        }
+    }
+
+    void HidePrompt()
+    {
+        if (isShowingPrompt)
+        {
+            if (CozyHUDManager.Instance != null)
+                CozyHUDManager.Instance.HideInteractionPrompt(this);
+            isShowingPrompt = false;
         }
     }
 
@@ -140,103 +214,62 @@ public class CarnivalManager : MonoBehaviour
 
     void StartInteraction()
     {
+        string[] chosenLines;
+        bool startingCarnivalNow = false;
+
         if (GameManager.Instance != null && GameManager.Instance.hasStartedCarnival)
         {
-            activeLines = afterCarnivalLines;
-            isStartingCarnivalNow = false;
+            chosenLines = afterCarnivalLines;
         }
         else if (GameManager.Instance != null && GameManager.Instance.GetCropCount(CropType.Corn) >= requiredCornCount)
         {
-            activeLines = finaleLines;
-            isStartingCarnivalNow = true;
+            chosenLines = finaleLines;
+            startingCarnivalNow = true;
         }
         else
         {
-            activeLines = needCornLines;
-            isStartingCarnivalNow = false;
+            chosenLines = needCornLines;
         }
 
-        currentLine = 0;
-        isTalking = true;
-        NPCDialogue.isDialogueActive = true;
-    }
-
-    void EndDialogue()
-    {
-        isTalking = false;
-        activeLines = null;
-
-        if (isStartingCarnivalNow && GameManager.Instance != null)
+        CozyDialogueUI.Show(chosenLines, onComplete: () =>
         {
-            GameManager.Instance.UseCrop(CropType.Corn, requiredCornCount);
-            GameManager.Instance.hasStartedCarnival = true;
-            isStartingCarnivalNow = false;
-            UpdateCelebrationEffects();
-            showEndingScreen = true;
-            NPCDialogue.isDialogueActive = true;
-        }
-        else
-        {
-            NPCDialogue.isDialogueActive = false;
-        }
+            if (startingCarnivalNow && GameManager.Instance != null)
+            {
+                if (GameManager.Instance.UseCrop(CropType.Corn, requiredCornCount))
+                {
+                    GameManager.Instance.hasStartedCarnival = true;
+                    UpdateCelebrationEffects();
+                    celebrationOpenedFrame = Time.frameCount;
+                    showEndingScreen = true;
+                    NPCDialogue.isDialogueActive = true;
+                }
+            }
+        });
     }
 
     void OnGUI()
     {
-        if (showEndingScreen)
-        {
-            GUI.backgroundColor = new Color(0.05f, 0.05f, 0.08f, 0.92f);
-            GUI.Box(new Rect(0, 0, Screen.width, Screen.height), "");
+        if (!showEndingScreen || EndingManager.isEndingActive) return;
 
-            GUIStyle titleStyle = new GUIStyle(GUI.skin.label);
-            titleStyle.fontSize = 36;
-            titleStyle.fontStyle = FontStyle.Bold;
-            titleStyle.alignment = TextAnchor.MiddleCenter;
-            titleStyle.normal.textColor = new Color(1f, 0.88f, 0.45f);
+        GUI.backgroundColor = new Color(0.05f, 0.05f, 0.08f, 0.92f);
+        GUI.Box(new Rect(0, 0, Screen.width, Screen.height), "");
 
-            GUIStyle bodyStyle = new GUIStyle(GUI.skin.label);
-            bodyStyle.fontSize = 20;
-            bodyStyle.wordWrap = true;
-            bodyStyle.richText = true;
-            bodyStyle.alignment = TextAnchor.MiddleCenter;
-            bodyStyle.normal.textColor = Color.white;
+        GUIStyle titleStyle = new GUIStyle(GUI.skin.label);
+        titleStyle.fontSize = 36;
+        titleStyle.fontStyle = FontStyle.Bold;
+        titleStyle.alignment = TextAnchor.MiddleCenter;
+        titleStyle.normal.textColor = new Color(1f, 0.88f, 0.45f);
 
-            GUI.Label(new Rect(0, Screen.height * 0.28f, Screen.width, 60), "THE LAST HARVEST", titleStyle);
-            GUI.Label(new Rect(Screen.width * 0.15f, Screen.height * 0.40f, Screen.width * 0.70f, 120),
-                "Kıtlık bitti. Kasaba yeniden nefes alıyor.\nÖlüm, ilk kez bir şeyleri almak yerine yaşatmanın tadını çıkardı.\n\n<size=15><color=#CCCCCC>[Boşluk / Enter]: Kasabada Gezmeye Devam Et   |   [M]: Ana Menüye Dön</color></size>",
-                bodyStyle);
-            return;
-        }
+        GUIStyle bodyStyle = new GUIStyle(GUI.skin.label);
+        bodyStyle.fontSize = 20;
+        bodyStyle.wordWrap = true;
+        bodyStyle.richText = true;
+        bodyStyle.alignment = TextAnchor.MiddleCenter;
+        bodyStyle.normal.textColor = Color.white;
 
-        if (!isCurrentlyVisible) return;
-
-        if (isTalking && activeLines != null && currentLine < activeLines.Length)
-        {
-            GUIStyle dialogStyle = new GUIStyle(GUI.skin.box);
-            dialogStyle.fontSize = 18;
-            dialogStyle.wordWrap = true;
-            dialogStyle.richText = true;
-            dialogStyle.alignment = TextAnchor.UpperLeft;
-            dialogStyle.normal.textColor = Color.white;
-            dialogStyle.padding = new RectOffset(25, 25, 20, 20);
-
-            float width = Screen.width * 0.75f;
-            float height = 160f;
-            float x = (Screen.width - width) / 2f;
-            float y = Screen.height - height - 40f;
-
-            GUI.backgroundColor = new Color(0.08f, 0.08f, 0.12f, 0.95f);
-            GUI.Box(new Rect(x, y, width, height), $"{activeLines[currentLine]}\n\n<size=13><color=#AAAAAA><i>[Sol Tık veya Boşluk ile devam et...]</i></color></size>", dialogStyle);
-        }
-        else if (isPlayerNear && !NPCDialogue.isDialogueActive)
-        {
-            GUIStyle promptStyle = new GUIStyle(GUI.skin.box);
-            promptStyle.fontSize = 15;
-            promptStyle.alignment = TextAnchor.MiddleCenter;
-            promptStyle.normal.textColor = Color.white;
-
-            GUI.backgroundColor = new Color(0f, 0f, 0f, 0.85f);
-            GUI.Box(new Rect((Screen.width - 260) / 2f, Screen.height - 130, 260, 35), $"<b>[E] {promptName}</b>", promptStyle);
-        }
+        GUI.Label(new Rect(0, Screen.height * 0.28f, Screen.width, 60), "THE LAST HARVEST", titleStyle);
+        GUI.Label(new Rect(Screen.width * 0.15f, Screen.height * 0.40f, Screen.width * 0.70f, 120),
+            "Kıtlık bitti. Kasaba yeniden nefes alıyor.\nÖlüm, ilk kez bir şeyleri almak yerine yaşatmanın tadını çıkardı.\n\n<size=15><color=#CCCCCC>[Boşluk / Enter]: Kasabada Gezmeye Devam Et   |   [F]: Finali ve Jeneriği İzle</color></size>",
+            bodyStyle);
     }
 }

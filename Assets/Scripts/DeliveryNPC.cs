@@ -22,12 +22,21 @@ public class DeliveryNPC : MonoBehaviour
 
     private Transform playerTransform;
     private bool isPlayerNear = false;
-    private string[] activeLines;
-    private int currentLine = 0;
+    private bool isShowingPrompt = false;
 
     void Start()
     {
         EnsurePlayerReference();
+    }
+
+    void OnDisable()
+    {
+        HidePrompt();
+    }
+
+    void OnDestroy()
+    {
+        HidePrompt();
     }
 
     void EnsurePlayerReference()
@@ -40,35 +49,68 @@ public class DeliveryNPC : MonoBehaviour
         }
     }
 
+    bool IsInteractionBlocked()
+    {
+        if (PauseMenuManager.isPaused) return true;
+        if (NPCDialogue.isDialogueActive) return true;
+        if (PlayerToolController.isInventoryOpen) return true;
+        if (SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping) return true;
+        if (FlowerBloomCinematic.isCinematicActive) return true;
+        if (SceneFader.IsFading) return true;
+        return false;
+    }
+
     void Update()
     {
-        if (PauseMenuManager.isPaused) return;
-
-        if (activeLines != null)
+        if (IsInteractionBlocked())
         {
-            if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetMouseButtonDown(0))
-            {
-                currentLine++;
-                if (currentLine >= activeLines.Length)
-                {
-                    activeLines = null;
-                    NPCDialogue.isDialogueActive = false;
-                }
-            }
+            isPlayerNear = false;
+            HidePrompt();
             return;
         }
 
-        if (NPCDialogue.isDialogueActive || PlayerToolController.isInventoryOpen) return;
-        if (SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping) return;
-
         EnsurePlayerReference();
-        if (playerTransform == null) return;
+        if (playerTransform == null)
+        {
+            isPlayerNear = false;
+            HidePrompt();
+            return;
+        }
 
         isPlayerNear = Vector3.Distance(transform.position, playerTransform.position) <= interactDistance;
 
-        if (isPlayerNear && Input.GetKeyDown(KeyCode.E))
+        if (isPlayerNear)
         {
-            TryDeliver();
+            ShowPrompt();
+
+            if (Input.GetKeyDown(KeyCode.E))
+            {
+                HidePrompt();
+                TryDeliver();
+            }
+        }
+        else
+        {
+            HidePrompt();
+        }
+    }
+
+    void ShowPrompt()
+    {
+        if (CozyHUDManager.Instance != null)
+        {
+            CozyHUDManager.Instance.ShowInteractionPrompt(this, $"[E] {npcName} ile Konuş");
+            isShowingPrompt = true;
+        }
+    }
+
+    void HidePrompt()
+    {
+        if (isShowingPrompt)
+        {
+            if (CozyHUDManager.Instance != null)
+                CozyHUDManager.Instance.HideInteractionPrompt(this);
+            isShowingPrompt = false;
         }
     }
 
@@ -126,40 +168,6 @@ public class DeliveryNPC : MonoBehaviour
 
     void StartLines(string[] lines)
     {
-        activeLines = lines;
-        currentLine = 0;
-        NPCDialogue.isDialogueActive = true;
-    }
-
-    void OnGUI()
-    {
-        if (activeLines != null)
-        {
-            GUIStyle dialogStyle = new GUIStyle(GUI.skin.box);
-            dialogStyle.fontSize = 18;
-            dialogStyle.wordWrap = true;
-            dialogStyle.richText = true;
-            dialogStyle.alignment = TextAnchor.UpperLeft;
-            dialogStyle.normal.textColor = Color.white;
-            dialogStyle.padding = new RectOffset(25, 25, 20, 20);
-
-            float width = Screen.width * 0.75f;
-            float height = 160f;
-            float x = (Screen.width - width) / 2f;
-            float y = Screen.height - height - 40f;
-
-            GUI.backgroundColor = new Color(0.08f, 0.08f, 0.12f, 0.95f);
-            GUI.Box(new Rect(x, y, width, height), $"{activeLines[currentLine]}\n\n<size=13><color=#AAAAAA><i>[Sol Tık veya Boşluk ile devam et...]</i></color></size>", dialogStyle);
-        }
-        else if (isPlayerNear && !NPCDialogue.isDialogueActive && !PauseMenuManager.isPaused && !PlayerToolController.isInventoryOpen)
-        {
-            GUIStyle promptStyle = new GUIStyle(GUI.skin.box);
-            promptStyle.fontSize = 15;
-            promptStyle.alignment = TextAnchor.MiddleCenter;
-            promptStyle.normal.textColor = Color.white;
-
-            GUI.backgroundColor = new Color(0f, 0f, 0f, 0.85f);
-            GUI.Box(new Rect((Screen.width - 260) / 2f, Screen.height - 130, 260, 35), $"<b>[E] {npcName} ile Konuş</b>", promptStyle);
-        }
+        CozyDialogueUI.Show(lines);
     }
 }
