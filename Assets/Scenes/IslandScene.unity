@@ -978,6 +978,9 @@ MonoBehaviour:
   hasReceivedWheatQuestDay3: 0
   hasResolvedFlourArgument: 0
   hasStartedCarnival: 0
+  hasSeenNight1Dream: 0
+  hasSeenGirlSmileDream: 0
+  hasSeenFlowerBloomCinematic: 0
   autoSaveOnNewDay: 1
   cropVisuals:
   - cropType: 1
@@ -1097,6 +1100,118 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: bd18c444739b9e04781998de0a83c87b, type: 3}
   m_PrefabInstance: {fileID: 161608529}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &163310894
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 163310895}
+  - component: {fileID: 163310898}
+  - component: {fileID: 163310897}
+  - component: {fileID: 163310896}
+  m_Layer: 0
+  m_Name: Sphere
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &163310895
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 163310894}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 2.199997, y: 0.8000001, z: -17.3}
+  m_LocalScale: {x: 0.1, y: 0.1, z: 0.1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 202732572}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!135 &163310896
+SphereCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 163310894}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Radius: 0.5
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!23 &163310897
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 163310894}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!33 &163310898
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 163310894}
+  m_Mesh: {fileID: 10207, guid: 0000000000000000e000000000000000, type: 0}
 --- !u!1001 &170729383
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1352,6 +1467,84 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1408239921}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1001 &191508036
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 202732572}
+    m_Modifications:
+    - target: {fileID: -8679921383154817045, guid: 5a4ace0b987ba034089c47f76e603d96, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 0.1
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 5a4ace0b987ba034089c47f76e603d96, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 0.1
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 5a4ace0b987ba034089c47f76e603d96, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 0.1
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 5a4ace0b987ba034089c47f76e603d96, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 2.2645226
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 5a4ace0b987ba034089c47f76e603d96, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.77086
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 5a4ace0b987ba034089c47f76e603d96, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -17.25626
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 5a4ace0b987ba034089c47f76e603d96, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 5a4ace0b987ba034089c47f76e603d96, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 5a4ace0b987ba034089c47f76e603d96, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 5a4ace0b987ba034089c47f76e603d96, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 5a4ace0b987ba034089c47f76e603d96, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 5a4ace0b987ba034089c47f76e603d96, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 5a4ace0b987ba034089c47f76e603d96, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 5a4ace0b987ba034089c47f76e603d96, type: 3}
+      propertyPath: m_Name
+      value: Flower_3_Single
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 5a4ace0b987ba034089c47f76e603d96, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 5a4ace0b987ba034089c47f76e603d96, type: 3}
+--- !u!4 &191508037 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 5a4ace0b987ba034089c47f76e603d96, type: 3}
+  m_PrefabInstance: {fileID: 191508036}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &195158839
 GameObject:
   m_ObjectHideFlags: 0
@@ -1771,6 +1964,64 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: bd18c444739b9e04781998de0a83c87b, type: 3}
   m_PrefabInstance: {fileID: 202334187}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &202732571
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 202732572}
+  - component: {fileID: 202732573}
+  m_Layer: 0
+  m_Name: FlowerBloomPoint
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &202732572
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 202732571}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 41.352, y: -0.8000001, z: 8.099261}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 191508037}
+  - {fileID: 163310895}
+  - {fileID: 694042425}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &202732573
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 202732571}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 25b86be1aa6cc814194ffebd9781c355, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FlowerBloomCinematic
+  cameraFocusPoint: {fileID: 694042425}
+  lookAtTarget: {fileID: 191508037}
+  flowerRoot: {fileID: 163310895}
+  bloomTargets: []
+  bloomParticles: {fileID: 0}
+  startDelay: 0.35
+  moveDuration: 1.6
+  bloomDuration: 1.8
+  holdDuration: 1.8
+  returnDuration: 1.4
+  subtitleText: "Kurumu\u015F topra\u011F\u0131n kenar\u0131nda ilk \xE7i\xE7ek a\xE7t\u0131..."
 --- !u!1001 &212094065
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1979,6 +2230,191 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 83af92d006925ca448ca9f3ca7734300, type: 3}
   m_PrefabInstance: {fileID: 224935898}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &240041775
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 240041776}
+  - component: {fileID: 240041781}
+  - component: {fileID: 240041780}
+  - component: {fileID: 240041779}
+  - component: {fileID: 240041778}
+  - component: {fileID: 240041777}
+  m_Layer: 0
+  m_Name: "kasabal\u0131"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &240041776
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 240041775}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 9.200001, y: 0.90000004, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1061459584}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &240041777
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 240041775}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f1490b191d385ef42aed850235b0a3a6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TownVillagerAI
+  villagerName: "Kasabal\u0131"
+  interactVerb: "Konu\u015F"
+  interactRange: 2.8
+  villagerPortrait: {fileID: 0}
+  minDayToAppear: 1
+  requirePumpkinsDelivered: 1
+  requireFlourResolved: 0
+  requireCarnivalStarted: 0
+  hideUntilConditionMet: 1
+  waypoints: []
+  randomWaypointOrder: 0
+  wanderRadius: 7
+  walkSpeed: 1.5
+  minWaitTime: 2
+  maxWaitTime: 5.5
+  turnSpeed: 6
+  maxTravelTime: 16
+  resumeDelayAfterDialogue: 0.9
+  speedParam: Speed
+  isWalkingParam: IsWalking
+  pickSingleRandomLine: 1
+  stage1Lines:
+  - "Toprak kupkuru... \u0130nsanlar\u0131n y\xFCz\xFCnde nefes alacak h\xE2l kalmad\u0131."
+  - "Eskiden bu meydan \xE7ocuk sesleriyle dolard\u0131. \u015Eimdi sadece r\xFCzg\xE2r esiyor."
+  - "F\u0131r\u0131n g\xFCnlerdir yanm\u0131yor. K\u0131tl\u0131k hepimizi susturdu..."
+  stage2Lines:
+  - "Duydun mu? Hasta k\u0131za \xE7iftlikten taze balkaba\u011F\u0131 gelmi\u015F. Uzun zamand\u0131r ilk g\xFCzel haber bu."
+  - "R\xFCzg\xE2r bile bug\xFCn biraz daha yumu\u015Fak esiyor sanki. \xC7iftlikte bir \u015Feyler de\u011Fi\u015Fiyor."
+  - "\u0130nsanlar yeniden kap\u0131 \xF6nlerine \xE7\u0131kmaya ba\u015Flad\u0131. Belki ada tamamen \xF6lmemi\u015Ftir..."
+  stage3Lines:
+  - "F\u0131r\u0131ndan taze ekmek kokusu geliyor! Uzun zamand\u0131r ilk kez soka\u011F\u0131m\u0131z b\xF6yle kokuyor."
+  - "F\u0131r\u0131nc\u0131yla kasabal\u0131 az \xF6nce bar\u0131\u015Ft\u0131, birlikte hamur yo\u011Furuyorlar. Sa\u011F olas\u0131n yabanc\u0131."
+  - "S\u0131cak bir somun ekmek bile herkesin omuzlar\u0131ndan y\xFCk\xFC ald\u0131."
+  stage4Lines:
+  - "Meydan yeniden c\u0131v\u0131l c\u0131v\u0131l! Bu karnaval\u0131 y\u0131llard\u0131r bekliyorduk."
+  - "Her \u015Fey senin eme\u011Finle canland\u0131. Adan\u0131n en g\xFCzel g\xFCn\xFCn\xFC ya\u015F\u0131yoruz!"
+  - "\xC7ocuklar g\xFCl\xFCyor, masalar doluyor... Bize yeniden umut verdi\u011Fin i\xE7in te\u015Fekk\xFCrler!"
+--- !u!195 &240041778
+NavMeshAgent:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 240041775}
+  m_Enabled: 1
+  m_AgentTypeID: 0
+  m_Radius: 0.5
+  m_Speed: 3.5
+  m_Acceleration: 8
+  avoidancePriority: 50
+  m_AngularSpeed: 120
+  m_StoppingDistance: 0
+  m_AutoTraverseOffMeshLink: 1
+  m_AutoBraking: 1
+  m_AutoRepath: 1
+  m_Height: 1
+  m_BaseOffset: 0.5
+  m_WalkableMask: 4294967295
+  m_ObstacleAvoidanceType: 4
+--- !u!65 &240041779
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 240041775}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1, y: 1, z: 1}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!23 &240041780
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 240041775}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!33 &240041781
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 240041775}
+  m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
 --- !u!1001 &242251948
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2119,6 +2555,191 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: bd18c444739b9e04781998de0a83c87b, type: 3}
   m_PrefabInstance: {fileID: 254777527}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &255563382
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 255563383}
+  - component: {fileID: 255563388}
+  - component: {fileID: 255563387}
+  - component: {fileID: 255563386}
+  - component: {fileID: 255563385}
+  - component: {fileID: 255563384}
+  m_Layer: 0
+  m_Name: "kasabal\u0131 (1)"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &255563383
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 255563382}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 9.200001, y: 0.90000004, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1061459584}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &255563384
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 255563382}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f1490b191d385ef42aed850235b0a3a6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TownVillagerAI
+  villagerName: "Kasabal\u0131"
+  interactVerb: "Konu\u015F"
+  interactRange: 2.8
+  villagerPortrait: {fileID: 0}
+  minDayToAppear: 1
+  requirePumpkinsDelivered: 0
+  requireFlourResolved: 0
+  requireCarnivalStarted: 0
+  hideUntilConditionMet: 1
+  waypoints: []
+  randomWaypointOrder: 0
+  wanderRadius: 7
+  walkSpeed: 1.5
+  minWaitTime: 2
+  maxWaitTime: 5.5
+  turnSpeed: 6
+  maxTravelTime: 16
+  resumeDelayAfterDialogue: 0.9
+  speedParam: Speed
+  isWalkingParam: IsWalking
+  pickSingleRandomLine: 1
+  stage1Lines:
+  - "Toprak kupkuru... \u0130nsanlar\u0131n y\xFCz\xFCnde nefes alacak h\xE2l kalmad\u0131."
+  - "Eskiden bu meydan \xE7ocuk sesleriyle dolard\u0131. \u015Eimdi sadece r\xFCzg\xE2r esiyor."
+  - "F\u0131r\u0131n g\xFCnlerdir yanm\u0131yor. K\u0131tl\u0131k hepimizi susturdu..."
+  stage2Lines:
+  - "Duydun mu? Hasta k\u0131za \xE7iftlikten taze balkaba\u011F\u0131 gelmi\u015F. Uzun zamand\u0131r ilk g\xFCzel haber bu."
+  - "R\xFCzg\xE2r bile bug\xFCn biraz daha yumu\u015Fak esiyor sanki. \xC7iftlikte bir \u015Feyler de\u011Fi\u015Fiyor."
+  - "\u0130nsanlar yeniden kap\u0131 \xF6nlerine \xE7\u0131kmaya ba\u015Flad\u0131. Belki ada tamamen \xF6lmemi\u015Ftir..."
+  stage3Lines:
+  - "F\u0131r\u0131ndan taze ekmek kokusu geliyor! Uzun zamand\u0131r ilk kez soka\u011F\u0131m\u0131z b\xF6yle kokuyor."
+  - "F\u0131r\u0131nc\u0131yla kasabal\u0131 az \xF6nce bar\u0131\u015Ft\u0131, birlikte hamur yo\u011Furuyorlar. Sa\u011F olas\u0131n yabanc\u0131."
+  - "S\u0131cak bir somun ekmek bile herkesin omuzlar\u0131ndan y\xFCk\xFC ald\u0131."
+  stage4Lines:
+  - "Meydan yeniden c\u0131v\u0131l c\u0131v\u0131l! Bu karnaval\u0131 y\u0131llard\u0131r bekliyorduk."
+  - "Her \u015Fey senin eme\u011Finle canland\u0131. Adan\u0131n en g\xFCzel g\xFCn\xFCn\xFC ya\u015F\u0131yoruz!"
+  - "\xC7ocuklar g\xFCl\xFCyor, masalar doluyor... Bize yeniden umut verdi\u011Fin i\xE7in te\u015Fekk\xFCrler!"
+--- !u!195 &255563385
+NavMeshAgent:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 255563382}
+  m_Enabled: 1
+  m_AgentTypeID: 0
+  m_Radius: 0.5
+  m_Speed: 3.5
+  m_Acceleration: 8
+  avoidancePriority: 50
+  m_AngularSpeed: 120
+  m_StoppingDistance: 0
+  m_AutoTraverseOffMeshLink: 1
+  m_AutoBraking: 1
+  m_AutoRepath: 1
+  m_Height: 1
+  m_BaseOffset: 0.5
+  m_WalkableMask: 4294967295
+  m_ObstacleAvoidanceType: 4
+--- !u!65 &255563386
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 255563382}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1, y: 1, z: 1}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!23 &255563387
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 255563382}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!33 &255563388
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 255563382}
+  m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
 --- !u!1 &272914329
 GameObject:
   m_ObjectHideFlags: 0
@@ -5257,6 +5878,7 @@ GameObject:
   - component: {fileID: 581695950}
   - component: {fileID: 581695949}
   - component: {fileID: 581695948}
+  - component: {fileID: 581695952}
   m_Layer: 0
   m_Name: Ground
   m_TagString: Untagged
@@ -5357,6 +5979,38 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1408239921}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &581695952
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 581695947}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a5ac11cc976e418e8d13136b07e1f52, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.AI.Navigation::Unity.AI.Navigation.NavMeshSurface
+  m_SerializedVersion: 0
+  m_AgentTypeID: 0
+  m_CollectObjects: 0
+  m_Size: {x: 10, y: 10, z: 10}
+  m_Center: {x: 0, y: 2, z: 0}
+  m_LayerMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_UseGeometry: 0
+  m_DefaultArea: 0
+  m_GenerateLinks: 0
+  m_IgnoreNavMeshAgent: 1
+  m_IgnoreNavMeshObstacle: 1
+  m_OverrideTileSize: 0
+  m_TileSize: 256
+  m_OverrideVoxelSize: 0
+  m_VoxelSize: 0.16666667
+  m_MinRegionArea: 2
+  m_NavMeshData: {fileID: 23800000, guid: aa3a3ad5ea11260489f29fae587e6c14, type: 2}
+  m_BuildHeightMesh: 0
 --- !u!1001 &598515858
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -6061,6 +6715,37 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 21aec2d3bc42a5042813f1f8603bc932, type: 3}
+--- !u!1 &694042424
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 694042425}
+  m_Layer: 0
+  m_Name: Camera
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &694042425
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 694042424}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 2.7186203, y: 0.7800001, z: -17.126232}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 202732572}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &694121920
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -10447,6 +11132,8 @@ Transform:
   - {fileID: 195158843}
   - {fileID: 2120141543}
   - {fileID: 2039382958}
+  - {fileID: 240041776}
+  - {fileID: 255563383}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1062825470
@@ -15098,6 +15785,18 @@ MonoBehaviour:
   - "<b>Eski Fener Bek\xE7isi:</b>\n\n\u2014 \u0130leride ba\u015Fka isteklerim de olabilir. G\xFCn sonunda yard\u0131m\u0131n\u0131n kar\u015F\u0131l\u0131\u011F\u0131nda sana s\u0131cak bir kap yemek veririm. Bo\u015F bir odam var, oraya da istedi\u011Fin gibi yerle\u015F."
   - "<b>\xD6l\xFCm:</b>\n\n\u2014 Te\u015Fekk\xFCr ederim..."
   - "<b>Eski Fener Bek\xE7isi:</b>\n\n\u2014 Al, bunlar tohumlar\u0131n. \u0130stedi\u011Fin zaman ekmeye ba\u015Fla. Su kovas\u0131 da evin yan\u0131nda duruyor, benim hayvanlarla ilgilenmem laz\u0131m. Bir \u015Fey olursa ah\u0131rda olaca\u011F\u0131m.\n\n<color=#FFD700><i>[\u0130pucu: 1-\xC7apa | 2-Tohum | 3-Sulama | 4-Hasat (Sol T\u0131k) | U-Uyu (Ertesi G\xFCn)]</i></color>"
+  day2QuestLines:
+  - "<b>\xD6l\xFCm:</b>\n\n\u2014 Ekinler oldu."
+  - "<b>Eski Fener Bek\xE7isi:</b>\n\n\u2014 Eline sa\u011Fl\u0131k. Bunlar\u0131 bizim i\xE7in de\u011Fil, kasabadaki bir aile i\xE7in yeti\u015Ftirdik. Evleri kasaba meydan\u0131n\u0131n hemen ilerisinde. Bunlar\u0131 onlara g\xF6t\xFCr\xFCr m\xFCs\xFCn?"
+  - "<b>\xD6l\xFCm:</b>\n\n\u2014 G\xF6t\xFCr\xFCr\xFCm."
+  day3QuestLines:
+  - "<b>Eski Fener Bek\xE7isi:</b>\n\n\u2014 Kasabadan haber geldi. Son kalan un y\xFCz\xFCnden f\u0131r\u0131nc\u0131yla bir kasabal\u0131 birbirine girmi\u015F."
+  - "<b>Eski Fener Bek\xE7isi:</b>\n\n\u2014 Tarladan toplad\u0131\u011F\u0131n bu\u011Fdaylar\u0131 onlara g\xF6t\xFCr\xFCrsen kavga b\xFCy\xFCmeden biter."
+  - "<b>\xD6l\xFCm:</b>\n\n\u2014 Hemen gidiyorum."
+  day4BeforeCarnivalLines:
+  - "<b>Eski Fener Bek\xE7isi:</b>\n\n\u2014 Kasaba meydan\u0131nda hasat karnaval\u0131 haz\u0131rlan\u0131yormu\u015F. Son 3 m\u0131s\u0131r\u0131 toplay\u0131p onlara g\xF6t\xFCr, bug\xFCn senin g\xFCn\xFCn."
+  day4AfterCarnivalLines:
+  - "<b>Eski Fener Bek\xE7isi:</b>\n\n\u2014 Kasaba sonunda yeniden g\xFCl\xFCms\xFCyor. Her \u015Fey i\xE7in te\u015Fekk\xFCrler dostum."
   triggerOnGameStart: 1
 --- !u!135 &1511212852
 SphereCollider:
@@ -16205,6 +16904,7 @@ GameObject:
   - component: {fileID: 1645024434}
   - component: {fileID: 1645024433}
   - component: {fileID: 1645024432}
+  - component: {fileID: 1645024436}
   m_Layer: 0
   m_Name: Cube
   m_TagString: Untagged
@@ -16305,6 +17005,38 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1042318803}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1645024436
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1645024431}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a5ac11cc976e418e8d13136b07e1f52, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.AI.Navigation::Unity.AI.Navigation.NavMeshSurface
+  m_SerializedVersion: 0
+  m_AgentTypeID: 0
+  m_CollectObjects: 0
+  m_Size: {x: 10, y: 10, z: 10}
+  m_Center: {x: 0, y: 2, z: 0}
+  m_LayerMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_UseGeometry: 0
+  m_DefaultArea: 0
+  m_GenerateLinks: 0
+  m_IgnoreNavMeshAgent: 1
+  m_IgnoreNavMeshObstacle: 1
+  m_OverrideTileSize: 0
+  m_TileSize: 256
+  m_OverrideVoxelSize: 0
+  m_VoxelSize: 0.16666667
+  m_MinRegionArea: 2
+  m_NavMeshData: {fileID: 23800000, guid: 02206b95cb7e0c74dba7b145282d2ec9, type: 2}
+  m_BuildHeightMesh: 0
 --- !u!1 &1645570768
 GameObject:
   m_ObjectHideFlags: 0
@@ -16363,7 +17095,25 @@ MonoBehaviour:
   cameraSmoothness: 5
   targetHeightOffset: 1.2
   useFixedAngleOnSceneEnter: 0
+  enableWallProtection: 1
+  collisionLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  pivotHeightOffset: 1.35
+  sphereRadius: 0.25
+  wallBuffer: 0.2
+  minCameraDistance: 0.75
+  pullInSpeed: 22
+  pullOutSpeed: 7
   useLegacyOnGUI: 0
+  hoeTrigger: Hoe
+  plantTrigger: Plant
+  waterTrigger: Water
+  pullBool: IsPulling
+  pullCompleteTrigger: HarvestPull
+  fallbackPickupTrigger: Pickup
+  farmTurnSpeed: 14
+  harvestPullDuration: 0.85
 --- !u!4 &1645570771
 Transform:
   m_ObjectHideFlags: 0
@@ -16405,6 +17155,8 @@ MonoBehaviour:
   - "<b>\xD6l\xFCm:</b>\n\n\u2014 Bu... neydi b\xF6yle? \u0130lk kez karanl\u0131k bu kadar sessizdi."
   defaultDream:
   - "<i>Derin ve sessiz bir uykuya dald\u0131n...</i>"
+  normalSleepText: "<i>Gece sessizce ge\xE7ti...</i>"
+  normalSleepHoldSeconds: 1.6
   audioSource: {fileID: 0}
   night1Sound: {fileID: 0}
   night2Sound: {fileID: 0}
@@ -16430,6 +17182,7 @@ MonoBehaviour:
   - {fileID: 8300000, guid: b6709f3f405a7ad409e16867f61c2d88, type: 3}
   weedClearClips: []
   repairClips: []
+  flowerBloomClip: {fileID: 0}
   grassFootstepClips:
   - {fileID: 0}
   dirtFootstepClips:
@@ -18570,6 +19323,8 @@ GameObject:
   - component: {fileID: 1850686556}
   - component: {fileID: 1850686555}
   - component: {fileID: 1850686559}
+  - component: {fileID: 1850686561}
+  - component: {fileID: 1850686560}
   m_Layer: 0
   m_Name: kedi
   m_TagString: Untagged
@@ -18691,6 +19446,59 @@ MonoBehaviour:
   inspectLines:
   - "<i>(\xDC\xE7 bacakl\u0131 kara kedi bacaklar\u0131na s\xFCrt\xFCn\xFCp m\u0131rlamaya ba\u015Flar.)</i>"
   - "<b>\xD6l\xFCm:</b>\n\n\u2014 H\xE2l\xE2 buradas\u0131n, k\xFC\xE7\xFCk \u015Fey."
+  onInspectStartedEvent:
+    m_PersistentCalls:
+      m_Calls: []
+  onInspectEndedEvent:
+    m_PersistentCalls:
+      m_Calls: []
+--- !u!114 &1850686560
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1850686554}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0748ed104f2b2e54cb6816bd0189b6ab, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BlackCatAI
+  wanderCenter: {fileID: 0}
+  wanderRadius: 8
+  walkSpeed: 1.4
+  minWaitTime: 2.5
+  maxWaitTime: 6
+  turnSpeed: 6
+  maxTravelTime: 14
+  resumeDelayAfterDialogue: 1.2
+  meowOrPurrClip: {fileID: 0}
+  meowVolume: 0.8
+  speedParam: Speed
+  isWalkingParam: IsWalking
+  isSittingParam: IsSitting
+--- !u!195 &1850686561
+NavMeshAgent:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1850686554}
+  m_Enabled: 1
+  m_AgentTypeID: 0
+  m_Radius: 0.3
+  m_Speed: 1.4
+  m_Acceleration: 8
+  avoidancePriority: 50
+  m_AngularSpeed: 120
+  m_StoppingDistance: 0
+  m_AutoTraverseOffMeshLink: 1
+  m_AutoBraking: 1
+  m_AutoRepath: 1
+  m_Height: 0.5
+  m_BaseOffset: 0.5
+  m_WalkableMask: 4294967295
+  m_ObstacleAvoidanceType: 4
 --- !u!1001 &1852737727
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -21916,3 +22724,4 @@ SceneRoots:
   - {fileID: 1974433072}
   - {fileID: 1467072212}
   - {fileID: 981474169}
+  - {fileID: 202732572}

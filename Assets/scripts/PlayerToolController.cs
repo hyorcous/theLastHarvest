@@ -66,6 +66,16 @@ public class PlayerToolController : MonoBehaviour
     [Tooltip("Açıkken sahneye her girişte sabit FarmScene başlangıç açısı kullanılır; kapalıyken oyuncunun döndürdüğü açı korunur.")]
     public bool useFixedAngleOnSceneEnter = false;
 
+    [Header("Duvar / Engel Koruması")]
+    public bool enableWallProtection = true;
+    public LayerMask collisionLayers = ~0;
+    public float pivotHeightOffset = 1.35f;
+    public float sphereRadius = 0.25f;
+    public float wallBuffer = 0.20f;
+    public float minCameraDistance = 0.75f;
+    public float pullInSpeed = 22f;
+    public float pullOutSpeed = 7f;
+
     [Header("Arayüz Ayarları")]
     [Tooltip("Kapalıyken yeni uGUI CozyHUDManager kullanılır; açılırsa eski OnGUI HUD çizilir.")]
     public bool useLegacyOnGUI = false;
@@ -88,6 +98,15 @@ public class PlayerToolController : MonoBehaviour
     private float pitch = DefaultPitch;
     private Camera mainCam;
     private bool needsFirstFrameSnap = true;
+    private float currentDistance = DefaultCameraDistance;
+    private bool hasInitializedCurrentDistance = false;
+
+    // SceneView Gizmo hata ayıklama verileri
+    private Vector3 lastGizmoPivot;
+    private Vector3 lastGizmoDesiredPos;
+    private Vector3 lastGizmoFinalPos;
+    private bool lastGizmoHitWall = false;
+    private bool hasGizmoData = false;
 
     private Animator playerAnimator;
     private bool hasHoeTrigger = false;
@@ -705,12 +724,68 @@ public class PlayerToolController : MonoBehaviour
         }
 
         Vector3 lookTarget = GetCameraLookTarget();
-        Vector3 targetPos = GetDesiredCameraPosition();
+        Vector3 desiredPos = GetDesiredCameraPosition();
+        Vector3 targetPos = desiredPos;
+        bool wallBlocking = false;
+
+        if (enableWallProtection)
+        {
+            Vector3 pivot = GetCameraWallPivot();
+            Vector3 toDesired = desiredPos - pivot;
+            float maxDist = toDesired.magnitude;
+
+            if (maxDist > 0.001f)
+            {
+                Vector3 castDir = toDesired / maxDist;
+                float safeDist = ComputeSafeCameraDistance(pivot, castDir, maxDist, out wallBlocking);
+
+                if (needsFirstFrameSnap || !hasInitializedCurrentDistance)
+                {
+                    currentDistance = safeDist;
+                    hasInitializedCurrentDistance = true;
+                }
+                else if (safeDist < currentDistance)
+                {
+                    float pullT = 1f - Mathf.Exp(-Mathf.Max(1f, pullInSpeed) * Time.deltaTime);
+                    currentDistance = Mathf.Lerp(currentDistance, safeDist, pullT);
+                    // Duvar arkasına 1 kare bile geçmemesi için hedef güvenli mesafeyi aşma
+                    if (wallBlocking && currentDistance > safeDist + 0.02f)
+                    {
+                        currentDistance = Mathf.MoveTowards(currentDistance, safeDist, Mathf.Max(1f, pullInSpeed) * Time.deltaTime);
+                    }
+                }
+                else
+                {
+                    float releaseT = 1f - Mathf.Exp(-Mathf.Max(0.5f, pullOutSpeed) * Time.deltaTime);
+                    currentDistance = Mathf.Lerp(currentDistance, safeDist, releaseT);
+                }
+
+                targetPos = pivot + castDir * currentDistance;
+
+                lastGizmoPivot = pivot;
+                lastGizmoDesiredPos = desiredPos;
+                lastGizmoFinalPos = targetPos;
+                lastGizmoHitWall = wallBlocking;
+                hasGizmoData = true;
+            }
+        }
+        else
+        {
+            currentDistance = cameraDistance;
+            hasInitializedCurrentDistance = true;
+            hasGizmoData = false;
+        }
 
         if (needsFirstFrameSnap)
         {
             mainCam.transform.position = targetPos;
             needsFirstFrameSnap = false;
+        }
+        else if (wallBlocking)
+        {
+            // Duvara çarpıldığında yumuşak dış mekân Lerp'i kamerayı duvarın arkasında bırakmasın
+            float fastT = 1f - Mathf.Exp(-Mathf.Max(cameraSmoothness, pullInSpeed) * Time.deltaTime);
+            mainCam.transform.position = Vector3.Lerp(mainCam.transform.position, targetPos, fastT);
         }
         else
         {
@@ -725,18 +800,154 @@ public class PlayerToolController : MonoBehaviour
         return playerTransform.position + Vector3.up * targetHeightOffset;
     }
 
+    Vector3 GetCameraWallPivot()
+    {
+        return playerTransform.position + Vector3.up * pivotHeightOffset;
+    }
+
     Vector3 GetDesiredCameraPosition()
     {
         Quaternion rotation = Quaternion.Euler(pitch, yaw, 0f);
         return GetCameraLookTarget() - (rotation * Vector3.forward * cameraDistance);
     }
 
+    float ComputeSafeCameraDistance(Vector3 pivot, Vector3 castDir, float maxDistance, out bool hitWall)
+    {
+        hitWall = false;
+        float safeRadius = Mathf.Max(0.05f, sphereRadius);
+        float nearClipBuffer = mainCam != null ? (mainCam.nearClipPlane + 0.04f) : 0.14f;
+        float effectiveBuffer = Mathf.Max(wallBuffer, nearClipBuffer);
+        float safeMinDist = Mathf.Clamp(minCameraDistance, 0.2f, maxDistance);
+
+        RaycastHit[] hits = Physics.SphereCastAll(
+            pivot,
+            safeRadius,
+            castDir,
+            maxDistance,
+            collisionLayers,
+            QueryTriggerInteraction.Ignore
+        );
+
+        if (hits == null || hits.Length == 0)
+            return maxDistance;
+
+        System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+
+        for (int i = 0; i < hits.Length; i++)
+        {
+            Collider col = hits[i].collider;
+            if (ShouldIgnoreCameraCollider(col))
+                continue;
+
+            hitWall = true;
+            return Mathf.Clamp(hits[i].distance - effectiveBuffer, safeMinDist, maxDistance);
+        }
+
+        return maxDistance;
+    }
+
+    bool ShouldIgnoreCameraCollider(Collider col)
+    {
+        if (col == null || col.isTrigger) return true;
+
+        Transform t = col.transform;
+        if (playerTransform != null)
+        {
+            if (t == playerTransform || t.IsChildOf(playerTransform) || playerTransform.IsChildOf(t))
+                return true;
+        }
+
+        // Hareketli NPC, kedi ve küçük etkileşim objeleri kamerayı zıplatmasın
+        if (col.GetComponentInParent<NPCDialogue>() != null) return true;
+        if (col.GetComponentInParent<DeliveryNPC>() != null) return true;
+        if (col.GetComponentInParent<MotherHouseNPC>() != null) return true;
+        if (col.GetComponentInParent<FlourArgumentNPC>() != null) return true;
+        if (col.GetComponentInParent<BlackCatAI>() != null) return true;
+        if (col.GetComponentInParent<TownVillagerAI>() != null) return true;
+        if (col.GetComponentInParent<ClearableWeed>() != null) return true;
+        if (col.GetComponentInParent<InspectableObject>() != null) return true;
+
+        return false;
+    }
+
     public void SnapCameraToTarget()
     {
         if (playerTransform == null || mainCam == null) return;
 
-        mainCam.transform.position = GetDesiredCameraPosition();
-        mainCam.transform.LookAt(GetCameraLookTarget());
+        Vector3 lookTarget = GetCameraLookTarget();
+        Vector3 desiredPos = GetDesiredCameraPosition();
+        Vector3 finalPos = desiredPos;
+
+        if (enableWallProtection)
+        {
+            Vector3 pivot = GetCameraWallPivot();
+            Vector3 toDesired = desiredPos - pivot;
+            float maxDist = toDesired.magnitude;
+            if (maxDist > 0.001f)
+            {
+                Vector3 castDir = toDesired / maxDist;
+                float safeDist = ComputeSafeCameraDistance(pivot, castDir, maxDist, out bool hitWall);
+                currentDistance = safeDist;
+                hasInitializedCurrentDistance = true;
+                finalPos = pivot + castDir * safeDist;
+
+                lastGizmoPivot = pivot;
+                lastGizmoDesiredPos = desiredPos;
+                lastGizmoFinalPos = finalPos;
+                lastGizmoHitWall = hitWall;
+                hasGizmoData = true;
+            }
+        }
+        else
+        {
+            currentDistance = cameraDistance;
+            hasInitializedCurrentDistance = true;
+        }
+
+        mainCam.transform.position = finalPos;
+        mainCam.transform.LookAt(lookTarget);
+    }
+
+    void OnDrawGizmosSelected()
+    {
+        if (!enableWallProtection) return;
+
+        Vector3 pivot;
+        Vector3 desiredPos;
+        Vector3 finalPos;
+        bool hitWall;
+
+        if (Application.isPlaying && hasGizmoData)
+        {
+            pivot = lastGizmoPivot;
+            desiredPos = lastGizmoDesiredPos;
+            finalPos = lastGizmoFinalPos;
+            hitWall = lastGizmoHitWall;
+        }
+        else if (playerTransform != null)
+        {
+            pivot = GetCameraWallPivot();
+            desiredPos = GetDesiredCameraPosition();
+            finalPos = desiredPos;
+            hitWall = false;
+        }
+        else
+        {
+            return;
+        }
+
+        Gizmos.color = Color.cyan;
+        Gizmos.DrawWireSphere(pivot, 0.12f);
+
+        Gizmos.color = hitWall ? new Color(1f, 0.45f, 0.25f, 0.9f) : new Color(0.35f, 0.95f, 0.55f, 0.85f);
+        Gizmos.DrawLine(pivot, finalPos);
+        Gizmos.DrawWireSphere(finalPos, Mathf.Max(0.05f, sphereRadius));
+
+        if (hitWall)
+        {
+            Gizmos.color = new Color(1f, 0.2f, 0.2f, 0.45f);
+            Gizmos.DrawLine(finalPos, desiredPos);
+        }
     }
 
     public void AddHarvestedCrop()
