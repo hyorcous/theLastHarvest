@@ -11,6 +11,10 @@ public class FarmAudioManager : MonoBehaviour
     public AudioClip[] waterClips;
     public AudioClip[] harvestClips;
 
+    [Header("Temizlik ve Tamir Sesleri")]
+    public AudioClip[] weedClearClips;
+    public AudioClip[] repairClips;
+
     [Header("Adım Sesleri (Yüzeye Göre Varyasyon Destekler)")]
     public AudioClip[] grassFootstepClips;
     public AudioClip[] dirtFootstepClips;
@@ -96,6 +100,9 @@ public class FarmAudioManager : MonoBehaviour
         LoadFallbackClipIfEmpty(ref waterClips, "Audio/water");
         LoadFallbackClipIfEmpty(ref harvestClips, "Audio/harvest");
 
+        LoadFallbackClipIfEmpty(ref weedClearClips, "Audio/weed_clear");
+        LoadFallbackClipIfEmpty(ref repairClips, "Audio/repair");
+
         LoadFallbackClipIfEmpty(ref grassFootstepClips, "Audio/step_grass");
         LoadFallbackClipIfEmpty(ref dirtFootstepClips, "Audio/step_dirt");
         LoadFallbackClipIfEmpty(ref stoneFootstepClips, "Audio/step_stone");
@@ -127,6 +134,16 @@ public class FarmAudioManager : MonoBehaviour
     public void PlaySeed() => PlayRandomClip(seedClips);
     public void PlayWater() => PlayRandomClip(waterClips);
     public void PlayHarvest() => PlayRandomClip(harvestClips);
+
+    public void PlayWeedClear()
+    {
+        if (HasAnyValidClip(weedClearClips))
+            PlayRandomClip(weedClearClips);
+        else
+            PlayHarvest();
+    }
+
+    public void PlayRepair() => PlayRandomClip(repairClips);
 
     public void PlayFootstep(FootstepSurface surface)
     {

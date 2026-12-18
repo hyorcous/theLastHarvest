@@ -318,7 +318,17 @@ public class PlayerToolController : MonoBehaviour
                 return;
             }
 
-            // Üstteki başka bir collider'ın arkasında SoilTile varsa ikincil tarama ile yakala
+            if (currentTool == Tool.Scythe)
+            {
+                ClearableWeed weed = hit.collider.GetComponentInParent<ClearableWeed>();
+                if (weed != null)
+                {
+                    weed.TryClearWithScythe();
+                    return;
+                }
+            }
+
+            // Üstteki başka bir collider'ın arkasında SoilTile (veya Orak için ClearableWeed) varsa ikincil tarama ile yakala
             RaycastHit[] allHits = Physics.RaycastAll(ray, 100f);
             for (int i = 0; i < allHits.Length; i++)
             {
@@ -327,6 +337,16 @@ public class PlayerToolController : MonoBehaviour
                 {
                     fallbackTile.InteractWithActiveTool();
                     return;
+                }
+
+                if (currentTool == Tool.Scythe)
+                {
+                    ClearableWeed fallbackWeed = allHits[i].collider.GetComponentInParent<ClearableWeed>();
+                    if (fallbackWeed != null)
+                    {
+                        fallbackWeed.TryClearWithScythe();
+                        return;
+                    }
                 }
             }
 

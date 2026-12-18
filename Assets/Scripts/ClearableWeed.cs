@@ -1,0 +1,235 @@
+using System.Collections;
+using UnityEngine;
+
+public class ClearableWeed : MonoBehaviour
+{
+    [Header("Temizlenebilir Ot / Dal Ayarları")]
+    [Tooltip("Boş bırakılırsa sahne adı + yuvarlanmış pozisyondan benzersiz ID otomatik üretilir.")]
+    public string weedID = "";
+    public string displayName = "Kuru Ot";
+    public int materialReward = 1;
+    public float interactRange = 2.6f;
+
+    private Transform playerTransform;
+    private Animator playerAnimator;
+    private bool isCleared = false;
+    private bool isClearing = false;
+    private bool isShowingPrompt = false;
+
+    public string GetResolvedID()
+    {
+        if (!string.IsNullOrEmpty(weedID))
+            return weedID;
+
+        Vector3 pos = transform.position;
+        int rx = Mathf.RoundToInt(pos.x * 100f);
+        int ry = Mathf.RoundToInt(pos.y * 100f);
+        int rz = Mathf.RoundToInt(pos.z * 100f);
+        return $"{gameObject.scene.name}_weed_{rx}_{ry}_{rz}";
+    }
+
+    void Start()
+    {
+        EnsurePlayerReference();
+
+        if (GameManager.Instance != null && GameManager.Instance.IsWeedCleared(GetResolvedID()))
+        {
+            isCleared = true;
+            gameObject.SetActive(false);
+        }
+    }
+
+    void OnDisable()
+    {
+        HidePromptIfOwner();
+    }
+
+    void OnDestroy()
+    {
+        HidePromptIfOwner();
+    }
+
+    void EnsurePlayerReference()
+    {
+        if (playerTransform == null || !playerTransform.gameObject.activeInHierarchy)
+        {
+            GameObject player = GameObject.FindWithTag("Player");
+            if (player == null) player = GameObject.Find("Mobile_FreeSample_male_1");
+            if (player != null)
+            {
+                playerTransform = player.transform;
+                playerAnimator = player.GetComponent<Animator>();
+            }
+        }
+    }
+
+    bool IsBlockedByGameState()
+    {
+        bool isSleeping = SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping;
+        return PauseMenuManager.isPaused ||
+               NPCDialogue.isDialogueActive ||
+               PlayerToolController.isInventoryOpen ||
+               isSleeping ||
+               Time.timeScale <= 0f;
+    }
+
+    void HidePromptIfOwner()
+    {
+        if (isShowingPrompt)
+        {
+            isShowingPrompt = false;
+            if (CozyHUDManager.Instance != null)
+            {
+                CozyHUDManager.Instance.HideInteractionPrompt(this);
+            }
+        }
+    }
+
+    void Update()
+    {
+        if (isCleared || isClearing) return;
+
+        if (IsBlockedByGameState())
+        {
+            HidePromptIfOwner();
+            return;
+        }
+
+        EnsurePlayerReference();
+        if (playerTransform == null)
+        {
+            HidePromptIfOwner();
+            return;
+        }
+
+        float dist = Vector3.Distance(transform.position, playerTransform.position);
+        if (dist <= interactRange)
+        {
+            isShowingPrompt = true;
+            if (CozyHUDManager.Instance != null)
+            {
+                CozyHUDManager.Instance.ShowInteractionPrompt(this, $"[E] veya Orak — {displayName} Temizle");
+            }
+
+            if (Input.GetKeyDown(KeyCode.E))
+            {
+                ClearNow();
+            }
+        }
+        else
+        {
+            HidePromptIfOwner();
+        }
+    }
+
+    public bool TryClearWithScythe()
+    {
+        if (isCleared || isClearing || IsBlockedByGameState())
+            return false;
+
+        EnsurePlayerReference();
+        if (playerTransform != null)
+        {
+            float dist = Vector3.Distance(transform.position, playerTransform.position);
+            if (dist > interactRange)
+            {
+                NotifyPlayer("Çok uzaktasın! Temizlemek için biraz yaklaş.");
+                return false;
+            }
+
+            Vector3 lookDir = transform.position - playerTransform.position;
+            lookDir.y = 0f;
+            if (lookDir.sqrMagnitude > 0.001f)
+            {
+                playerTransform.rotation = Quaternion.LookRotation(lookDir);
+            }
+        }
+
+        ClearNow();
+        return true;
+    }
+
+    void ClearNow()
+    {
+        if (isCleared || isClearing) return;
+
+        isClearing = true;
+        isCleared = true;
+
+        // Collider'ları anında kapat
+        Collider[] cols3D = GetComponentsInChildren<Collider>(true);
+        for (int i = 0; i < cols3D.Length; i++)
+        {
+            if (cols3D[i] != null) cols3D[i].enabled = false;
+        }
+
+        Collider2D[] cols2D = GetComponentsInChildren<Collider2D>(true);
+        for (int i = 0; i < cols2D.Length; i++)
+        {
+            if (cols2D[i] != null) cols2D[i].enabled = false;
+        }
+
+        HidePromptIfOwner();
+
+        if (playerAnimator != null)
+        {
+            playerAnimator.SetTrigger("Pickup");
+        }
+
+        int totalMaterials = materialReward;
+        if (GameManager.Instance != null)
+        {
+            GameManager.Instance.MarkWeedCleared(GetResolvedID());
+            GameManager.Instance.AddRepairMaterial(materialReward);
+            totalMaterials = GameManager.Instance.repairMaterials;
+        }
+
+        if (FarmAudioManager.Instance != null)
+        {
+            FarmAudioManager.Instance.PlayWeedClear();
+        }
+        else
+        {
+            FarmAudioManager.EnsureInstance().PlayWeedClear();
+        }
+
+        NotifyPlayer($"{displayName} temizlendi (+{materialReward} Malzeme | Toplam: {totalMaterials})");
+        StartCoroutine(ScaleDownAndDeactivate());
+    }
+
+    IEnumerator ScaleDownAndDeactivate()
+    {
+        Vector3 startScale = transform.localScale;
+        Vector3 popScale = startScale * 1.12f;
+
+        float popDuration = 0.045f;
+        float t = 0f;
+        while (t < popDuration)
+        {
+            t += Time.deltaTime;
+            transform.localScale = Vector3.Lerp(startScale, popScale, Mathf.Clamp01(t / popDuration));
+            yield return null;
+        }
+
+        float shrinkDuration = 0.16f;
+        t = 0f;
+        while (t < shrinkDuration)
+        {
+            t += Time.deltaTime;
+            float p = Mathf.Clamp01(t / shrinkDuration);
+            transform.localScale = Vector3.Lerp(popScale, Vector3.zero, p * p);
+            yield return null;
+        }
+
+        transform.localScale = Vector3.zero;
+        gameObject.SetActive(false);
+    }
+
+    static void NotifyPlayer(string msg)
+    {
+        if (PlayerToolController.Instance != null)
+            PlayerToolController.Instance.ShowNotification(msg);
+        else
+            CozyHUDManager.Notify(msg);
+    }
+}

@@ -43,6 +43,11 @@ public class GameManager : MonoBehaviour
     public int startingCornSeeds = 6;
     public CropType selectedSeed = CropType.Pumpkin;
 
+    [Header("Temizlik ve Tamir İlerlemesi")]
+    public int repairMaterials = 0;
+    public List<string> clearedWeedIDs = new List<string>();
+    public List<string> repairedObjectIDs = new List<string>();
+
     private readonly Dictionary<CropType, int> seeds = new Dictionary<CropType, int>();
     private readonly Dictionary<CropType, int> harvested = new Dictionary<CropType, int>();
     private bool inventoryInitialized = false;
@@ -447,6 +452,12 @@ public class GameManager : MonoBehaviour
         soilTileStates.Clear();
         InitializeInventory(true);
 
+        repairMaterials = 0;
+        if (clearedWeedIDs == null) clearedWeedIDs = new List<string>();
+        else clearedWeedIDs.Clear();
+        if (repairedObjectIDs == null) repairedObjectIDs = new List<string>();
+        else repairedObjectIDs.Clear();
+
         SceneDoor.lastUsedDoorID = "";
         NPCDialogue.isDialogueActive = false;
         PauseMenuManager.isPaused = false;
@@ -461,6 +472,48 @@ public class GameManager : MonoBehaviour
     public void ClearSoilTileStates()
     {
         soilTileStates.Clear();
+    }
+
+    public bool IsWeedCleared(string id)
+    {
+        if (string.IsNullOrEmpty(id) || clearedWeedIDs == null) return false;
+        return clearedWeedIDs.Contains(id);
+    }
+
+    public void MarkWeedCleared(string id)
+    {
+        if (string.IsNullOrEmpty(id)) return;
+        if (clearedWeedIDs == null) clearedWeedIDs = new List<string>();
+        if (!clearedWeedIDs.Contains(id))
+            clearedWeedIDs.Add(id);
+    }
+
+    public bool IsObjectRepaired(string id)
+    {
+        if (string.IsNullOrEmpty(id) || repairedObjectIDs == null) return false;
+        return repairedObjectIDs.Contains(id);
+    }
+
+    public void MarkObjectRepaired(string id)
+    {
+        if (string.IsNullOrEmpty(id)) return;
+        if (repairedObjectIDs == null) repairedObjectIDs = new List<string>();
+        if (!repairedObjectIDs.Contains(id))
+            repairedObjectIDs.Add(id);
+    }
+
+    public void AddRepairMaterial(int amount)
+    {
+        if (amount <= 0) return;
+        repairMaterials += amount;
+    }
+
+    public bool ConsumeRepairMaterial(int amount)
+    {
+        if (amount <= 0) return true;
+        if (repairMaterials < amount) return false;
+        repairMaterials -= amount;
+        return true;
     }
 
     public void SaveSoilTileState(string tileKey, bool isPlowed, bool isPlanted, bool isWatered, int growthStage, CropType plantedCrop = CropType.None)

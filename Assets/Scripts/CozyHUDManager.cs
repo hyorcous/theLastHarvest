@@ -93,6 +93,15 @@ public class CozyHUDManager : MonoBehaviour
     private float notificationHoldTimer = 0f;
     private float notificationAlpha = 0f;
 
+    // Alt orta ortak etkileşim etiketi & dolum çubuğu (sahiplik bazlı, raycast engellemez)
+    private GameObject interactionPromptRoot;
+    private RectTransform interactionPromptRect;
+    private CanvasGroup interactionPromptGroup;
+    private Text interactionPromptText;
+    private GameObject interactionProgressTrack;
+    private Image interactionProgressFill;
+    private Object interactionPromptOwner;
+
     // Renk paleti (Cozy Minimalist)
     private static readonly Color InnerCircleColor = new Color(0.08f, 0.09f, 0.13f, 0.80f);
     private static readonly Color RingTrackColor = new Color(1f, 1f, 1f, 0.14f);
@@ -174,6 +183,7 @@ public class CozyHUDManager : MonoBehaviour
         EnsureSceneEventSystem();
         RefreshToolControllerReference();
         CloseSeedPopup(true);
+        ForceHideInteractionPrompt();
         UpdateVisibility();
     }
 
@@ -422,8 +432,91 @@ public class CozyHUDManager : MonoBehaviour
 
         BuildCircularGauges(rootRect);
         BuildHotbar(rootRect);
+        BuildInteractionPrompt(rootRect);
         BuildMinimalObjectiveBar(rootRect);
         BuildNotificationPill(rootRect);
+    }
+
+    void BuildInteractionPrompt(RectTransform parent)
+    {
+        interactionPromptRoot = new GameObject("InteractionPrompt");
+        interactionPromptRoot.transform.SetParent(parent, false);
+        interactionPromptRect = interactionPromptRoot.AddComponent<RectTransform>();
+        interactionPromptRect.anchorMin = new Vector2(0.5f, 0f);
+        interactionPromptRect.anchorMax = new Vector2(0.5f, 0f);
+        interactionPromptRect.pivot = new Vector2(0.5f, 0f);
+        interactionPromptRect.anchoredPosition = new Vector2(0f, 126f);
+        interactionPromptRect.sizeDelta = new Vector2(480f, 44f);
+
+        Image bg = interactionPromptRoot.AddComponent<Image>();
+        bg.sprite = roundedSquareSprite;
+        bg.type = Image.Type.Sliced;
+        bg.color = new Color(0.09f, 0.10f, 0.14f, 0.88f);
+        bg.raycastTarget = false;
+
+        Shadow shadow = interactionPromptRoot.AddComponent<Shadow>();
+        shadow.effectColor = new Color(0f, 0f, 0f, 0.35f);
+        shadow.effectDistance = new Vector2(0f, -3f);
+
+        GameObject borderObj = new GameObject("Border");
+        borderObj.transform.SetParent(interactionPromptRect, false);
+        RectTransform borderRect = borderObj.AddComponent<RectTransform>();
+        StretchFill(borderRect);
+        Image borderImg = borderObj.AddComponent<Image>();
+        borderImg.sprite = roundedFrameSprite;
+        borderImg.type = Image.Type.Sliced;
+        borderImg.color = new Color(1f, 0.88f, 0.54f, 0.48f);
+        borderImg.raycastTarget = false;
+
+        interactionPromptGroup = interactionPromptRoot.AddComponent<CanvasGroup>();
+        interactionPromptGroup.alpha = 1f;
+        interactionPromptGroup.interactable = false;
+        interactionPromptGroup.blocksRaycasts = false;
+
+        // Tek satırlık etiket metni
+        GameObject textObj = new GameObject("PromptText");
+        textObj.transform.SetParent(interactionPromptRect, false);
+        RectTransform textRect = textObj.AddComponent<RectTransform>();
+        textRect.anchorMin = new Vector2(0f, 1f);
+        textRect.anchorMax = new Vector2(1f, 1f);
+        textRect.pivot = new Vector2(0.5f, 1f);
+        textRect.anchoredPosition = new Vector2(0f, -6f);
+        textRect.sizeDelta = new Vector2(-32f, 30f);
+        interactionPromptText = CreateText(textObj, "", 15, FontStyle.Bold, TextAnchor.MiddleCenter, new Color(0.98f, 0.96f, 0.90f, 1f));
+        interactionPromptText.raycastTarget = false;
+
+        // İnce dolum çubuğu (progress01 >= 0 olduğunda açılır)
+        interactionProgressTrack = new GameObject("ProgressTrack");
+        interactionProgressTrack.transform.SetParent(interactionPromptRect, false);
+        RectTransform trackRect = interactionProgressTrack.AddComponent<RectTransform>();
+        trackRect.anchorMin = new Vector2(0f, 0f);
+        trackRect.anchorMax = new Vector2(1f, 0f);
+        trackRect.pivot = new Vector2(0.5f, 0f);
+        trackRect.anchoredPosition = new Vector2(0f, 10f);
+        trackRect.sizeDelta = new Vector2(-44f, 10f);
+
+        Image trackImg = interactionProgressTrack.AddComponent<Image>();
+        trackImg.sprite = roundedSquareSprite;
+        trackImg.type = Image.Type.Sliced;
+        trackImg.color = new Color(1f, 1f, 1f, 0.16f);
+        trackImg.raycastTarget = false;
+
+        GameObject fillObj = new GameObject("ProgressFill");
+        fillObj.transform.SetParent(trackRect, false);
+        RectTransform fillRect = fillObj.AddComponent<RectTransform>();
+        StretchFill(fillRect);
+
+        interactionProgressFill = fillObj.AddComponent<Image>();
+        interactionProgressFill.sprite = roundedSquareSprite;
+        interactionProgressFill.type = Image.Type.Filled;
+        interactionProgressFill.fillMethod = Image.FillMethod.Horizontal;
+        interactionProgressFill.fillOrigin = (int)Image.OriginHorizontal.Left;
+        interactionProgressFill.fillAmount = 0f;
+        interactionProgressFill.color = new Color(1f, 0.82f, 0.36f, 0.96f);
+        interactionProgressFill.raycastTarget = false;
+
+        interactionProgressTrack.SetActive(false);
+        interactionPromptRoot.SetActive(false);
     }
 
     void BuildCircularGauges(RectTransform parent)
@@ -1019,6 +1112,69 @@ public class CozyHUDManager : MonoBehaviour
         }
     }
 
+    public void ShowInteractionPrompt(Object owner, string text, float progress01 = -1f)
+    {
+        if (interactionPromptRoot == null || interactionPromptText == null) return;
+
+        if (!ShouldShowHUD() || PauseMenuManager.isPaused || PlayerToolController.isInventoryOpen)
+        {
+            ForceHideInteractionPrompt();
+            return;
+        }
+
+        interactionPromptOwner = owner;
+        interactionPromptText.text = text ?? "";
+
+        bool showBar = progress01 >= 0f;
+        if (interactionProgressTrack != null)
+        {
+            if (interactionProgressTrack.activeSelf != showBar)
+                interactionProgressTrack.SetActive(showBar);
+        }
+
+        if (showBar && interactionProgressFill != null)
+        {
+            interactionProgressFill.fillAmount = Mathf.Clamp01(progress01);
+        }
+
+        if (interactionPromptRect != null)
+        {
+            float targetHeight = showBar ? 62f : 42f;
+            float targetWidth = Mathf.Clamp((interactionPromptText.text.Length * 9.5f) + 64f, 340f, 640f);
+            interactionPromptRect.sizeDelta = new Vector2(targetWidth, targetHeight);
+        }
+
+        if (interactionPromptGroup != null)
+        {
+            interactionPromptGroup.interactable = false;
+            interactionPromptGroup.blocksRaycasts = false;
+        }
+
+        if (!interactionPromptRoot.activeSelf)
+        {
+            interactionPromptRoot.SetActive(true);
+        }
+    }
+
+    public void HideInteractionPrompt(Object owner)
+    {
+        if (interactionPromptRoot == null) return;
+
+        if (owner == null || interactionPromptOwner == null || interactionPromptOwner == owner)
+        {
+            ForceHideInteractionPrompt();
+        }
+    }
+
+    public void ForceHideInteractionPrompt()
+    {
+        interactionPromptOwner = null;
+        if (interactionProgressTrack != null)
+            interactionProgressTrack.SetActive(false);
+        if (interactionPromptRoot != null && interactionPromptRoot.activeSelf)
+            interactionPromptRoot.SetActive(false);
+    }
+
     bool ShouldShowHUD()
     {
         string sceneName = SceneManager.GetActiveScene().name;
@@ -1048,9 +1204,13 @@ public class CozyHUDManager : MonoBehaviour
             hudCanvasGroup.interactable = interactive;
             hudCanvasGroup.blocksRaycasts = interactive;
 
-            if (!interactive && (isSeedPopupOpen || seedPopupProgress > 0f))
+            if (!interactive)
             {
-                CloseSeedPopup(true);
+                if (isSeedPopupOpen || seedPopupProgress > 0f)
+                {
+                    CloseSeedPopup(true);
+                }
+                ForceHideInteractionPrompt();
             }
         }
     }
@@ -1059,6 +1219,11 @@ public class CozyHUDManager : MonoBehaviour
     {
         UpdateVisibility();
         if (hudRoot == null || !hudRoot.activeSelf) return;
+
+        if (interactionPromptRoot != null && interactionPromptRoot.activeSelf && interactionPromptOwner == null)
+        {
+            ForceHideInteractionPrompt();
+        }
 
         // [H] tuşu ile sol üst minimal görev satırını aç/kapa
         if (!PauseMenuManager.isPaused && !PlayerToolController.isInventoryOpen && Input.GetKeyDown(KeyCode.H))

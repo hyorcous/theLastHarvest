@@ -54,6 +54,11 @@ public static class SaveSystem
         // Tarla kareleri
         public List<SoilTileSaveData> soilTiles = new List<SoilTileSaveData>();
 
+        // Çiftlik temizliği & tamir ilerlemesi
+        public int repairMaterials = 0;
+        public List<string> clearedWeedIDs = new List<string>();
+        public List<string> repairedObjectIDs = new List<string>();
+
         // Kayıt özeti
         public string saveSummary = "";
         public string savedAtRealTime = "";
@@ -154,6 +159,14 @@ public static class SaveSystem
                 data.wheatHarvested = gm.GetCropCount(CropType.Wheat);
                 data.cornHarvested = gm.GetCropCount(CropType.Corn);
                 data.selectedSeed = gm.selectedSeed;
+
+                data.repairMaterials = Mathf.Max(0, gm.repairMaterials);
+                data.clearedWeedIDs = gm.clearedWeedIDs != null
+                    ? new List<string>(gm.clearedWeedIDs)
+                    : new List<string>();
+                data.repairedObjectIDs = gm.repairedObjectIDs != null
+                    ? new List<string>(gm.repairedObjectIDs)
+                    : new List<string>();
             }
             else
             {
@@ -290,6 +303,14 @@ public static class SaveSystem
                 if (data.harvestedCrops > 0)
                     gm.SetCropCount(CropType.Pumpkin, data.harvestedCrops);
             }
+
+            gm.repairMaterials = Mathf.Max(0, data.repairMaterials);
+            gm.clearedWeedIDs = data.clearedWeedIDs != null
+                ? new List<string>(data.clearedWeedIDs)
+                : new List<string>();
+            gm.repairedObjectIDs = data.repairedObjectIDs != null
+                ? new List<string>(data.repairedObjectIDs)
+                : new List<string>();
 
             gm.ClearSoilTileStates();
             if (data.soilTiles != null)
