@@ -44,7 +44,7 @@ public static class SaveSystem
         public bool hasStartedCarnival = false;
 
         // Sahne ve oyuncu konumu
-        public string sceneName = "FarmScene";
+        public string sceneName = "IslandScene";
         public bool hasPlayerPosition = false;
         public float playerPosX = 0f;
         public float playerPosY = 0f;
@@ -314,12 +314,14 @@ public static class SaveSystem
             PauseMenuManager.isPaused = false;
             NPCDialogue.isDialogueActive = false;
 
+            string targetScene = ResolveLoadableSceneName(data.sceneName);
+
             pendingLoadedData = data;
             SceneManager.sceneLoaded -= OnLoadedSceneReady;
             SceneManager.sceneLoaded += OnLoadedSceneReady;
 
-            SceneManager.LoadScene(data.sceneName);
-            Debug.Log($"[SaveSystem] Kayıt yükleniyor ({data.saveSummary}, Sahne: {data.sceneName})");
+            SceneManager.LoadScene(targetScene);
+            Debug.Log($"[SaveSystem] Kayıt yükleniyor ({data.saveSummary}, Sahne: {targetScene})");
             return true;
         }
         catch (Exception ex)
@@ -372,6 +374,23 @@ public static class SaveSystem
 
         int loadedDay = GameManager.Instance != null ? GameManager.Instance.currentDay : data.currentDay;
         WorldProgressionManager.EnsureInstance().ApplyDayAtmosphere(loadedDay);
+    }
+
+    static string ResolveLoadableSceneName(string requestedScene)
+    {
+        if (!string.IsNullOrEmpty(requestedScene) && Application.CanStreamedLevelBeLoaded(requestedScene))
+            return requestedScene;
+
+        if ((requestedScene == "FarmScene" || requestedScene == "TownScene") &&
+            Application.CanStreamedLevelBeLoaded("IslandScene"))
+        {
+            return "IslandScene";
+        }
+
+        if (Application.CanStreamedLevelBeLoaded("IslandScene"))
+            return "IslandScene";
+
+        return requestedScene;
     }
 
     static GameObject FindPlayerObject()

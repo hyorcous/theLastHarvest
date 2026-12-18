@@ -81,7 +81,7 @@ public class NPCDialogue : MonoBehaviour
 
         if (triggerOnGameStart)
         {
-            if (GameManager.Instance == null || !GameManager.Instance.hasTalkedToKeeperDay1)
+            if (GameManager.Instance == null || (GameManager.Instance.currentDay == 1 && !GameManager.Instance.hasTalkedToKeeperDay1))
             {
                 StartDialogue(dialogueLines, 0);
             }
@@ -90,6 +90,8 @@ public class NPCDialogue : MonoBehaviour
 
     void Update()
     {
+        if (PauseMenuManager.isPaused) return;
+
         if (isDialogueActive && activeLines != null)
         {
             if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetMouseButtonDown(0))
@@ -97,6 +99,16 @@ public class NPCDialogue : MonoBehaviour
                 NextLine();
             }
             return;
+        }
+
+        if (isDialogueActive || PlayerToolController.isInventoryOpen) return;
+        if (SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping) return;
+
+        if (playerTransform == null || !playerTransform.gameObject.activeInHierarchy)
+        {
+            GameObject player = GameObject.FindWithTag("Player");
+            if (player == null) player = GameObject.Find("Mobile_FreeSample_male_1");
+            if (player != null) playerTransform = player.transform;
         }
 
         if (playerTransform != null)
@@ -111,59 +123,78 @@ public class NPCDialogue : MonoBehaviour
                     return;
                 }
 
-                // 1. Gün açılışı henüz yapılmadıysa
-                if (!GameManager.Instance.hasTalkedToKeeperDay1)
+                GameManager gm = GameManager.Instance;
+                int pumpkinCount = gm.GetCropCount(CropType.Pumpkin);
+                int wheatCount = gm.GetCropCount(CropType.Wheat);
+                int cornCount = gm.GetCropCount(CropType.Corn);
+                Debug.Log($"[NPCDialogue/Bekçi] Etkileşim | Gün={gm.currentDay}, Balkabağı={pumpkinCount}/3, Buğday={wheatCount}/3, Mısır={cornCount}/3, hasTalkedDay1={gm.hasTalkedToKeeperDay1}, hasQuestDay2={gm.hasReceivedDeliveryQuestDay2}, hasDeliveredPumpkins={gm.hasDeliveredPumpkins}");
+
+                // 2. Gün: Yeterli balkabağı varsa (1. gün açılışı atlanmış olsa bile) görevi kilitlemeden ver
+                if (gm.currentDay >= 2 &&
+                    !gm.hasDeliveredPumpkins &&
+                    !gm.hasReceivedDeliveryQuestDay2 &&
+                    pumpkinCount >= 3)
+                {
+                    gm.hasTalkedToKeeperDay1 = true;
+                    StartDialogue(day2QuestLines, 2);
+                }
+                // 1. Gün açılışı henüz yapılmadıysa (1. günde)
+                else if (gm.currentDay == 1 && !gm.hasTalkedToKeeperDay1)
                 {
                     StartDialogue(dialogueLines, 0);
                 }
                 // 4. Gün: Karnaval yönlendirmesi ve final sonrası
-                else if (GameManager.Instance.currentDay >= 4)
+                else if (gm.currentDay >= 4)
                 {
-                    if (!GameManager.Instance.hasStartedCarnival)
+                    if (!gm.hasStartedCarnival)
                         StartDialogue(day4BeforeCarnivalLines, 0);
                     else
                         StartDialogue(day4AfterCarnivalLines, 0);
                 }
-                // 2. Gün: Balkabağı görevini ver
-                else if (GameManager.Instance.currentDay >= 2 &&
-                         GameManager.Instance.GetCropCount(CropType.Pumpkin) >= 3 &&
-                         !GameManager.Instance.hasReceivedDeliveryQuestDay2)
+                // 2. Gün: Balkabağı eksikse kaç tane daha gerektiğini net söyle
+                else if (gm.currentDay == 2 &&
+                         !gm.hasDeliveredPumpkins &&
+                         !gm.hasReceivedDeliveryQuestDay2 &&
+                         pumpkinCount > 0 && pumpkinCount < 3)
                 {
-                    StartDialogue(day2QuestLines, 2);
+                    int missing = 3 - pumpkinCount;
+                    StartDialogue(new string[] {
+                        $"<b>Eski Fener Bekçisi:</b>\n\n— Şu ana kadar {pumpkinCount} balkabağı toplamışsın. Kasabadaki aile için {missing} balkabağı daha hasat etmelisin ({pumpkinCount}/3)."
+                    }, 0);
                 }
                 // 2. Gün: Görev alındı ama henüz teslim edilmediyse
-                else if (GameManager.Instance.hasReceivedDeliveryQuestDay2 &&
-                         !GameManager.Instance.hasDeliveredPumpkins)
+                else if (gm.hasReceivedDeliveryQuestDay2 &&
+                         !gm.hasDeliveredPumpkins)
                 {
                     StartDialogue(new string[] {
                         "<b>Eski Fener Bekçisi:</b>\n\n— Balkabaklarını kasaba meydanının hemen ilerisindeki eve götürmeyi unutma."
                     }, 0);
                 }
                 // 3. Gün: Buğday görevini ver
-                else if (GameManager.Instance.currentDay >= 3 &&
-                         GameManager.Instance.hasDeliveredPumpkins &&
-                         GameManager.Instance.GetCropCount(CropType.Wheat) >= 3 &&
-                         !GameManager.Instance.hasReceivedWheatQuestDay3)
+                else if (gm.currentDay >= 3 &&
+                         gm.hasDeliveredPumpkins &&
+                         wheatCount >= 3 &&
+                         !gm.hasReceivedWheatQuestDay3)
                 {
                     StartDialogue(day3QuestLines, 3);
                 }
                 // 3. Gün: Buğday görevi alındı ama henüz teslim edilmediyse
-                else if (GameManager.Instance.hasReceivedWheatQuestDay3 &&
-                         !GameManager.Instance.hasResolvedFlourArgument)
+                else if (gm.hasReceivedWheatQuestDay3 &&
+                         !gm.hasResolvedFlourArgument)
                 {
                     StartDialogue(new string[] {
                         "<b>Eski Fener Bekçisi:</b>\n\n— Buğdayları kasaba meydanında tartışan fırıncı ile kasabalıya götür."
                     }, 0);
                 }
                 // 3. Gün: Tartışma çözüldüyse
-                else if (GameManager.Instance.hasResolvedFlourArgument)
+                else if (gm.hasResolvedFlourArgument)
                 {
                     StartDialogue(new string[] {
                         "<b>Eski Fener Bekçisi:</b>\n\n— Eline sağlık, kasabada uzun zamandır ilk kez kavga yerine ekmek kokusu var. Dinlenebilirsin."
                     }, 0);
                 }
                 // 2. Gün: Teslimat yapıldıysa
-                else if (GameManager.Instance.hasDeliveredPumpkins && GameManager.Instance.currentDay == 2)
+                else if (gm.hasDeliveredPumpkins && gm.currentDay == 2)
                 {
                     StartDialogue(new string[] {
                         "<b>Eski Fener Bekçisi:</b>\n\n— Eline sağlık, aile çok sevinmiştir. Bugünlük işimiz bitti, istersen dinlenebilirsin."
@@ -229,7 +260,7 @@ public class NPCDialogue : MonoBehaviour
             GUI.backgroundColor = new Color(0.08f, 0.08f, 0.12f, 0.95f);
             GUI.Box(new Rect(x, y, width, height), $"{activeLines[currentLine]}\n\n<size=13><color=#AAAAAA><i>[Sol Tık veya Boşluk ile devam et...]</i></color></size>", dialogStyle);
         }
-        else if (isPlayerNear && !isDialogueActive)
+        else if (isPlayerNear && !isDialogueActive && !PauseMenuManager.isPaused && !PlayerToolController.isInventoryOpen)
         {
             GUIStyle promptStyle = new GUIStyle(GUI.skin.box);
             promptStyle.fontSize = 15;

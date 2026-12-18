@@ -41,9 +41,9 @@ public class WorldProgressionManager : MonoBehaviour
     [Header("Dış Mekân Sahneleri (Atmosfer Yalnızca Buralarda Uygulanır)")]
     public string[] outdoorScenes = new string[]
     {
+        "IslandScene",
         "FarmScene",
-        "TownScene",
-        "IslandScene"
+        "TownScene"
     };
 
     [Header("Günlere Göre Atmosfer Profilleri (1. - 4. Gün)")]

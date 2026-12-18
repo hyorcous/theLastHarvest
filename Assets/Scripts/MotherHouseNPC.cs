@@ -52,9 +52,7 @@ public class MotherHouseNPC : MonoBehaviour
 
     void Start()
     {
-        GameObject player = GameObject.FindWithTag("Player");
-        if (player == null) player = GameObject.Find("Mobile_FreeSample_male_1");
-        if (player != null) playerTransform = player.transform;
+        EnsurePlayerReference();
 
         // 4. günde kız iyileştiği için yataktaki hasta halini gizle
         if (sickGirlInBed != null && GameManager.Instance != null && GameManager.Instance.currentDay >= 4)
@@ -63,8 +61,20 @@ public class MotherHouseNPC : MonoBehaviour
         }
     }
 
+    void EnsurePlayerReference()
+    {
+        if (playerTransform == null || !playerTransform.gameObject.activeInHierarchy)
+        {
+            GameObject player = GameObject.FindWithTag("Player");
+            if (player == null) player = GameObject.Find("Mobile_FreeSample_male_1");
+            if (player != null) playerTransform = player.transform;
+        }
+    }
+
     void Update()
     {
+        if (PauseMenuManager.isPaused) return;
+
         if (isTalking && activeLines != null)
         {
             if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetMouseButtonDown(0))
@@ -78,7 +88,11 @@ public class MotherHouseNPC : MonoBehaviour
             return;
         }
 
-        if (playerTransform == null || NPCDialogue.isDialogueActive) return;
+        if (NPCDialogue.isDialogueActive || PlayerToolController.isInventoryOpen) return;
+        if (SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping) return;
+
+        EnsurePlayerReference();
+        if (playerTransform == null) return;
 
         isPlayerNear = Vector3.Distance(transform.position, playerTransform.position) <= interactDistance;
 
@@ -90,25 +104,43 @@ public class MotherHouseNPC : MonoBehaviour
 
     void StartInteraction()
     {
-        int day = GameManager.Instance != null ? GameManager.Instance.currentDay : 1;
+        GameManager gm = GameManager.Instance;
+        int day = gm != null ? gm.currentDay : 1;
+        int pumpkinCount = gm != null ? gm.GetCropCount(CropType.Pumpkin) : 0;
 
-        if (day >= 4)
+        Debug.Log($"[MotherHouseNPC/Anne] Etkileşim | Gün={day}, Balkabağı={pumpkinCount}/{requiredPumpkins}, hasTalkedDay1={(gm != null && gm.hasTalkedToKeeperDay1)}, hasQuestDay2={(gm != null && gm.hasReceivedDeliveryQuestDay2)}, hasDeliveredPumpkins={(gm != null && gm.hasDeliveredPumpkins)}");
+
+        if (gm != null && gm.hasDeliveredPumpkins)
+        {
+            activeLines = day >= 4 ? day4CarnivalLines : afterDeliveryLines;
+            isDeliveringNow = false;
+        }
+        else if (gm != null && pumpkinCount >= requiredPumpkins)
+        {
+            // Yeterli balkabağı varsa görev konuşması atlanmış olsa bile teslimata izin ver
+            activeLines = deliveryLines;
+            isDeliveringNow = true;
+        }
+        else if (day >= 4)
         {
             activeLines = day4CarnivalLines;
             isDeliveringNow = false;
         }
-        else if (GameManager.Instance != null && GameManager.Instance.hasDeliveredPumpkins)
+        else if (pumpkinCount > 0)
         {
-            activeLines = afterDeliveryLines;
+            int missing = requiredPumpkins - pumpkinCount;
+            if (PlayerToolController.Instance != null)
+            {
+                PlayerToolController.Instance.ShowNotification($"Teslim için {missing} Balkabağı daha gerekiyor ({pumpkinCount}/{requiredPumpkins})");
+            }
+            string[] linesWithHint = new string[worriedLines.Length];
+            for (int i = 0; i < worriedLines.Length; i++) linesWithHint[i] = worriedLines[i];
+            if (linesWithHint.Length > 0)
+            {
+                linesWithHint[linesWithHint.Length - 1] += $"\n\n<color=#FFD740><i>(Elinde {pumpkinCount}/{requiredPumpkins} Balkabağı var — teslim için {missing} adet daha gerekli.)</i></color>";
+            }
+            activeLines = linesWithHint;
             isDeliveringNow = false;
-        }
-        else if (GameManager.Instance != null &&
-                 day >= 2 &&
-                 GameManager.Instance.GetCropCount(CropType.Pumpkin) >= requiredPumpkins &&
-                 (GameManager.Instance.hasReceivedDeliveryQuestDay2 || day > 2))
-        {
-            activeLines = deliveryLines;
-            isDeliveringNow = true;
         }
         else
         {
@@ -129,8 +161,17 @@ public class MotherHouseNPC : MonoBehaviour
 
         if (isDeliveringNow && GameManager.Instance != null)
         {
-            GameManager.Instance.UseCrop(CropType.Pumpkin, requiredPumpkins);
-            GameManager.Instance.hasDeliveredPumpkins = true;
+            if (GameManager.Instance.UseCrop(CropType.Pumpkin, requiredPumpkins))
+            {
+                GameManager.Instance.hasTalkedToKeeperDay1 = true;
+                GameManager.Instance.hasReceivedDeliveryQuestDay2 = true;
+                GameManager.Instance.hasDeliveredPumpkins = true;
+
+                if (PlayerToolController.Instance != null)
+                {
+                    PlayerToolController.Instance.ShowNotification($"-{requiredPumpkins} Balkabağı Anneye teslim edildi!");
+                }
+            }
             isDeliveringNow = false;
         }
     }
@@ -155,7 +196,7 @@ public class MotherHouseNPC : MonoBehaviour
             GUI.backgroundColor = new Color(0.08f, 0.08f, 0.12f, 0.95f);
             GUI.Box(new Rect(x, y, width, height), $"{activeLines[currentLine]}\n\n<size=13><color=#AAAAAA><i>[Sol Tık veya Boşluk ile devam et...]</i></color></size>", dialogStyle);
         }
-        else if (isPlayerNear && !NPCDialogue.isDialogueActive)
+        else if (isPlayerNear && !NPCDialogue.isDialogueActive && !PauseMenuManager.isPaused && !PlayerToolController.isInventoryOpen)
         {
             GUIStyle promptStyle = new GUIStyle(GUI.skin.box);
             promptStyle.fontSize = 15;

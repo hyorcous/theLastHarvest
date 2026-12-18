@@ -526,7 +526,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SceneDoor
   doorID: MotherHouseDoor
-  targetSceneName: TownScene
+  targetSceneName: IslandScene
   promptText: "[E] Kasabaya \xC7\u0131k"
   interactDistance: 3
   arrivalSpawnPoint: {fileID: 0}
@@ -896,6 +896,9 @@ MonoBehaviour:
   cameraDistance: 8
   mouseSensitivity: 3.5
   cameraSmoothness: 10
+  targetHeightOffset: 1.2
+  useFixedAngleOnSceneEnter: 0
+  useLegacyOnGUI: 0
 --- !u!1 &1872632497
 GameObject:
   m_ObjectHideFlags: 0

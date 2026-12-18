@@ -107,8 +107,9 @@ public class PlayerToolController : MonoBehaviour
     {
         RebindPlayerAndCamera(playerTransform);
 
-        // FarmScene açıldığında o sahnedeki kamera ayarlarını tek referans olarak kilitle
-        if (!hasReferenceProfile && SceneManager.GetActiveScene().name == "FarmScene")
+        // IslandScene veya FarmScene açıldığında o sahnedeki kamera ayarlarını tek referans olarak kilitle
+        string activeScene = SceneManager.GetActiveScene().name;
+        if (!hasReferenceProfile && (activeScene == "IslandScene" || activeScene == "FarmScene"))
         {
             sharedCameraDistance = cameraDistance;
             sharedMouseSensitivity = mouseSensitivity;
