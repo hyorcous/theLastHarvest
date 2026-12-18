@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 
 public class PlayerToolController : MonoBehaviour
@@ -80,15 +82,25 @@ public class PlayerToolController : MonoBehaviour
     {
         Instance = this;
         isInventoryOpen = false;
+
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+        SceneManager.sceneLoaded += OnSceneLoaded;
     }
 
     void OnDestroy()
     {
+        SceneManager.sceneLoaded -= OnSceneLoaded;
         if (Instance == this)
         {
             isInventoryOpen = false;
             Instance = null;
         }
+    }
+
+    void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        isInventoryOpen = false;
+        RebindPlayerAndCamera();
     }
 
     void Start()
@@ -187,17 +199,31 @@ public class PlayerToolController : MonoBehaviour
 
     void Update()
     {
+        bool leftClicked = Input.GetMouseButtonDown(0);
+
         if (PauseMenuManager.isPaused)
         {
             isInventoryOpen = false;
+            if (leftClicked)
+                Debug.LogWarning("[PlayerToolController] Sol tık engellendi: PauseMenuManager.isPaused = true");
             return;
         }
 
         if (notificationTimer > 0) notificationTimer -= Time.deltaTime;
 
-        if (NPCDialogue.isDialogueActive || (SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping))
+        bool isSleeping = SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping;
+        if (NPCDialogue.isDialogueActive || isSleeping)
         {
             isInventoryOpen = false;
+            if (leftClicked)
+                Debug.LogWarning($"[PlayerToolController] Sol tık engellendi: isDialogueActive={NPCDialogue.isDialogueActive}, isSleeping={isSleeping}");
+            return;
+        }
+
+        if (Time.timeScale <= 0f)
+        {
+            if (leftClicked)
+                Debug.LogWarning($"[PlayerToolController] Sol tık engellendi: Time.timeScale={Time.timeScale}");
             return;
         }
 
@@ -213,7 +239,12 @@ public class PlayerToolController : MonoBehaviour
             return;
         }
 
-        if (isInventoryOpen) return;
+        if (isInventoryOpen)
+        {
+            if (leftClicked)
+                Debug.LogWarning("[PlayerToolController] Sol tık engellendi: PlayerToolController.isInventoryOpen = true");
+            return;
+        }
 
         // [Q] ile aktif tohum türünü değiştir
         if (Input.GetKeyDown(KeyCode.Q) && GameManager.Instance != null)
@@ -249,6 +280,81 @@ public class PlayerToolController : MonoBehaviour
             if (toolIndex > 4) toolIndex = 1;
             currentTool = (Tool)toolIndex;
         }
+
+        if (leftClicked)
+        {
+            TryUseActiveToolWithRaycast();
+        }
+    }
+
+    void TryUseActiveToolWithRaycast()
+    {
+        if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
+        {
+            string blockingUI = GetPointerBlockingUIName();
+            Debug.LogWarning($"[PlayerToolController] Sol tık UI tarafından engellendi: {blockingUI}");
+            return;
+        }
+
+        if (mainCam == null || !mainCam.gameObject.activeInHierarchy)
+        {
+            RebindPlayerAndCamera();
+        }
+
+        if (mainCam == null)
+        {
+            Debug.LogWarning("[PlayerToolController] Sol tık engellendi: mainCam == null (aktif kamera bulunamadı)");
+            return;
+        }
+
+        Ray ray = mainCam.ScreenPointToRay(Input.mousePosition);
+        if (Physics.Raycast(ray, out RaycastHit hit, 100f))
+        {
+            SoilTile tile = hit.collider.GetComponentInParent<SoilTile>();
+            if (tile != null)
+            {
+                tile.InteractWithActiveTool();
+                return;
+            }
+
+            // Üstteki başka bir collider'ın arkasında SoilTile varsa ikincil tarama ile yakala
+            RaycastHit[] allHits = Physics.RaycastAll(ray, 100f);
+            for (int i = 0; i < allHits.Length; i++)
+            {
+                SoilTile fallbackTile = allHits[i].collider.GetComponentInParent<SoilTile>();
+                if (fallbackTile != null)
+                {
+                    fallbackTile.InteractWithActiveTool();
+                    return;
+                }
+            }
+
+            Debug.LogWarning($"[PlayerToolController] Sol tık SoilTile'a çarpmadı (Alet={currentTool}). Çarpan obje: '{hit.collider.name}' (Layer: {LayerMask.LayerToName(hit.collider.gameObject.layer)})");
+        }
+        else
+        {
+            Debug.LogWarning($"[PlayerToolController] Sol tık raycast hiçbir collider'a çarpmadı (Alet={currentTool}, Kamera={mainCam.name}).");
+        }
+    }
+
+    string GetPointerBlockingUIName()
+    {
+        if (EventSystem.current == null) return "Bilinmeyen UI";
+
+        PointerEventData pointerData = new PointerEventData(EventSystem.current)
+        {
+            position = Input.mousePosition
+        };
+
+        List<RaycastResult> results = new List<RaycastResult>();
+        EventSystem.current.RaycastAll(pointerData, results);
+        if (results.Count > 0 && results[0].gameObject != null)
+        {
+            GameObject go = results[0].gameObject;
+            string parentName = go.transform.parent != null ? go.transform.parent.name + "/" : "";
+            return parentName + go.name;
+        }
+        return "EventSystem.IsPointerOverGameObject()=true (hedef yok)";
     }
 
     void LateUpdate()

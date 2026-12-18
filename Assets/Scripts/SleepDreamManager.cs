@@ -132,6 +132,19 @@ public class SleepDreamManager : MonoBehaviour
         fadeAlpha = 0f;
         isSleeping = false;
         NPCDialogue.isDialogueActive = false;
+        PlayerToolController.isInventoryOpen = false;
+        if (!PauseMenuManager.isPaused)
+        {
+            Time.timeScale = 1f;
+        }
+
+        CanvasGroup cg = GetComponentInChildren<CanvasGroup>();
+        if (cg != null)
+        {
+            cg.alpha = 0f;
+            cg.interactable = false;
+            cg.blocksRaycasts = false;
+        }
     }
 
     bool IsAttachedToPlayer()
@@ -285,8 +298,22 @@ public class SleepDreamManager : MonoBehaviour
             currentLineIndex = 0;
             fadeAlpha = 0f;
             NPCDialogue.isDialogueActive = false;
+            PlayerToolController.isInventoryOpen = false;
             isSleeping = false;
             activeSleepCoroutine = null;
+
+            if (!PauseMenuManager.isPaused)
+            {
+                Time.timeScale = 1f;
+            }
+
+            CanvasGroup cg = GetComponentInChildren<CanvasGroup>();
+            if (cg != null)
+            {
+                cg.alpha = 0f;
+                cg.interactable = false;
+                cg.blocksRaycasts = false;
+            }
         }
 
         if (wokeUpNormally)
