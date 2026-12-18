@@ -49,6 +49,9 @@ public class WorldProgressionManager : MonoBehaviour
     [Header("Günlere Göre Atmosfer Profilleri (1. - 4. Gün)")]
     public DayAtmosphereProfile[] dayProfiles;
 
+    [Header("Editor Önizleme (Play Mode Dışında)")]
+    [Range(1, 4)] public int editorPreviewDay = 1;
+
     private readonly Dictionary<Volume, VolumeBaseValues> cachedVolumeBases = new Dictionary<Volume, VolumeBaseValues>();
     private int currentAppliedDay = 1;
 
@@ -220,7 +223,7 @@ public class WorldProgressionManager : MonoBehaviour
 
     public void ApplyDayAtmosphere(int day)
     {
-        currentAppliedDay = Mathf.Max(1, day);
+        currentAppliedDay = Mathf.Clamp(day, 1, 4);
         string activeScene = SceneManager.GetActiveScene().name;
 
         if (IsOutdoorScene(activeScene))
@@ -229,10 +232,13 @@ public class WorldProgressionManager : MonoBehaviour
             if (profile != null)
             {
                 ApplyRenderSettings(profile);
-                ApplyURPGlobalVolume(profile);
+                if (Application.isPlaying)
+                {
+                    ApplyURPGlobalVolume(profile);
+                }
 
                 // DayNightCycle varsa ışık güncellemesini onun üzerinden senkronize et (çakışmayı önler)
-                if (DayNightCycle.Instance != null)
+                if (Application.isPlaying && DayNightCycle.Instance != null)
                 {
                     DayNightCycle.Instance.SyncFromGameManager();
                 }
@@ -243,7 +249,52 @@ public class WorldProgressionManager : MonoBehaviour
             }
         }
 
+        RefreshAllProgressionProps(currentAppliedDay, !Application.isPlaying);
         OnDayAtmosphereApplied?.Invoke(currentAppliedDay);
+    }
+
+    public void RefreshAllProgressionProps(int day, bool isEditorPreview = false)
+    {
+        WorldProgressionProps[] allProps = FindObjectsByType<WorldProgressionProps>(FindObjectsInactive.Include);
+        if (allProps == null) return;
+
+        for (int i = 0; i < allProps.Length; i++)
+        {
+            if (allProps[i] != null)
+            {
+                allProps[i].ApplyForDay(day, isEditorPreview);
+            }
+        }
+    }
+
+    [ContextMenu("Preview Day 1")]
+    public void PreviewDay1() => PreviewDayInEditor(1);
+
+    [ContextMenu("Preview Day 2")]
+    public void PreviewDay2() => PreviewDayInEditor(2);
+
+    [ContextMenu("Preview Day 3")]
+    public void PreviewDay3() => PreviewDayInEditor(3);
+
+    [ContextMenu("Preview Day 4")]
+    public void PreviewDay4() => PreviewDayInEditor(4);
+
+    [ContextMenu("Apply Editor Preview Day")]
+    public void ApplyCurrentEditorPreview() => PreviewDayInEditor(editorPreviewDay);
+
+    public void PreviewDayInEditor(int day)
+    {
+        EnsureDefaultProfiles();
+        editorPreviewDay = Mathf.Clamp(day, 1, 4);
+        ApplyDayAtmosphere(editorPreviewDay);
+
+#if UNITY_EDITOR
+        if (!Application.isPlaying)
+        {
+            UnityEditor.SceneView.RepaintAll();
+            Debug.Log($"[WorldProgressionManager] Editor önizleme uygulandı: Gün {editorPreviewDay}");
+        }
+#endif
     }
 
     void ApplyRenderSettings(DayAtmosphereProfile profile)
