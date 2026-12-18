@@ -2307,6 +2307,15 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 3a9ffc32998d15447b578860f15c0933, type: 3}
   harvestClips:
   - {fileID: 8300000, guid: b6709f3f405a7ad409e16867f61c2d88, type: 3}
+  grassFootstepClips:
+  - {fileID: 0}
+  dirtFootstepClips:
+  - {fileID: 8300000, guid: 12abdb4e686099b478e4ffa5e6667651, type: 3}
+  stoneFootstepClips:
+  - {fileID: 8300000, guid: 12abdb4e686099b478e4ffa5e6667651, type: 3}
+  woodFootstepClips:
+  - {fileID: 0}
+  footstepVolume: 0.65
   sfxVolume: 1
   minPitch: 0.92
   maxPitch: 1.08
