@@ -796,18 +796,18 @@ MonoBehaviour:
   panelImage: {fileID: 1874526265}
   subtitleText: {fileID: 1029705923}
   storyPanels:
-  - {fileID: -1616535345479778614, guid: bc9b4d3fc5c0b1d45aa7ebb3fc48ade4, type: 3}
-  - {fileID: 1035086816, guid: bc9b4d3fc5c0b1d45aa7ebb3fc48ade4, type: 3}
-  - {fileID: -393136347, guid: bc9b4d3fc5c0b1d45aa7ebb3fc48ade4, type: 3}
-  - {fileID: -1781847971, guid: bc9b4d3fc5c0b1d45aa7ebb3fc48ade4, type: 3}
-  - {fileID: -144611343, guid: bc9b4d3fc5c0b1d45aa7ebb3fc48ade4, type: 3}
-  - {fileID: -2019596954, guid: bc9b4d3fc5c0b1d45aa7ebb3fc48ade4, type: 3}
-  - {fileID: 1053584719, guid: bc9b4d3fc5c0b1d45aa7ebb3fc48ade4, type: 3}
-  - {fileID: 29079381, guid: bc9b4d3fc5c0b1d45aa7ebb3fc48ade4, type: 3}
-  - {fileID: -273843117, guid: bc9b4d3fc5c0b1d45aa7ebb3fc48ade4, type: 3}
-  - {fileID: -1462869228, guid: bc9b4d3fc5c0b1d45aa7ebb3fc48ade4, type: 3}
-  - {fileID: -1401829027, guid: bc9b4d3fc5c0b1d45aa7ebb3fc48ade4, type: 3}
-  - {fileID: 946625611, guid: bc9b4d3fc5c0b1d45aa7ebb3fc48ade4, type: 3}
+  - {fileID: -4885339996741437510, guid: dd315d9a20796754483c27e8fb71fd40, type: 3}
+  - {fileID: -9042312616322372504, guid: a53312915d9381f409b704041c50b24e, type: 3}
+  - {fileID: 5543037249896504952, guid: 5e68184407597ae479e5a2f0bd274c6c, type: 3}
+  - {fileID: 1651400060158238548, guid: 2ec558e504e01c541b43adb434c703d6, type: 3}
+  - {fileID: -282797881403968347, guid: b16167f483a93204595a2b2ac0c87f38, type: 3}
+  - {fileID: 232570029770602402, guid: 4f440f1b94a2add4abd02b4ac582b437, type: 3}
+  - {fileID: 493014878947716636, guid: 162a3c2900498dd4eafba27ba0780eda, type: 3}
+  - {fileID: -3364726321735983354, guid: cdf120a852d0b9248b56cc1b60539d49, type: 3}
+  - {fileID: -5809297915275255420, guid: 87bafa0d9b2742a4f826b3f0f16b09e6, type: 3}
+  - {fileID: -5877817867351116031, guid: 7603d8eac41d3024781dfb33b4b715c4, type: 3}
+  - {fileID: 2204601146821785768, guid: 35f87ca9d6a70804ab449ca666527fdc, type: 3}
+  - {fileID: 8344084133986436377, guid: 726028022d0117345bab0d0175ef9e4c, type: 3}
   subtitles:
   - "D\xFCnyan\u0131n sonu geliyordu. Mah\u015Ferin d\xF6rt atl\u0131s\u0131; Hastal\u0131k, K\u0131tl\u0131k, Sava\u015F ve \xD6l\xFCm, k\u0131yameti getirmek i\xE7in yola \xE7\u0131kt\u0131."
   - "\xD6nce hastal\u0131k \u015Fehirleri k\u0131r\u0131p ge\xE7irdi, ard\u0131ndan k\u0131tl\u0131k ve sava\u015F geldi. En sonunda insanl\u0131\u011F\u0131 silmek i\xE7in \"\xD6l\xFCm\" d\xFCnyaya ad\u0131m\u0131n\u0131 att\u0131."
