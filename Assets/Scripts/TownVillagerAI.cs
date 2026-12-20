@@ -126,6 +126,21 @@ public class TownVillagerAI : MonoBehaviour
         waitTimer = Random.Range(0.8f, Mathf.Max(1f, minWaitTime));
         currentState = VillagerState.IdleWaiting;
         UpdateAnimator(0f, false);
+
+        if (animator != null)
+        {
+            animator.applyRootMotion = false;
+            animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+
+            if (animator.runtimeAnimatorController != null)
+            {
+                int idleStateHash = Animator.StringToHash("Idle");
+                if (animator.HasState(0, idleStateHash))
+                {
+                    animator.Play(idleStateHash, 0, Random.value);
+                }
+            }
+        }
     }
 
     void OnDisable()
@@ -602,7 +617,7 @@ public class TownVillagerAI : MonoBehaviour
             }
         }
 
-        bool walking = currentSpeed > 0.08f;
+        bool walking = agent.velocity.sqrMagnitude > 0.04f;
         UpdateAnimator(currentSpeed, walking);
     }
 
