@@ -48,6 +48,9 @@ public class SleepDreamManager : MonoBehaviour
     public string normalSleepText = "<i>Gece sessizce geçti...</i>";
     public float normalSleepHoldSeconds = 1.6f;
 
+    [Header("Gün Geçiş Kartı")]
+    public float dayCardSeconds = 2.6f;
+
     [Header("İsteğe Bağlı Ses Efektleri")]
     public AudioSource audioSource;
     public AudioClip night1Sound;
@@ -65,6 +68,11 @@ public class SleepDreamManager : MonoBehaviour
     private Image dreamStrip;
     private Text dreamText;
     private float dreamTextAlpha = 0f;
+
+    private bool showingDayCard = false;
+    private CanvasGroup dayCard;
+    private Text dayCardTitle;
+    private Text dayCardObjective;
 
     public bool IsSleeping => isSleeping;
 
@@ -139,6 +147,7 @@ public class SleepDreamManager : MonoBehaviour
             audioSource.Stop();
 
         showingText = false;
+        showingDayCard = false;
         currentLines = null;
         currentLineIndex = 0;
         fadeAlpha = 0f;
@@ -206,6 +215,7 @@ public class SleepDreamManager : MonoBehaviour
         defaultDream = source.defaultDream != null ? (string[])source.defaultDream.Clone() : null;
         normalSleepText = source.normalSleepText;
         normalSleepHoldSeconds = source.normalSleepHoldSeconds;
+        dayCardSeconds = source.dayCardSeconds;
         night1Sound = source.night1Sound;
         night2Sound = source.night2Sound;
 
@@ -326,7 +336,21 @@ public class SleepDreamManager : MonoBehaviour
 
             if (audioSource != null && audioSource.isPlaying) audioSource.Stop();
 
-            // 5. Ekranı tekrar aç (Sabah oldu)
+            // 5. Yeni günün kartını göster; ekran açılırken kart da onunla birlikte kaybolur
+            if (GameManager.Instance != null && dayCardSeconds > 0f)
+            {
+                showingDayCard = true;
+                yield return null; // Son yazıyı geçen Boşluk basışı kartı da kapatmasın
+
+                float cardTimer = 0f;
+                while (cardTimer < dayCardSeconds && !Input.GetKeyDown(KeyCode.Space))
+                {
+                    cardTimer += Time.unscaledDeltaTime;
+                    yield return null;
+                }
+            }
+
+            // 6. Ekranı tekrar aç (Sabah oldu)
             while (fadeAlpha > 0f)
             {
                 fadeAlpha -= Time.unscaledDeltaTime * safeFadeSpeed;
@@ -339,6 +363,7 @@ public class SleepDreamManager : MonoBehaviour
         {
             if (audioSource != null && audioSource.isPlaying) audioSource.Stop();
             showingText = false;
+            showingDayCard = false;
             currentLines = null;
             currentLineIndex = 0;
             fadeAlpha = 0f;
@@ -398,6 +423,8 @@ public class SleepDreamManager : MonoBehaviour
 
         dreamScreen.alpha = Mathf.Clamp01(fadeAlpha);
 
+        UpdateDayCard();
+
         bool hasLine = showingText && currentLines != null && currentLineIndex < currentLines.Length;
         if (dreamStrip.gameObject.activeSelf != hasLine) dreamStrip.gameObject.SetActive(hasLine);
         if (!hasLine) return;
@@ -417,10 +444,46 @@ public class SleepDreamManager : MonoBehaviour
         dreamText.color = ink;
     }
 
+    void UpdateDayCard()
+    {
+        if (dayCard.gameObject.activeSelf != showingDayCard)
+        {
+            dayCard.alpha = 0f;
+            dayCard.gameObject.SetActive(showingDayCard);
+
+            if (showingDayCard && GameManager.Instance != null)
+            {
+                dayCardTitle.text = $"GÜN {GameManager.Instance.currentDay}";
+                dayCardObjective.text = GameManager.Instance.GetCurrentObjective().Split('\n')[0];
+            }
+        }
+        if (showingDayCard) dayCard.alpha = Mathf.MoveTowards(dayCard.alpha, 1f, Time.unscaledDeltaTime * 2f);
+    }
+
+    void BuildDayCard()
+    {
+        GameObject obj = new GameObject("DayCard", typeof(RectTransform));
+        obj.transform.SetParent(dreamScreen.transform, false);
+        ((RectTransform)obj.transform).sizeDelta = new Vector2(1400f, 300f);
+        dayCard = obj.AddComponent<CanvasGroup>();
+
+        dayCardTitle = CozyMenuTheme.CreateText(obj.transform, "", 120, TextAnchor.MiddleCenter, CozyMenuTheme.TitleColor);
+        CozyMenuTheme.Place(dayCardTitle.rectTransform, 0f, 20f, 1400f, 150f);
+
+        Image divider = CozyMenuTheme.CreateImage(obj.transform, "Divider", null, CozyMenuTheme.PanelBorderColor);
+        CozyMenuTheme.Place(divider.rectTransform, 0f, 184f, 260f, 3f);
+
+        dayCardObjective = CozyMenuTheme.CreateText(obj.transform, "", 34, TextAnchor.MiddleCenter, CozyMenuTheme.TextColor);
+        CozyMenuTheme.Place(dayCardObjective.rectTransform, 0f, 212f, 1400f, 50f);
+
+        obj.SetActive(false);
+    }
+
     void BuildDreamScreen()
     {
         dreamScreen = CozyMenuTheme.CreateScreen(transform, "DreamScreen", 160);
         dreamScreen.transform.Find("Dim").GetComponent<Image>().color = Color.black;
         dreamStrip = CozyMenuTheme.CreateSubtitleStrip(dreamScreen.transform, NightPaperColor, out dreamText);
+        BuildDayCard();
     }
 }

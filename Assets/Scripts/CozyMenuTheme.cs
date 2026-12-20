@@ -23,6 +23,7 @@ public static class CozyMenuTheme
     private static Sprite roundedSprite;
     private static Sprite circleSprite;
     private static Sprite buttonSprite;
+    private static Sprite keyCapSprite;
 
     // Resources/UI/MenuFont (Nunito Bold); bulunamazsa HUD ile aynı sistem fontu
     public static Font Font
@@ -64,6 +65,20 @@ public static class CozyMenuTheme
         {
             if (buttonSprite == null) buttonSprite = Resources.Load<Sprite>("UI/InkButton");
             return buttonSprite;
+        }
+    }
+
+    // Alet kutusu çiziminin kenarları sabit kalıp ortası uzayan hâli (uzun tuş adları için)
+    static Sprite KeyCapSprite
+    {
+        get
+        {
+            if (keyCapSprite == null)
+            {
+                Sprite slot = Resources.Load<Sprite>("UI/InkSlot");
+                keyCapSprite = Sprite.Create(slot.texture, slot.rect, new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, Vector4.one * 64f);
+            }
+            return keyCapSprite;
         }
     }
 
@@ -268,6 +283,23 @@ public static class CozyMenuTheme
     {
         button.navigation = new Navigation { mode = Navigation.Mode.None };
         button.onClick.AddListener(onClick);
+    }
+
+    // Klavye tuşu görünümlü kâğıt kutu; sol kenarı x'te durur, genişliğini döndürür
+    public static float CreateKeyCap(Transform parent, string label, float x, float top)
+    {
+        const float height = 54f;
+        Image cap = CreateImage(parent, "Key_" + label, KeyCapSprite, Color.white);
+        cap.pixelsPerUnitMultiplier = KeyCapSprite.rect.height / height;
+
+        Text text = CreateText(cap.transform, label, 22, TextAnchor.MiddleCenter, InkColor);
+        text.fontStyle = FontStyle.Bold;
+        Stretch(text.rectTransform);
+        text.rectTransform.offsetMin = new Vector2(0f, height * 0.04f);
+
+        float width = Mathf.Max(height, text.preferredWidth + 36f);
+        Place(cap.rectTransform, x + width * 0.5f, top, width, height);
+        return width;
     }
 
     public static Slider CreateSlider(Transform parent, string name, float min, float max, UnityAction<float> onChanged)

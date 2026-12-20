@@ -92,6 +92,16 @@ public class CozyHUDManager : MonoBehaviour
     // Sol üst minimal görev satırı
     private GameObject objectiveRoot;
     private Text objectiveText;
+    private string lastObjective = "";
+    private float objectiveFlash = 0f;
+
+    // Görev tamamlandı kutlaması; diyalog bitip HUD geri gelene kadar bekler
+    private CanvasGroup questBanner;
+    private Text questBannerDetail;
+    private Image questBannerIcon;
+    private bool questBannerPending = false;
+    private float questBannerTime = -1f;
+    private const float QuestBannerSeconds = 3.6f;
 
     // Üst orta bildirim hapı (fade-in / fade-out)
     private CanvasGroup notificationGroup;
@@ -124,6 +134,7 @@ public class CozyHUDManager : MonoBehaviour
     private static readonly Color WaterEmptyTrackColor = new Color(0.92f, 0.42f, 0.32f, 0.52f);
     // Kâğıt kutu sprite'ı krem renkli: renk çarpıldığı için siyah çizgi aynı kalır, seçiliyken kâğıt altına döner
     private static readonly Color SlotPaper = Color.white;
+    private static readonly Color ObjectiveTextColor = new Color(0.96f, 0.95f, 0.90f, 0.95f);
     private static readonly Color SlotPaperActive = new Color(1f, 0.86f, 0.48f, 1f);
     private static readonly Color SlotEmptyCountColor = new Color(0.70f, 0.15f, 0.10f, 1f);
 
@@ -492,7 +503,9 @@ public class CozyHUDManager : MonoBehaviour
         BuildHotbar(rootRect);
         BuildInteractionPrompt(rootRect);
         BuildHarvestPullUI(rootRect);
+        ObjectiveMarker.Create(rootRect).transform.SetAsFirstSibling();
         BuildMinimalObjectiveBar(rootRect);
+        BuildQuestBanner(rootRect);
         BuildNotificationPill(rootRect);
     }
 
@@ -1082,7 +1095,74 @@ public class CozyHUDManager : MonoBehaviour
         txtRect.anchorMax = Vector2.one;
         txtRect.offsetMin = new Vector2(16f, 2f);
         txtRect.offsetMax = new Vector2(-16f, -2f);
-        objectiveText = CreateText(txtObj, "", 19, FontStyle.Normal, TextAnchor.MiddleLeft, new Color(0.96f, 0.95f, 0.90f, 0.95f));
+        objectiveText = CreateText(txtObj, "", 19, FontStyle.Normal, TextAnchor.MiddleLeft, ObjectiveTextColor);
+    }
+
+    void BuildQuestBanner(RectTransform parent)
+    {
+        Image paper = CozyMenuTheme.CreateImage(parent, "QuestBanner", Resources.Load<Sprite>("UI/InkPanel"), Color.white);
+        RectTransform rect = paper.rectTransform;
+        CozyMenuTheme.Place(rect, 0f, 150f, 860f, 130f);
+
+        questBanner = paper.gameObject.AddComponent<CanvasGroup>();
+        questBanner.alpha = 0f;
+        questBanner.interactable = false;
+        questBanner.blocksRaycasts = false;
+
+        questBannerIcon = CozyMenuTheme.CreateImage(rect, "Icon", null, Color.white);
+        questBannerIcon.preserveAspect = true;
+        CozyMenuTheme.Place(questBannerIcon.rectTransform, -330f, 20f, 88f, 88f);
+
+        Text title = CozyMenuTheme.CreateText(rect, "GÖREV TAMAMLANDI", 36, TextAnchor.MiddleCenter, CozyMenuTheme.InkColor);
+        title.fontStyle = FontStyle.Bold;
+        CozyMenuTheme.Place(title.rectTransform, 30f, 18f, 620f, 48f);
+
+        questBannerDetail = CozyMenuTheme.CreateText(rect, "", 25, TextAnchor.MiddleCenter, CozyMenuTheme.InkColor);
+        CozyMenuTheme.Place(questBannerDetail.rectTransform, 30f, 68f, 620f, 36f);
+
+        paper.gameObject.SetActive(false);
+    }
+
+    public static void CelebrateQuest(string detail, CropType crop)
+    {
+        CozyHUDManager hud = EnsureInstance();
+        if (hud.questBanner == null) return;
+        hud.questBannerDetail.text = detail;
+        hud.questBannerIcon.sprite = hud.GetCropIcon(crop);
+        hud.questBannerPending = true;
+    }
+
+    void UpdateQuestBanner()
+    {
+        if (questBanner == null) return;
+
+        if (questBannerPending)
+        {
+            questBannerPending = false;
+            questBannerTime = 0f;
+            questBanner.gameObject.SetActive(true);
+            FarmAudioManager.EnsureInstance().PlayQuestComplete();
+        }
+        if (questBannerTime < 0f) return;
+
+        questBannerTime += Time.deltaTime;
+        if (questBannerTime >= QuestBannerSeconds)
+        {
+            questBannerTime = -1f;
+            questBanner.gameObject.SetActive(false);
+            return;
+        }
+
+        questBanner.alpha = Mathf.Clamp01(Mathf.Min(questBannerTime * 5f, (QuestBannerSeconds - questBannerTime) * 2.5f));
+        questBanner.transform.localScale = Vector3.one * PopScale(questBannerTime / 0.45f);
+        questBannerIcon.transform.localScale = Vector3.one * PopScale((questBannerTime - 0.2f) / 0.45f);
+    }
+
+    // Hedef boyu biraz aşıp geri oturan açılma
+    static float PopScale(float t)
+    {
+        t = Mathf.Clamp01(t) - 1f;
+        return 1f + 2.7f * t * t * t + 1.7f * t * t;
     }
 
     void BuildNotificationPill(RectTransform parent)
@@ -1434,6 +1514,7 @@ public class CozyHUDManager : MonoBehaviour
         UpdateSeedPopup();
         UpdateObjectiveBar();
         UpdateNotificationFade();
+        UpdateQuestBanner();
     }
 
     void UpdateGauges()
@@ -1689,6 +1770,17 @@ public class CozyHUDManager : MonoBehaviour
 
         string singleLine = obj.Replace("\r\n", " — ").Replace("\n", " — ");
         objectiveText.text = $"•  {singleLine}   [H]";
+
+        // Görev değişince veya sayaç ilerleyince satır kısa süre altın renginde parlar
+        if (lastObjective != singleLine)
+        {
+            if (lastObjective.Length > 0) objectiveFlash = 1f;
+            lastObjective = singleLine;
+        }
+        objectiveFlash = Mathf.MoveTowards(objectiveFlash, 0f, Time.deltaTime / 1.8f);
+        objectiveText.color = Color.Lerp(ObjectiveTextColor, CozyMenuTheme.AccentColor, objectiveFlash);
+        objectiveRoot.transform.localScale = Vector3.one * (1f + 0.08f * objectiveFlash * objectiveFlash);
+
         ((RectTransform)objectiveRoot.transform).sizeDelta = new Vector2(objectiveText.preferredWidth + 32f, 42f);
     }
 

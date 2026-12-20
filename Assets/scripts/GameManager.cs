@@ -739,4 +739,33 @@ public class GameManager : MonoBehaviour
 
         return "Çiftlikle ilgilen ve kasabayı keşfet.";
     }
+
+    // GetCurrentObjective() metnindeki adımın gidilecek yeri (yön işareti kullanır)
+    public ObjectiveTarget GetCurrentObjectiveTarget()
+    {
+        // 18:00'den önce uyunamadığı için yatak ancak akşam gösterilir
+        ObjectiveTarget bedInEvening = timeOfDay >= 0.75f ? ObjectiveTarget.Bed : ObjectiveTarget.None;
+
+        switch (currentDay)
+        {
+            case 1:
+                if (!hasTalkedToKeeperDay1) return ObjectiveTarget.Keeper;
+                return bedInEvening == ObjectiveTarget.Bed ? ObjectiveTarget.Bed : ObjectiveTarget.Field;
+            case 2:
+                if (hasDeliveredPumpkins) return bedInEvening;
+                if (hasReceivedDeliveryQuestDay2) return ObjectiveTarget.Mother;
+                return GetCropCount(CropType.Pumpkin) < 3 ? ObjectiveTarget.Field : ObjectiveTarget.Keeper;
+            case 3:
+                if (hasResolvedFlourArgument) return bedInEvening;
+                if (hasReceivedWheatQuestDay3) return ObjectiveTarget.FlourArgument;
+                return GetCropCount(CropType.Wheat) < 3 ? ObjectiveTarget.Field : ObjectiveTarget.Keeper;
+            case 4:
+                if (hasStartedCarnival) return ObjectiveTarget.None;
+                return GetCropCount(CropType.Corn) < 3 ? ObjectiveTarget.Field : ObjectiveTarget.Carnival;
+            default:
+                return ObjectiveTarget.None;
+        }
+    }
 }
+
+public enum ObjectiveTarget { None, Field, Keeper, Mother, FlourArgument, Carnival, Bed }

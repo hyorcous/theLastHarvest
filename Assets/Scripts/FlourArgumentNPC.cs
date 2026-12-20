@@ -192,6 +192,7 @@ public class FlourArgumentNPC : MonoBehaviour
                 if (GameManager.Instance.UseCrop(CropType.Wheat, requiredWheatCount))
                 {
                     GameManager.Instance.hasResolvedFlourArgument = true;
+                    CozyHUDManager.CelebrateQuest("Kasabalılar barıştı, fırın yeniden yanıyor.", CropType.Wheat);
                 }
             }
         });

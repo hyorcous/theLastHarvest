@@ -157,11 +157,14 @@ public class SleepBed : MonoBehaviour
 
     void OnWakeUp()
     {
+        isSleeping = false;
+
+        // Yeni gün, uyku ekranındaki gün kartında zaten gösterildi
+        if (SleepDreamManager.Instance != null && GameManager.Instance != null) return;
+
         int newDay = GameManager.Instance != null
             ? GameManager.Instance.currentDay
             : (DayNightCycle.Instance != null ? DayNightCycle.Instance.currentDay : 2);
-
-        isSleeping = false;
         ShowMessage($"Gün {newDay} başladı! Günaydın.");
     }
 

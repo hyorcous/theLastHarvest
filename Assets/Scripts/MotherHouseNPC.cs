@@ -192,6 +192,7 @@ public class MotherHouseNPC : MonoBehaviour
                     GameManager.Instance.hasTalkedToKeeperDay1 = true;
                     GameManager.Instance.hasReceivedDeliveryQuestDay2 = true;
                     GameManager.Instance.hasDeliveredPumpkins = true;
+                    CozyHUDManager.CelebrateQuest("Balkabakları Anneye ulaştı.", CropType.Pumpkin);
 
                     if (PlayerToolController.Instance != null)
                     {

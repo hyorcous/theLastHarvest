@@ -145,6 +145,7 @@ public class DeliveryNPC : MonoBehaviour
                 PlayerToolController.Instance.ShowNotification($"-{requiredCrops} Balkabağı Anneye teslim edildi!");
             }
 
+            CozyHUDManager.CelebrateQuest("Balkabakları Anneye ulaştı.", CropType.Pumpkin);
             StartLines(deliveryDialogue);
         }
         else if (pumpkinCount > 0)

@@ -21,6 +21,9 @@ public class PauseMenuManager : MonoBehaviour
     // Ana menüden açılan ayarlar paneli (oyun duraklatılmadan gösterilir)
     private bool isMenuSettingsOpen = false;
 
+    // Duraklatma menüsünün veya ayarların üstünde açılır, kapanınca geldiği ekrana döner
+    private bool isControlsOpen = false;
+
     private float masterVolume = DefaultMasterVolume;
     private float mouseSensitivity = DefaultMouseSensitivity;
     private bool isFullscreen = true;
@@ -43,6 +46,8 @@ public class PauseMenuManager : MonoBehaviour
     private Image fullscreenTrack;
     private RectTransform fullscreenKnob;
     private Text fullscreenValueText;
+
+    private CanvasGroup controlsScreen;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
@@ -91,6 +96,7 @@ public class PauseMenuManager : MonoBehaviour
         LoadAndApplySettings();
         BuildPauseScreen();
         BuildSettingsScreen();
+        BuildControlsScreen();
         SceneManager.sceneLoaded -= OnSceneLoaded;
         SceneManager.sceneLoaded += OnSceneLoaded;
     }
@@ -109,6 +115,7 @@ public class PauseMenuManager : MonoBehaviour
     void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
         isMenuSettingsOpen = false;
+        isControlsOpen = false;
 
         if (isPaused)
         {
@@ -171,6 +178,12 @@ public class PauseMenuManager : MonoBehaviour
 
         if (!Input.GetKeyDown(KeyCode.Escape)) return;
 
+        if (isControlsOpen)
+        {
+            isControlsOpen = false;
+            return;
+        }
+
         if (isMenuSettingsOpen)
         {
             CloseSettings();
@@ -213,6 +226,7 @@ public class PauseMenuManager : MonoBehaviour
     {
         isPaused = true;
         isSettingsOpen = false;
+        isControlsOpen = false;
         Time.timeScale = 0f;
         Cursor.visible = true;
         Cursor.lockState = CursorLockMode.None;
@@ -253,6 +267,7 @@ public class PauseMenuManager : MonoBehaviour
     public void ResumeGame()
     {
         isSettingsOpen = false;
+        isControlsOpen = false;
         isPaused = false;
         feedbackMessage = "";
         feedbackTimer = 0f;
@@ -283,12 +298,14 @@ public class PauseMenuManager : MonoBehaviour
     // Durum başka sınıflardan da değişebildiği için görünürlük her karede durumdan türetilir
     void LateUpdate()
     {
-        bool showSettings = isMenuSettingsOpen || (isPaused && isSettingsOpen);
-        bool showPause = isPaused && !showSettings;
+        bool showControls = isControlsOpen && (isPaused || isMenuSettingsOpen);
+        bool showSettings = !showControls && (isMenuSettingsOpen || (isPaused && isSettingsOpen));
+        bool showPause = isPaused && !showSettings && !showControls;
 
         if (showSettings && !settingsScreen.gameObject.activeSelf) RefreshSettingsWidgets();
 
         CozyMenuTheme.UpdateScreen(settingsScreen, showSettings);
+        CozyMenuTheme.UpdateScreen(controlsScreen, showControls);
         CozyMenuTheme.UpdateScreen(pauseScreen, showPause);
 
         if (showPause)
@@ -304,7 +321,7 @@ public class PauseMenuManager : MonoBehaviour
     void BuildPauseScreen()
     {
         pauseScreen = CozyMenuTheme.CreateScreen(transform, "PauseScreen", 150);
-        RectTransform panel = CozyMenuTheme.CreatePanel(pauseScreen.transform, "DURAKLATILDI", 560f, 720f);
+        RectTransform panel = CozyMenuTheme.CreatePanel(pauseScreen.transform, "DURAKLATILDI", 560f, 804f);
 
         AddPauseButton(panel, "Devam Et", 112f, ResumeGame);
         AddPauseButton(panel, "Kaydet", 196f, SaveFromMenu);
@@ -314,11 +331,12 @@ public class PauseMenuManager : MonoBehaviour
         CozyMenuTheme.Place(saveSummaryText.rectTransform, 0f, 354f, 440f, 24f);
 
         AddPauseButton(panel, "Ayarlar", 394f, () => isSettingsOpen = true);
-        AddPauseButton(panel, "Ana Menüye Dön", 478f, ReturnToMainMenu);
-        AddPauseButton(panel, "Oyundan Çık", 562f, QuitGame);
+        AddPauseButton(panel, "Kontroller", 478f, () => isControlsOpen = true);
+        AddPauseButton(panel, "Ana Menüye Dön", 562f, ReturnToMainMenu);
+        AddPauseButton(panel, "Oyundan Çık", 646f, QuitGame);
 
         feedbackText = CozyMenuTheme.CreateText(panel, "", 22, TextAnchor.MiddleCenter, CozyMenuTheme.SuccessColor);
-        CozyMenuTheme.Place(feedbackText.rectTransform, 0f, 654f, 500f, 36f);
+        CozyMenuTheme.Place(feedbackText.rectTransform, 0f, 738f, 500f, 36f);
     }
 
     static Button AddPauseButton(RectTransform panel, string label, float top, UnityEngine.Events.UnityAction onClick)
@@ -387,8 +405,50 @@ public class PauseMenuManager : MonoBehaviour
         toggle.transition = Selectable.Transition.None;
         CozyMenuTheme.SetupClick(toggle, ToggleFullscreen);
 
+        Button controls = CozyMenuTheme.CreateButton(panel, "Kontroller", 72f, () => isControlsOpen = true);
+        CozyMenuTheme.Place((RectTransform)controls.transform, -145f, 410f, 270f, 72f);
+
         Button back = CozyMenuTheme.CreateButton(panel, "Geri Dön", 72f, CloseSettings);
-        CozyMenuTheme.Place((RectTransform)back.transform, 0f, 410f, 300f, 72f);
+        CozyMenuTheme.Place((RectTransform)back.transform, 145f, 410f, 270f, 72f);
+    }
+
+    void BuildControlsScreen()
+    {
+        controlsScreen = CozyMenuTheme.CreateScreen(transform, "ControlsScreen", 152);
+        RectTransform panel = CozyMenuTheme.CreatePanel(controlsScreen.transform, "KONTROLLER", 1240f, 660f);
+
+        AddControlRow(panel, 0, 0, "Yürü", "W", "A", "S", "D");
+        AddControlRow(panel, 0, 1, "Etrafa bak", "Sağ Tık + Fare");
+        AddControlRow(panel, 0, 2, "Alet seç", "1 - 4", "Tekerlek");
+        AddControlRow(panel, 0, 3, "Aleti kullan\n(hasatta basılı tut)", "Sol Tık");
+        AddControlRow(panel, 0, 4, "Tohum değiştir", "Q");
+
+        AddControlRow(panel, 1, 0, "Konuş, kullan\n(kuyu ve tamirde basılı tut)", "E");
+        AddControlRow(panel, 1, 1, "Envanter", "I", "Tab");
+        AddControlRow(panel, 1, 2, "Görevi göster / gizle", "H");
+        AddControlRow(panel, 1, 3, "Konuşmayı ilerlet", "Boşluk");
+        AddControlRow(panel, 1, 4, "Duraklat / geri dön", "Esc");
+
+        Button back = CozyMenuTheme.CreateButton(panel, "Geri Dön", 72f, () => isControlsOpen = false);
+        CozyMenuTheme.Place((RectTransform)back.transform, 0f, 550f, 300f, 72f);
+    }
+
+    static void AddControlRow(RectTransform panel, int column, int row, string action, params string[] keys)
+    {
+        float left = column == 0 ? -560f : 50f;
+        float top = 122f + row * 82f;
+
+        float keyX = left;
+        foreach (string key in keys)
+        {
+            keyX += CozyMenuTheme.CreateKeyCap(panel, key, keyX, top) + 8f;
+        }
+
+        // Açıklamalar sütun içinde aynı hizadan başlar
+        float labelX = left + (column == 0 ? 262f : 180f);
+        float labelWidth = column == 0 ? 300f : 340f;
+        Text label = CozyMenuTheme.CreateText(panel, action, 24, TextAnchor.MiddleLeft, CozyMenuTheme.TextColor);
+        CozyMenuTheme.Place(label.rectTransform, labelX + labelWidth * 0.5f, top, labelWidth, 54f);
     }
 
     static Text AddSettingLabel(RectTransform panel, string label, float top)
