@@ -59,6 +59,19 @@ public class ClearableWeed : MonoBehaviour
             {
                 playerTransform = player.transform;
                 playerAnimator = player.GetComponent<Animator>();
+                if (playerAnimator == null || !playerAnimator.enabled || playerAnimator.runtimeAnimatorController == null)
+                {
+                    Animator[] childAnims = player.GetComponentsInChildren<Animator>(false);
+                    playerAnimator = null;
+                    for (int i = 0; i < childAnims.Length; i++)
+                    {
+                        if (childAnims[i] != null && childAnims[i].enabled && childAnims[i].runtimeAnimatorController != null)
+                        {
+                            playerAnimator = childAnims[i];
+                            break;
+                        }
+                    }
+                }
             }
         }
     }

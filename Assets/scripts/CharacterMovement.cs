@@ -4,6 +4,12 @@ public class CharacterMovement : MonoBehaviour
 {
     public float speed = 5f;
     private Animator animator;
+    private bool hasLowerIsWalkingParam = false;
+    private bool hasUpperIsWalkingParam = false;
+    private bool hasSpeedParam = false;
+    private int lowerIsWalkingHash;
+    private int upperIsWalkingHash;
+    private int speedHash;
     private Transform camTransform;
     private CharacterController characterController;
     private float lastBlockWarnTime = -10f;
@@ -18,9 +24,75 @@ public class CharacterMovement : MonoBehaviour
 
     void Start()
     {
-        animator = GetComponent<Animator>();
+        ResolveActiveAnimator();
         characterController = GetComponent<CharacterController>();
         RefreshCameraReference();
+    }
+
+    void ResolveActiveAnimator()
+    {
+        hasLowerIsWalkingParam = false;
+        hasUpperIsWalkingParam = false;
+        hasSpeedParam = false;
+
+        animator = GetComponent<Animator>();
+        if (animator == null || !animator.enabled || animator.runtimeAnimatorController == null)
+        {
+            Animator[] childAnims = GetComponentsInChildren<Animator>(false);
+            animator = null;
+            for (int i = 0; i < childAnims.Length; i++)
+            {
+                if (childAnims[i] != null && childAnims[i].enabled && childAnims[i].runtimeAnimatorController != null)
+                {
+                    animator = childAnims[i];
+                    break;
+                }
+            }
+        }
+
+        if (animator == null || animator.runtimeAnimatorController == null)
+            return;
+
+        AnimatorControllerParameter[] parameters = animator.parameters;
+        if (parameters == null) return;
+
+        for (int i = 0; i < parameters.Length; i++)
+        {
+            AnimatorControllerParameter p = parameters[i];
+            if (p.type == AnimatorControllerParameterType.Bool)
+            {
+                if (p.name == "isWalking")
+                {
+                    hasLowerIsWalkingParam = true;
+                    lowerIsWalkingHash = Animator.StringToHash("isWalking");
+                }
+                else if (p.name == "IsWalking")
+                {
+                    hasUpperIsWalkingParam = true;
+                    upperIsWalkingHash = Animator.StringToHash("IsWalking");
+                }
+            }
+            else if (p.type == AnimatorControllerParameterType.Float && p.name == "Speed")
+            {
+                hasSpeedParam = true;
+                speedHash = Animator.StringToHash("Speed");
+            }
+        }
+    }
+
+    void SetWalkingAnimatorState(bool walking, float moveSpeed = 0f)
+    {
+        if (animator == null || !animator.enabled || animator.runtimeAnimatorController == null)
+            return;
+
+        if (hasLowerIsWalkingParam)
+            animator.SetBool(lowerIsWalkingHash, walking);
+
+        if (hasUpperIsWalkingParam)
+            animator.SetBool(upperIsWalkingHash, walking);
+
+        if (hasSpeedParam)
+            animator.SetFloat(speedHash, walking ? moveSpeed : 0f);
     }
 
     void RefreshCameraReference()
@@ -58,7 +130,7 @@ public class CharacterMovement : MonoBehaviour
 
         if (NPCDialogue.isDialogueActive || PauseMenuManager.isPaused || PlayerToolController.isInventoryOpen || isSleeping || isCinematic || isFading || isEnding)
         {
-            if (animator != null) animator.SetBool("isWalking", false);
+            SetWalkingAnimatorState(false, 0f);
 
             if (hasMoveInput)
             {
@@ -77,7 +149,7 @@ public class CharacterMovement : MonoBehaviour
 
         if (Time.timeScale <= 0f)
         {
-            if (animator != null) animator.SetBool("isWalking", false);
+            SetWalkingAnimatorState(false, 0f);
             if (hasMoveInput)
                 LogMovementBlockWarning($"Time.timeScale={Time.timeScale}");
             return;
@@ -85,7 +157,7 @@ public class CharacterMovement : MonoBehaviour
 
         if (characterController != null && !characterController.enabled)
         {
-            if (animator != null) animator.SetBool("isWalking", false);
+            SetWalkingAnimatorState(false, 0f);
             if (hasMoveInput)
                 LogMovementBlockWarning("CharacterController devre dışı (enabled=false)");
             return;
@@ -120,11 +192,11 @@ public class CharacterMovement : MonoBehaviour
             Quaternion targetRotation = Quaternion.LookRotation(movement);
             transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, 0.15f);
 
-            if (animator != null) animator.SetBool("isWalking", true);
+            SetWalkingAnimatorState(true, speed);
         }
         else
         {
-            if (animator != null) animator.SetBool("isWalking", false);
+            SetWalkingAnimatorState(false, 0f);
         }
 
         transform.Translate(movement * speed * Time.deltaTime, Space.World);

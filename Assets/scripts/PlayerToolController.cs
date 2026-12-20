@@ -278,9 +278,23 @@ public class PlayerToolController : MonoBehaviour
         playerAnimator = null;
         if (playerTransform != null)
         {
-            playerAnimator = playerTransform.GetComponent<Animator>();
-            if (playerAnimator == null)
-                playerAnimator = playerTransform.GetComponentInChildren<Animator>();
+            Animator rootAnim = playerTransform.GetComponent<Animator>();
+            if (rootAnim != null && rootAnim.enabled && rootAnim.runtimeAnimatorController != null)
+            {
+                playerAnimator = rootAnim;
+            }
+            else
+            {
+                Animator[] childAnims = playerTransform.GetComponentsInChildren<Animator>(false);
+                for (int i = 0; i < childAnims.Length; i++)
+                {
+                    if (childAnims[i] != null && childAnims[i].enabled && childAnims[i].runtimeAnimatorController != null)
+                    {
+                        playerAnimator = childAnims[i];
+                        break;
+                    }
+                }
+            }
         }
 
         if (playerAnimator == null || playerAnimator.runtimeAnimatorController == null)

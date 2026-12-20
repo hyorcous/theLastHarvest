@@ -67,6 +67,10 @@ public class NPCDialogue : MonoBehaviour
 
     public bool triggerOnGameStart = true;
 
+    public bool IsTalkingToThisNPC { get; private set; }
+    public System.Action onDialogueStarted;
+    public System.Action onDialogueEnded;
+
     private Transform playerTransform;
     private bool isPlayerNear = false;
     private bool isShowingPrompt = false;
@@ -122,11 +126,13 @@ public class NPCDialogue : MonoBehaviour
     void OnDisable()
     {
         HidePrompt();
+        EndDialogueState();
     }
 
     void OnDestroy()
     {
         HidePrompt();
+        EndDialogueState();
     }
 
     void EnsurePlayerReference()
@@ -152,6 +158,12 @@ public class NPCDialogue : MonoBehaviour
 
     void Update()
     {
+        // Diyalog dışarıdan zorla kapatıldıysa (sahne geçişi, final vb.) konuşma durumunu güvenle kapat
+        if (IsTalkingToThisNPC && !CozyDialogueUI.IsOpen && !isDialogueActive)
+        {
+            EndDialogueState();
+        }
+
         if (IsInteractionBlocked())
         {
             isPlayerNear = false;
@@ -320,6 +332,9 @@ public class NPCDialogue : MonoBehaviour
 
         HidePrompt();
 
+        IsTalkingToThisNPC = true;
+        onDialogueStarted?.Invoke();
+
         int capturedQuestFlag = questFlag;
         CozyDialogueUI.Show(
             lines,
@@ -334,6 +349,8 @@ public class NPCDialogue : MonoBehaviour
                     else if (triggerOnGameStart)
                         GameManager.Instance.hasTalkedToKeeperDay1 = true;
                 }
+
+                EndDialogueState();
             },
             leftPortrait: keeperPortrait,
             rightPortrait: deathPortrait,
@@ -343,5 +360,14 @@ public class NPCDialogue : MonoBehaviour
             leftOffsetX: keeperOffsetX,
             rightOffsetX: deathOffsetX
         );
+    }
+
+    void EndDialogueState()
+    {
+        if (!IsTalkingToThisNPC)
+            return;
+
+        IsTalkingToThisNPC = false;
+        onDialogueEnded?.Invoke();
     }
 }
