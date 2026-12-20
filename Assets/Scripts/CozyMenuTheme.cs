@@ -374,11 +374,19 @@ public static class CozyMenuTheme
     // Ekranı açıp kapatır; açılırken kısa bir belirme uygular (oyun duraklatılmışken de çalışır)
     public static void UpdateScreen(CanvasGroup screen, bool visible)
     {
+        if (screen == null) return;
         if (screen.gameObject.activeSelf != visible)
         {
             screen.alpha = 0f;
+            screen.interactable = visible;
+            screen.blocksRaycasts = visible;
             screen.gameObject.SetActive(visible);
         }
-        if (visible) screen.alpha = Mathf.MoveTowards(screen.alpha, 1f, Time.unscaledDeltaTime * 8f);
+        if (visible)
+        {
+            screen.interactable = true;
+            screen.blocksRaycasts = true;
+            screen.alpha = Mathf.MoveTowards(screen.alpha, 1f, Time.unscaledDeltaTime * 8f);
+        }
     }
 }

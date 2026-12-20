@@ -15,9 +15,17 @@ public class IntroCutscene : MonoBehaviour
     public string nextSceneName = "IslandScene";
 
     private int currentIndex = 0;
+    private bool isTransitioning = false;
 
     void Start()
     {
+        Time.timeScale = 1f;
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+        PauseMenuManager.isPaused = false;
+        NPCDialogue.isDialogueActive = false;
+        EndingManager.isEndingActive = false;
+
         if (subtitleText != null) subtitleText.font = TMP_FontAsset.CreateFontAsset(CozyMenuTheme.Font);
         CreateControlsHint();
         ShowPanel(0);
@@ -25,6 +33,8 @@ public class IntroCutscene : MonoBehaviour
 
     void Update()
     {
+        if (isTransitioning || SceneFader.IsFading) return;
+
         if (Input.GetMouseButtonDown(0) || Input.GetKeyDown(KeyCode.Space))
         {
             NextPanel();
@@ -91,21 +101,42 @@ public class IntroCutscene : MonoBehaviour
 
     void LoadNextScene()
     {
-        // IslandScene Build Settings'te varsa birincil hedef olarak onu yükle; yoksa eski nextSceneName (FarmScene) yedek kalır
-        if ((string.IsNullOrEmpty(nextSceneName) || nextSceneName == "FarmScene") &&
+        if (isTransitioning) return;
+        isTransitioning = true;
+
+        Time.timeScale = 1f;
+
+        string targetScene = ResolveNextSceneName();
+        if (string.IsNullOrEmpty(targetScene) || !Application.CanStreamedLevelBeLoaded(targetScene))
+        {
+            Debug.LogError($"[IntroCutscene] Hedef sahne '{targetScene}' Build Settings listesinde bulunamadı!");
+            isTransitioning = false;
+            return;
+        }
+
+        SceneFader.FadeAndLoadScene(targetScene);
+    }
+
+    string ResolveNextSceneName()
+    {
+        // Eski FarmScene / TownScene veya boş hedefi öncelikli olarak IslandScene'e yönlendir
+        if ((string.IsNullOrEmpty(nextSceneName) || nextSceneName == "FarmScene" || nextSceneName == "TownScene") &&
             Application.CanStreamedLevelBeLoaded("IslandScene"))
         {
-            SceneManager.LoadScene("IslandScene");
-            return;
+            return "IslandScene";
         }
 
         if (!string.IsNullOrEmpty(nextSceneName) && Application.CanStreamedLevelBeLoaded(nextSceneName))
         {
-            SceneManager.LoadScene(nextSceneName);
-            return;
+            return nextSceneName;
         }
 
-        SceneManager.LoadScene("FarmScene");
+        if (Application.CanStreamedLevelBeLoaded("IslandScene"))
+        {
+            return "IslandScene";
+        }
+
+        return nextSceneName;
     }
 
     void ShowPanel(int index)

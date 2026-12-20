@@ -821,7 +821,7 @@ MonoBehaviour:
   - "\xD6l\xFCm \xF6n\xFCne d\xF6nd\xFC\u011F\xFCnde kedi ortada yoktu."
   - "Etraf\u0131na bak\u0131nd\u0131. \u0130lk kez gidecek bir yeri yoktu."
   - "Kedi bir tabelan\u0131n yan\u0131nda onu bekliyordu: \"Yard\u0131m aran\u0131yor.\""
-  nextSceneName: FarmScene
+  nextSceneName: IslandScene
 --- !u!82 &1469253810
 AudioSource:
   m_ObjectHideFlags: 0

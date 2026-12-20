@@ -17,10 +17,15 @@ public class GameManager : MonoBehaviour
 
     public static GameManager Instance;
 
+    public const float ActiveDayNormalizedSpan = 0.75f; // 06:00 (0.25) -> 24:00 (1.00) = 18 aktif oyun saati
+
     [Header("Genel İlerleme")]
     public int currentDay = 1;
     [Range(0f, 1f)] public float timeOfDay = 0.25f; // Sabah 06:00
-    public float dayDurationInSeconds = 120f;
+    [Tooltip("Sabah 06:00'dan gece 24:00'e kadar 1 aktif oyun gününün gerçek dakika cinsinden süresi (önerilen: 8–15 dk).")]
+    [Range(1f, 30f)] public float realMinutesPerGameDay = 12f;
+    [Tooltip("Tam 24 saatlik döngü süresi (saniye). realMinutesPerGameDay değerinden otomatik hesaplanır (12 dk aktif gün = 960 sn tam döngü).")]
+    public float dayDurationInSeconds = 960f;
     public int harvestedCrops = 0;
 
     [Header("Hikaye Aşamaları")]
@@ -87,6 +92,7 @@ public class GameManager : MonoBehaviour
 
     void OnValidate()
     {
+        SyncDayDurationFromMinutes();
         EnsureDefaultCropVisuals();
         if (selectedSeed == CropType.None)
             selectedSeed = CropType.Pumpkin;
@@ -95,8 +101,23 @@ public class GameManager : MonoBehaviour
         currentWater = Mathf.Clamp(currentWater, 0, maxWater);
     }
 
+    public float GetFullCycleDurationSeconds()
+    {
+        float safeMinutes = Mathf.Clamp(realMinutesPerGameDay, 1f, 60f);
+        float fullCycle = (safeMinutes * 60f) / ActiveDayNormalizedSpan;
+        dayDurationInSeconds = fullCycle;
+        return fullCycle;
+    }
+
+    void SyncDayDurationFromMinutes()
+    {
+        realMinutesPerGameDay = Mathf.Clamp(realMinutesPerGameDay, 1f, 60f);
+        dayDurationInSeconds = (realMinutesPerGameDay * 60f) / ActiveDayNormalizedSpan;
+    }
+
     void Awake()
     {
+        SyncDayDurationFromMinutes();
         EnsureDefaultCropVisuals();
 
         if (Instance == null)
@@ -372,9 +393,10 @@ public class GameManager : MonoBehaviour
     {
         if (!ShouldAdvanceTime()) return;
 
-        if (dayDurationInSeconds > 0f)
+        float fullCycleSeconds = GetFullCycleDurationSeconds();
+        if (fullCycleSeconds > 0f)
         {
-            timeOfDay += Time.deltaTime / dayDurationInSeconds;
+            timeOfDay += Time.deltaTime / fullCycleSeconds;
         }
 
         if (timeOfDay >= 1f)
@@ -384,8 +406,11 @@ public class GameManager : MonoBehaviour
         }
     }
 
-    bool ShouldAdvanceTime()
+    public bool ShouldAdvanceTime()
     {
+        if (Time.timeScale <= 0.0001f)
+            return false;
+
         string activeScene = SceneManager.GetActiveScene().name;
         if (activeScene == "MainMenu" || activeScene == "IntroScene")
             return false;
@@ -393,7 +418,7 @@ public class GameManager : MonoBehaviour
         if (PauseMenuManager.isPaused)
             return false;
 
-        if (NPCDialogue.isDialogueActive)
+        if (NPCDialogue.isDialogueActive || CozyDialogueUI.IsOpen)
             return false;
 
         if (SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping)
@@ -403,6 +428,9 @@ public class GameManager : MonoBehaviour
             return false;
 
         if (EndingManager.isEndingActive)
+            return false;
+
+        if (SceneFader.IsFading)
             return false;
 
         return true;

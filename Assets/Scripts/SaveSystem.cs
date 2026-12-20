@@ -357,14 +357,28 @@ public static class SaveSystem
             Time.timeScale = 1f;
             PauseMenuManager.isPaused = false;
             NPCDialogue.isDialogueActive = false;
+            EndingManager.isEndingActive = false;
+            FlowerBloomCinematic.isCinematicActive = false;
 
             string targetScene = ResolveLoadableSceneName(data.sceneName);
+            if (string.IsNullOrEmpty(targetScene) || !Application.CanStreamedLevelBeLoaded(targetScene))
+            {
+                Debug.LogError($"[SaveSystem] Hedef sahne '{targetScene}' Build Settings listesinde bulunamadı!");
+                return false;
+            }
 
             pendingLoadedData = data;
             SceneManager.sceneLoaded -= OnLoadedSceneReady;
             SceneManager.sceneLoaded += OnLoadedSceneReady;
 
-            SceneManager.LoadScene(targetScene);
+            if (!SceneFader.IsFading)
+            {
+                SceneFader.FadeAndLoadScene(targetScene);
+            }
+            else
+            {
+                SceneManager.LoadScene(targetScene);
+            }
             Debug.Log($"[SaveSystem] Kayıt yükleniyor ({data.saveSummary}, Sahne: {targetScene})");
             return true;
         }
@@ -422,14 +436,15 @@ public static class SaveSystem
 
     static string ResolveLoadableSceneName(string requestedScene)
     {
-        if (!string.IsNullOrEmpty(requestedScene) && Application.CanStreamedLevelBeLoaded(requestedScene))
-            return requestedScene;
-
+        // Eski FarmScene / TownScene kayıtlarını öncelikli olarak güncel IslandScene sahnesine haritala
         if ((requestedScene == "FarmScene" || requestedScene == "TownScene") &&
             Application.CanStreamedLevelBeLoaded("IslandScene"))
         {
             return "IslandScene";
         }
+
+        if (!string.IsNullOrEmpty(requestedScene) && Application.CanStreamedLevelBeLoaded(requestedScene))
+            return requestedScene;
 
         if (Application.CanStreamedLevelBeLoaded("IslandScene"))
             return "IslandScene";

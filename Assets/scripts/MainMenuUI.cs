@@ -1,9 +1,13 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 public class MainMenuUI : MonoBehaviour
 {
+    public const string IntroSceneName = "IntroScene";
+    public const string FallbackGameplaySceneName = "IslandScene";
+
     public Button loadButton;
     public Text saveInfoText;
 
@@ -12,8 +16,90 @@ public class MainMenuUI : MonoBehaviour
 
     void Awake()
     {
+        ResetMenuRuntimeState();
+        EnsureMenuEventSystem();
         BuildConfirmScreen();
         RefreshSaveInfo();
+    }
+
+    void Start()
+    {
+        ResetMenuRuntimeState();
+        EnsureMenuEventSystem();
+        RefreshSaveInfo();
+    }
+
+    void ResetMenuRuntimeState()
+    {
+        Time.timeScale = 1f;
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+
+        PauseMenuManager.isPaused = false;
+        NPCDialogue.isDialogueActive = false;
+        EndingManager.isEndingActive = false;
+        FlowerBloomCinematic.isCinematicActive = false;
+        SceneDoor.lastUsedDoorID = "";
+
+        if (!SceneFader.IsFading)
+        {
+            SceneFader.ForceClear();
+        }
+    }
+
+    void EnsureMenuEventSystem()
+    {
+        EventSystem[] systems = FindObjectsByType<EventSystem>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        EventSystem primary = null;
+
+        if (systems != null)
+        {
+            for (int i = 0; i < systems.Length; i++)
+            {
+                if (systems[i] != null && systems[i].gameObject.activeInHierarchy && systems[i].enabled)
+                {
+                    primary = systems[i];
+                    break;
+                }
+            }
+
+            if (primary == null && systems.Length > 0)
+            {
+                primary = systems[0];
+            }
+        }
+
+        if (primary == null)
+        {
+            GameObject esObj = new GameObject("EventSystem");
+            primary = esObj.AddComponent<EventSystem>();
+        }
+        else
+        {
+            if (!primary.gameObject.activeSelf) primary.gameObject.SetActive(true);
+            primary.enabled = true;
+        }
+
+        BaseInputModule existingModule = primary.GetComponent<BaseInputModule>();
+        if (existingModule == null)
+        {
+            primary.gameObject.AddComponent<StandaloneInputModule>();
+        }
+        else if (!existingModule.enabled)
+        {
+            existingModule.enabled = true;
+        }
+
+        if (systems != null)
+        {
+            for (int i = 0; i < systems.Length; i++)
+            {
+                if (systems[i] != null && systems[i] != primary)
+                {
+                    systems[i].gameObject.SetActive(false);
+                }
+            }
+        }
     }
 
     void Update()
@@ -23,7 +109,10 @@ public class MainMenuUI : MonoBehaviour
             isConfirmingNewGame = false;
         }
 
-        CozyMenuTheme.UpdateScreen(confirmScreen, isConfirmingNewGame);
+        if (confirmScreen != null)
+        {
+            CozyMenuTheme.UpdateScreen(confirmScreen, isConfirmingNewGame);
+        }
     }
 
     void RefreshSaveInfo()
@@ -36,7 +125,7 @@ public class MainMenuUI : MonoBehaviour
         else if (SaveSystem.TryGetSaveSummary(out string summary) && !string.IsNullOrEmpty(summary))
             SetSaveInfo($"Son kayıt: {summary}");
         else
-            SetSaveInfo("");
+            SetSaveInfo("Kayıtlı oyun hazır");
     }
 
     void SetSaveInfo(string message)
@@ -47,6 +136,8 @@ public class MainMenuUI : MonoBehaviour
     void BuildConfirmScreen()
     {
         confirmScreen = CozyMenuTheme.CreateScreen(null, "NewGameConfirmScreen", 140);
+        confirmScreen.interactable = false;
+        confirmScreen.blocksRaycasts = false;
         RectTransform panel = CozyMenuTheme.CreatePanel(confirmScreen.transform, "YENİ OYUN", 680f, 350f);
 
         Text message = CozyMenuTheme.CreateText(
@@ -67,28 +158,43 @@ public class MainMenuUI : MonoBehaviour
 
     public void StartNewGame()
     {
+        isConfirmingNewGame = false;
+
+        SaveSystem.DeleteSave();
+
         if (GameManager.Instance != null)
         {
             GameManager.Instance.ResetGame();
         }
-        else
+
+        ResetMenuRuntimeState();
+
+        string targetScene = Application.CanStreamedLevelBeLoaded(IntroSceneName)
+            ? IntroSceneName
+            : FallbackGameplaySceneName;
+
+        if (!Application.CanStreamedLevelBeLoaded(targetScene))
         {
-            SceneDoor.lastUsedDoorID = "";
-            NPCDialogue.isDialogueActive = false;
-            PauseMenuManager.isPaused = false;
-            Time.timeScale = 1f;
+            Debug.LogError($"[MainMenuUI] '{IntroSceneName}' veya '{FallbackGameplaySceneName}' sahnesi Build Settings listesinde bulunamadı!");
+            SetSaveInfo("Hata: IntroScene / IslandScene Build Settings'te yok.");
+            return;
         }
 
-        SceneManager.LoadScene("IntroScene");
+        SceneFader.FadeAndLoadScene(targetScene);
     }
 
     public void ContinueGame()
     {
+        isConfirmingNewGame = false;
+
         if (!SaveSystem.HasSaveFile())
         {
             RefreshSaveInfo();
+            SetSaveInfo("Kayıtlı oyun bulunamadı.");
+            return;
         }
-        else if (!SaveSystem.LoadGame())
+
+        if (!SaveSystem.LoadGame())
         {
             SetSaveInfo("Kayıt açılamadı.");
         }

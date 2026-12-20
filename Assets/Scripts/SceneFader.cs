@@ -117,9 +117,23 @@ public class SceneFader : MonoBehaviour
         }
     }
 
+    public static void ForceClear()
+    {
+        if (Instance != null && !Instance.isFading)
+        {
+            Instance.SetClearInactive();
+        }
+    }
+
     public static void FadeAndLoadScene(string sceneName, float fadeOut = 0.3f, float fadeIn = 0.35f)
     {
         if (string.IsNullOrEmpty(sceneName)) return;
+
+        if (!Application.CanStreamedLevelBeLoaded(sceneName))
+        {
+            Debug.LogError($"[SceneFader] '{sceneName}' sahnesi Build Settings'te bulunamadı, geçiş iptal edildi.");
+            return;
+        }
 
         SceneFader fader = EnsureInstance();
         if (fader.isFading) return;

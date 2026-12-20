@@ -5,7 +5,10 @@ public class DayNightCycle : MonoBehaviour
     public static DayNightCycle Instance;
 
     public Light directionalLight;
-    public float dayDurationInSeconds = 120f;
+    [Tooltip("Sabah 06:00'dan gece 24:00'e kadar 1 aktif oyun gününün gerçek dakika cinsinden süresi (önerilen: 8–15 dk).")]
+    [Range(1f, 30f)] public float realMinutesPerGameDay = 12f;
+    [Tooltip("Tam 24 saatlik döngü süresi (saniye). realMinutesPerGameDay değerinden otomatik hesaplanır.")]
+    public float dayDurationInSeconds = 960f;
     [Range(0f, 1f)] public float timeOfDay = 0.25f;
     public int currentDay = 1;
     [Range(0f, 1f)] public float minSleepTime = 0.75f; // 0.75 = 18:00
@@ -13,6 +16,12 @@ public class DayNightCycle : MonoBehaviour
 
     private Color baseLightColor = Color.white;
     private bool hasBaseLightColor = false;
+
+    void OnValidate()
+    {
+        realMinutesPerGameDay = Mathf.Clamp(realMinutesPerGameDay, 1f, 60f);
+        dayDurationInSeconds = (realMinutesPerGameDay * 60f) / GameManager.ActiveDayNormalizedSpan;
+    }
 
     void Awake()
     {
@@ -41,11 +50,11 @@ public class DayNightCycle : MonoBehaviour
 
     void Update()
     {
-        // Zaman yalnızca GameManager üzerinden ilerler; DayNightCycle sadece senkronize olup ışığı günceller
+        // Zaman yalnızca GameManager üzerinden ilerler; DayNightCycle senkronize olup ışığı günceller
         SyncFromGameManager();
 
-        if (PauseMenuManager.isPaused || NPCDialogue.isDialogueActive) return;
-        if (SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping) return;
+        // Oyun duraklatıldığında, diyalog açıkken veya sinematik/uyku/geçiş oynarken saat ve uyku kısayolu duraklatılır
+        if (IsTimePaused()) return;
 
         if (Input.GetKeyDown(KeyCode.U))
         {
@@ -70,12 +79,26 @@ public class DayNightCycle : MonoBehaviour
         }
     }
 
+    public bool IsTimePaused()
+    {
+        if (Time.timeScale <= 0.0001f) return true;
+        if (PauseMenuManager.isPaused) return true;
+        if (NPCDialogue.isDialogueActive || CozyDialogueUI.IsOpen) return true;
+        if (FlowerBloomCinematic.isCinematicActive) return true;
+        if (EndingManager.isEndingActive) return true;
+        if (SceneFader.IsFading) return true;
+        if (SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping) return true;
+        return false;
+    }
+
     public void SyncFromGameManager()
     {
         if (GameManager.Instance != null)
         {
             currentDay = GameManager.Instance.currentDay;
             timeOfDay = GameManager.Instance.timeOfDay;
+            realMinutesPerGameDay = GameManager.Instance.realMinutesPerGameDay;
+            dayDurationInSeconds = GameManager.Instance.GetFullCycleDurationSeconds();
         }
         UpdateLighting();
     }
