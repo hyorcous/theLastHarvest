@@ -54,6 +54,7 @@ public class WorldProgressionManager : MonoBehaviour
 
     private readonly Dictionary<Volume, VolumeBaseValues> cachedVolumeBases = new Dictionary<Volume, VolumeBaseValues>();
     private int currentAppliedDay = 1;
+    public int CurrentAppliedDay => currentAppliedDay;
 
 #if UNITY_EDITOR
     private int lastValidatedPreviewDay = -1;

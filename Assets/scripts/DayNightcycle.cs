@@ -117,6 +117,18 @@ public class DayNightCycle : MonoBehaviour
 
     void UpdateLighting()
     {
+        if (CozySkyboxController.Instance != null && CozySkyboxController.Instance.IsManagingCurrentScene())
+        {
+            CozySkyboxController.Instance.ApplyFromDayNightCycle(timeOfDay, directionalLight);
+            return;
+        }
+
+        if (SkyboxController.Instance != null && SkyboxController.Instance.IsManagingCurrentScene())
+        {
+            SkyboxController.Instance.ApplyFromDayNightCycle(timeOfDay, directionalLight);
+            return;
+        }
+
         if (directionalLight != null)
         {
             if (!hasBaseLightColor)
