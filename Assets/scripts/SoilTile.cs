@@ -387,6 +387,22 @@ public class SoilTile : MonoBehaviour
     {
         if (isPlowed && !isWatered)
         {
+            if (GameManager.Instance != null)
+            {
+                if (!GameManager.Instance.HasWater())
+                {
+                    CozyHUDManager.Notify("Su bitti! Kuyudan su doldur.");
+                    Debug.Log("Su bitti! Kuyudan su doldur.");
+                    return false;
+                }
+
+                if (!GameManager.Instance.UseWater(1))
+                {
+                    CozyHUDManager.Notify("Su bitti! Kuyudan su doldur.");
+                    return false;
+                }
+            }
+
             isWatered = true;
             SaveStateToGameManager();
             UpdateColor();

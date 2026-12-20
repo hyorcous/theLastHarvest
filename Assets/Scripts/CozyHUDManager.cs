@@ -18,6 +18,7 @@ public class CozyHUDManager : MonoBehaviour
     public Sprite clockIcon;
     public Sprite dayIcon;
     public Sprite cropGoalIcon;
+    public Sprite waterIcon;
 
     [Header("Görünüm Ayarları")]
     public bool showObjectiveLine = true;
@@ -38,13 +39,19 @@ public class CozyHUDManager : MonoBehaviour
     private CanvasGroup hudCanvasGroup;
     private PlayerToolController activeToolController;
 
-    // Sol alt 3 dairesel gösterge
+    // Sol alt 4 dairesel gösterge (Saat, Gün, Ekin, Su)
     private Image clockRingFill;
     private Text clockValueText;
     private Image dayRingFill;
     private Text dayValueText;
     private Image cropRingFill;
     private Text cropValueText;
+    private Image waterTrackRing;
+    private Image waterRingFill;
+    private Text waterValueText;
+    private float displayedWaterFill = 1f;
+    private float targetWaterFill = 1f;
+    private GameManager subscribedWaterGM = null;
 
     // Alt orta 4 temel alet slotu + 2. slot üstünde açılan 3'lü tohum seçici popup
     private class HotbarSlotUI
@@ -113,6 +120,9 @@ public class CozyHUDManager : MonoBehaviour
     private static readonly Color RingTrackColor = new Color(1f, 1f, 1f, 0.14f);
     private static readonly Color DayRingColor = new Color(0.98f, 0.72f, 0.30f, 0.96f);
     private static readonly Color CropRingColor = new Color(0.46f, 0.86f, 0.56f, 0.96f);
+    private static readonly Color WaterRingColor = new Color(0.32f, 0.76f, 0.96f, 0.96f);
+    private static readonly Color WaterEmptyRingColor = new Color(0.92f, 0.42f, 0.32f, 0.92f);
+    private static readonly Color WaterEmptyTrackColor = new Color(0.92f, 0.42f, 0.32f, 0.52f);
     private static readonly Color SlotBgInactive = new Color(0.88f, 0.90f, 0.95f, 0.22f);
     private static readonly Color SlotBgActive = new Color(0.98f, 0.96f, 0.90f, 0.44f);
     private static readonly Color SlotBorderInactive = new Color(1f, 1f, 1f, 0.34f);
@@ -172,6 +182,7 @@ public class CozyHUDManager : MonoBehaviour
         BuildHUDCanvas();
         EnsureSceneEventSystem();
         RefreshToolControllerReference();
+        EnsureWaterSubscription();
 
         SceneManager.sceneLoaded -= OnSceneLoaded;
         SceneManager.sceneLoaded += OnSceneLoaded;
@@ -179,6 +190,7 @@ public class CozyHUDManager : MonoBehaviour
 
     void OnDestroy()
     {
+        UnsubscribeWaterEvent();
         SceneManager.sceneLoaded -= OnSceneLoaded;
         if (Instance == this)
             Instance = null;
@@ -188,10 +200,61 @@ public class CozyHUDManager : MonoBehaviour
     {
         EnsureSceneEventSystem();
         RefreshToolControllerReference();
+        EnsureWaterSubscription();
         CloseSeedPopup(true);
         ForceHideInteractionPrompt();
         HideHarvestPullProgress();
         UpdateVisibility();
+    }
+
+    void EnsureWaterSubscription()
+    {
+        GameManager gm = GameManager.Instance;
+        if (subscribedWaterGM == gm)
+        {
+            if (gm != null)
+            {
+                targetWaterFill = gm.GetWaterNormalized();
+            }
+            return;
+        }
+
+        UnsubscribeWaterEvent();
+        subscribedWaterGM = gm;
+        if (subscribedWaterGM != null)
+        {
+            subscribedWaterGM.OnWaterChanged += HandleWaterChanged;
+            targetWaterFill = subscribedWaterGM.GetWaterNormalized();
+            displayedWaterFill = targetWaterFill;
+            ApplyWaterText(subscribedWaterGM.currentWater, Mathf.Max(1, subscribedWaterGM.maxWater));
+        }
+    }
+
+    void UnsubscribeWaterEvent()
+    {
+        if (subscribedWaterGM != null)
+        {
+            subscribedWaterGM.OnWaterChanged -= HandleWaterChanged;
+            subscribedWaterGM = null;
+        }
+    }
+
+    void HandleWaterChanged(int current, int max)
+    {
+        int safeMax = Mathf.Max(1, max);
+        targetWaterFill = Mathf.Clamp01((float)current / safeMax);
+        ApplyWaterText(current, safeMax);
+    }
+
+    void ApplyWaterText(int current, int max)
+    {
+        if (waterValueText != null)
+        {
+            waterValueText.text = $"{current}/{max}";
+            waterValueText.color = current <= 0
+                ? new Color(1f, 0.72f, 0.66f, 1f)
+                : Color.white;
+        }
     }
 
     PlayerToolController GetActiveToolController()
@@ -297,6 +360,7 @@ public class CozyHUDManager : MonoBehaviour
         if (clockIcon == null) clockIcon = LoadIcon("clockIcon", "clock");
         if (dayIcon == null) dayIcon = LoadIcon("dayIcon", "day");
         if (cropGoalIcon == null) cropGoalIcon = LoadIcon("cropGoalIcon", "crop", "crop_goal");
+        if (waterIcon == null) waterIcon = LoadIcon("waterIcon", "water", "watering_can", "wateringcan");
     }
 
     Sprite LoadIcon(params string[] names)
@@ -616,7 +680,7 @@ public class CozyHUDManager : MonoBehaviour
         rect.anchorMax = new Vector2(0f, 0f);
         rect.pivot = new Vector2(0f, 0f);
         rect.anchoredPosition = new Vector2(36f, 32f);
-        rect.sizeDelta = new Vector2(310f, 104f);
+        rect.sizeDelta = new Vector2(412f, 104f);
 
         float gaugeSize = 86f;
         float spacing = 102f;
@@ -624,6 +688,20 @@ public class CozyHUDManager : MonoBehaviour
         CreateCircularGauge(rect, "ClockGauge", new Vector2(0f, 0f), gaugeSize, clockIcon, "Saat", new Color(1f, 0.80f, 0.35f, 0.96f), out clockRingFill, out clockValueText);
         CreateCircularGauge(rect, "DayGauge", new Vector2(spacing, 0f), gaugeSize, dayIcon, "Gün", DayRingColor, out dayRingFill, out dayValueText);
         CreateCircularGauge(rect, "CropGauge", new Vector2(spacing * 2f, 0f), gaugeSize, cropGoalIcon, "Ekin", CropRingColor, out cropRingFill, out cropValueText);
+
+        Sprite resolvedWaterIcon = waterIcon != null ? waterIcon : wateringCanIcon;
+        CreateCircularGauge(rect, "WaterGauge", new Vector2(spacing * 3f, 0f), gaugeSize, resolvedWaterIcon, "Su", WaterRingColor, out waterRingFill, out waterValueText);
+        if (waterRingFill != null && waterRingFill.transform.parent != null)
+        {
+            Transform trackTr = waterRingFill.transform.parent.Find("TrackRing");
+            if (trackTr != null)
+                waterTrackRing = trackTr.GetComponent<Image>();
+        }
+        if (waterValueText != null)
+        {
+            waterValueText.fontSize = 18;
+            waterValueText.text = "6/6";
+        }
     }
 
     void CreateCircularGauge(
@@ -1443,6 +1521,33 @@ public class CozyHUDManager : MonoBehaviour
         {
             cropValueText.text = displayCount.ToString();
         }
+
+        // Halka 4: Su seviyesi (yumuşak Radial360 dolum + 0'da uyarı tonu)
+        EnsureWaterSubscription();
+        int curWater = gm != null ? gm.currentWater : 6;
+        int maxWater = gm != null ? Mathf.Max(1, gm.maxWater) : 6;
+        targetWaterFill = gm != null ? gm.GetWaterNormalized() : 1f;
+
+        float lerpT = Mathf.Clamp01(Time.unscaledDeltaTime * 10f);
+        displayedWaterFill = Mathf.Lerp(displayedWaterFill, targetWaterFill, lerpT);
+        if (Mathf.Abs(displayedWaterFill - targetWaterFill) < 0.002f)
+            displayedWaterFill = targetWaterFill;
+
+        bool isEmpty = curWater <= 0;
+        if (waterRingFill != null)
+        {
+            waterRingFill.fillAmount = displayedWaterFill;
+            Color targetFillColor = isEmpty ? WaterEmptyRingColor : WaterRingColor;
+            waterRingFill.color = Color.Lerp(waterRingFill.color, targetFillColor, lerpT);
+        }
+
+        if (waterTrackRing != null)
+        {
+            Color targetTrackColor = isEmpty ? WaterEmptyTrackColor : RingTrackColor;
+            waterTrackRing.color = Color.Lerp(waterTrackRing.color, targetTrackColor, lerpT);
+        }
+
+        ApplyWaterText(curWater, maxWater);
     }
 
     Color EvaluateTimeRingColor(float timeOfDay)
