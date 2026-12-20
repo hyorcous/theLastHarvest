@@ -9,7 +9,8 @@ public class WorldProgressionProps : MonoBehaviour
     {
         ActiveDayRange,
         PerDayVariants,
-        MaterialOrTintSwap
+        MaterialOrTintSwap,
+        StageFolders
     }
 
     [Serializable]
@@ -51,6 +52,22 @@ public class WorldProgressionProps : MonoBehaviour
         new Color(1.00f, 0.96f, 0.84f, 1f)  // Gün 4: Altın/cozy
     };
 
+    [Header("4. StageFolders (Aşama 1–4 Klasörleri)")]
+    [Tooltip("Yalnızca 1. aşamada (Gün 1) aktif — kuru ağaçlar, solgun detaylar; dünya canlanınca (Gün 2+) kapanır.")]
+    public GameObject[] stage1OnlyObjects;
+    [Tooltip("Opsiyonel: 1. ve 2. aşamalarda aktif (Gün 1–2); 3. aşamada (yeşil ağaçlar açılınca) kapanır.")]
+    public GameObject[] stage1And2Objects;
+    [Tooltip("2. aşama ve sonrasında aktif (Gün 2–4) — ilk çiçekler, küçük çimen öbekleri.")]
+    public GameObject[] stage2SproutingObjects;
+    [Tooltip("3. aşama ve sonrasında aktif (Gün 3–4) — yeşil ağaçlar, yoğun yeşillik.")]
+    public GameObject[] stage3BloomingObjects;
+    [Tooltip("4. aşamada aktif (Gün 4) — son aşama süslemeleri, fenerler, canlı kasaba detayları.")]
+    public GameObject[] stage4FestiveObjects;
+
+    [Header("Editor Önizleme (Play Mode Dışında)")]
+    [Tooltip("Play Mode dışındayken 1–4 aşamalarını Scene ekranında anlık önizlemek için değiştirin.")]
+    [Range(1, 4)] public int editorPreviewStage = 1;
+
     [Header("Geçiş Efekti")]
     [Tooltip("Yeni günde ilk kez açılan çiçek/süs objeleri için hafif ölçek açılış animasyonu oynatır.")]
     public bool smoothScaleIn = false;
@@ -64,9 +81,15 @@ public class WorldProgressionProps : MonoBehaviour
     private readonly Dictionary<Transform, Coroutine> activeScaleCoroutines = new Dictionary<Transform, Coroutine>();
     private bool hasAppliedInitialPlayModeState = false;
 
+#if UNITY_EDITOR
+    private int lastValidatedPreviewStage = -1;
+    private bool pendingEditorPreview = false;
+#endif
+
     void OnValidate()
     {
         if (maxDay < minDay) maxDay = minDay;
+        editorPreviewStage = Mathf.Clamp(editorPreviewStage, 1, 4);
 
         if (dayVariants == null || dayVariants.Length != 4)
             ResizeArray(ref dayVariants, 4);
@@ -90,6 +113,68 @@ public class WorldProgressionProps : MonoBehaviour
             }
             dayTintColors = resized;
         }
+
+#if UNITY_EDITOR
+        if (!Application.isPlaying && !UnityEditor.EditorApplication.isPlayingOrWillChangePlaymode
+            && gameObject.scene.IsValid() && gameObject.scene.isLoaded)
+        {
+            if (lastValidatedPreviewStage == -1)
+            {
+                lastValidatedPreviewStage = editorPreviewStage;
+            }
+            else if (editorPreviewStage != lastValidatedPreviewStage)
+            {
+                lastValidatedPreviewStage = editorPreviewStage;
+                ScheduleEditorPreview();
+            }
+        }
+#endif
+    }
+
+#if UNITY_EDITOR
+    void ScheduleEditorPreview()
+    {
+        if (pendingEditorPreview) return;
+        pendingEditorPreview = true;
+        UnityEditor.EditorApplication.delayCall += () =>
+        {
+            pendingEditorPreview = false;
+            if (this == null) return;
+            if (Application.isPlaying || UnityEditor.EditorApplication.isPlayingOrWillChangePlaymode) return;
+            if (!gameObject.scene.IsValid() || !gameObject.scene.isLoaded) return;
+
+            PreviewStageInEditor(editorPreviewStage);
+        };
+    }
+#endif
+
+    [ContextMenu("Preview Stage 1")]
+    public void PreviewStage1() => PreviewStageInEditor(1);
+
+    [ContextMenu("Preview Stage 2")]
+    public void PreviewStage2() => PreviewStageInEditor(2);
+
+    [ContextMenu("Preview Stage 3")]
+    public void PreviewStage3() => PreviewStageInEditor(3);
+
+    [ContextMenu("Preview Stage 4")]
+    public void PreviewStage4() => PreviewStageInEditor(4);
+
+    public void PreviewStageInEditor(int stage)
+    {
+        int clamped = Mathf.Clamp(stage, 1, 4);
+        editorPreviewStage = clamped;
+#if UNITY_EDITOR
+        lastValidatedPreviewStage = clamped;
+#endif
+        ApplyForDay(clamped, !Application.isPlaying);
+#if UNITY_EDITOR
+        if (!Application.isPlaying)
+        {
+            UnityEditor.SceneView.RepaintAll();
+            UnityEditor.EditorApplication.RepaintHierarchyWindow();
+        }
+#endif
     }
 
     static void ResizeArray<T>(ref T[] array, int targetLength)
@@ -116,6 +201,14 @@ public class WorldProgressionProps : MonoBehaviour
     public void ApplyForDay(int currentDay, bool isEditorPreview = false)
     {
         int clampedDay = Mathf.Clamp(currentDay, 1, 4);
+        if (isEditorPreview && !Application.isPlaying)
+        {
+            editorPreviewStage = clampedDay;
+#if UNITY_EDITOR
+            lastValidatedPreviewStage = clampedDay;
+#endif
+        }
+
         bool allowScaleAnim = Application.isPlaying && !isEditorPreview && smoothScaleIn && hasAppliedInitialPlayModeState;
 
         switch (mode)
@@ -131,11 +224,34 @@ public class WorldProgressionProps : MonoBehaviour
             case ProgressionMode.MaterialOrTintSwap:
                 ApplyMaterialOrTintSwap(clampedDay);
                 break;
+
+            case ProgressionMode.StageFolders:
+                ApplyStageFolders(clampedDay, allowScaleAnim);
+                break;
         }
 
         if (Application.isPlaying && !isEditorPreview)
         {
             hasAppliedInitialPlayModeState = true;
+        }
+    }
+
+    void ApplyStageFolders(int stage, bool allowScaleAnim)
+    {
+        ApplyGroupActive(stage1OnlyObjects, stage == 1, allowScaleAnim);
+        ApplyGroupActive(stage1And2Objects, stage <= 2, allowScaleAnim);
+        ApplyGroupActive(stage2SproutingObjects, stage >= 2, allowScaleAnim);
+        ApplyGroupActive(stage3BloomingObjects, stage >= 3, allowScaleAnim);
+        ApplyGroupActive(stage4FestiveObjects, stage >= 4, allowScaleAnim);
+    }
+
+    void ApplyGroupActive(GameObject[] objects, bool shouldBeActive, bool allowScaleAnim)
+    {
+        if (objects == null || objects.Length == 0) return;
+
+        for (int i = 0; i < objects.Length; i++)
+        {
+            SetTargetActiveWithOptionalScale(objects[i], shouldBeActive, allowScaleAnim);
         }
     }
 

@@ -55,6 +55,11 @@ public class WorldProgressionManager : MonoBehaviour
     private readonly Dictionary<Volume, VolumeBaseValues> cachedVolumeBases = new Dictionary<Volume, VolumeBaseValues>();
     private int currentAppliedDay = 1;
 
+#if UNITY_EDITOR
+    private int lastValidatedPreviewDay = -1;
+    private bool pendingEditorPreview = false;
+#endif
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
     {
@@ -84,7 +89,41 @@ public class WorldProgressionManager : MonoBehaviour
     void OnValidate()
     {
         EnsureDefaultProfiles();
+        editorPreviewDay = Mathf.Clamp(editorPreviewDay, 1, 4);
+
+#if UNITY_EDITOR
+        if (!Application.isPlaying && !UnityEditor.EditorApplication.isPlayingOrWillChangePlaymode
+            && gameObject.scene.IsValid() && gameObject.scene.isLoaded)
+        {
+            if (lastValidatedPreviewDay == -1)
+            {
+                lastValidatedPreviewDay = editorPreviewDay;
+            }
+            else if (editorPreviewDay != lastValidatedPreviewDay)
+            {
+                lastValidatedPreviewDay = editorPreviewDay;
+                ScheduleEditorPreview();
+            }
+        }
+#endif
     }
+
+#if UNITY_EDITOR
+    void ScheduleEditorPreview()
+    {
+        if (pendingEditorPreview) return;
+        pendingEditorPreview = true;
+        UnityEditor.EditorApplication.delayCall += () =>
+        {
+            pendingEditorPreview = false;
+            if (this == null) return;
+            if (Application.isPlaying || UnityEditor.EditorApplication.isPlayingOrWillChangePlaymode) return;
+            if (!gameObject.scene.IsValid() || !gameObject.scene.isLoaded) return;
+
+            PreviewDayInEditor(editorPreviewDay);
+        };
+    }
+#endif
 
     void Awake()
     {
@@ -286,12 +325,16 @@ public class WorldProgressionManager : MonoBehaviour
     {
         EnsureDefaultProfiles();
         editorPreviewDay = Mathf.Clamp(day, 1, 4);
+#if UNITY_EDITOR
+        lastValidatedPreviewDay = editorPreviewDay;
+#endif
         ApplyDayAtmosphere(editorPreviewDay);
 
 #if UNITY_EDITOR
         if (!Application.isPlaying)
         {
             UnityEditor.SceneView.RepaintAll();
+            UnityEditor.EditorApplication.RepaintHierarchyWindow();
             Debug.Log($"[WorldProgressionManager] Editor önizleme uygulandı: Gün {editorPreviewDay}");
         }
 #endif
