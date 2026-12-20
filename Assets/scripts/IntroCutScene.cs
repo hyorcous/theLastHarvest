@@ -18,6 +18,7 @@ public class IntroCutscene : MonoBehaviour
 
     void Start()
     {
+        if (subtitleText != null) subtitleText.font = TMP_FontAsset.CreateFontAsset(CozyMenuTheme.Font);
         CreateControlsHint();
         ShowPanel(0);
     }

@@ -392,6 +392,7 @@ public class SleepDreamManager : MonoBehaviour
             GUIStyle subStyle = new GUIStyle(GUI.skin.label);
             subStyle.fontSize = 22;
             subStyle.wordWrap = true;
+            subStyle.font = CozyMenuTheme.Font;
             subStyle.richText = true;
             subStyle.alignment = TextAnchor.MiddleCenter;
             subStyle.normal.textColor = new Color(0.95f, 0.95f, 0.95f, 1f);

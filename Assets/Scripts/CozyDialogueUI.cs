@@ -630,7 +630,7 @@ public class CozyDialogueUI : MonoBehaviour
         if (dialogueRoot != null) return;
 
         roundedPanelSprite = CreateRoundedRectSprite(96, 96, 20f);
-        Font font = GetDefaultFont();
+        Font font = CozyMenuTheme.Font;
 
         Canvas canvas = gameObject.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
@@ -734,7 +734,7 @@ public class CozyDialogueUI : MonoBehaviour
         speakerNameText = speakerTextObj.AddComponent<Text>();
         speakerNameText.font = font;
         speakerNameText.fontSize = 23;
-        speakerNameText.fontStyle = FontStyle.Bold;
+        speakerNameText.fontStyle = CozyMenuTheme.Style(FontStyle.Bold);
         speakerNameText.alignment = TextAnchor.MiddleCenter;
         speakerNameText.color = SpeakerTextColor;
         speakerNameText.raycastTarget = false;
@@ -776,10 +776,10 @@ public class CozyDialogueUI : MonoBehaviour
         continueHintText = hintObj.AddComponent<Text>();
         continueHintText.font = font;
         continueHintText.fontSize = 17;
-        continueHintText.fontStyle = FontStyle.Italic;
+        continueHintText.fontStyle = CozyMenuTheme.Style(FontStyle.Italic);
         continueHintText.alignment = TextAnchor.MiddleRight;
         continueHintText.color = HintTextColor;
-        continueHintText.text = "[Boşluk / Sol Tık] Devam et ▸";
+        continueHintText.text = "[Boşluk / Sol Tık] Devam et »";
         continueHintText.raycastTarget = false;
     }
 
@@ -825,13 +825,6 @@ public class CozyDialogueUI : MonoBehaviour
         imgObj.SetActive(false);
 
         slotObj.SetActive(false);
-    }
-
-    static Font GetDefaultFont()
-    {
-        Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        if (font == null) font = Resources.GetBuiltinResource<Font>("Arial.ttf");
-        return font;
     }
 
     static Sprite CreateRoundedRectSprite(int width, int height, float radius)

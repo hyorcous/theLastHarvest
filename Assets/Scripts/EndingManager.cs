@@ -439,7 +439,7 @@ public class EndingManager : MonoBehaviour
     {
         if (endingRoot != null) return;
 
-        Font font = GetDefaultFont();
+        Font font = CozyMenuTheme.Font;
 
         Canvas canvas = gameObject.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
@@ -500,7 +500,7 @@ public class EndingManager : MonoBehaviour
         closingLineText.font = font;
         closingLineText.fontSize = 36;
         closingLineText.lineSpacing = 1.3f;
-        closingLineText.fontStyle = FontStyle.Italic;
+        closingLineText.fontStyle = CozyMenuTheme.Style(FontStyle.Italic);
         closingLineText.alignment = TextAnchor.MiddleCenter;
         closingLineText.color = TextIvoryColor;
         closingLineText.supportRichText = true;
@@ -556,7 +556,7 @@ public class EndingManager : MonoBehaviour
         skipHintText = hintObj.AddComponent<Text>();
         skipHintText.font = font;
         skipHintText.fontSize = 18;
-        skipHintText.fontStyle = FontStyle.Italic;
+        skipHintText.fontStyle = CozyMenuTheme.Style(FontStyle.Italic);
         skipHintText.alignment = TextAnchor.MiddleLeft;
         skipHintText.color = HintColor;
         skipHintText.raycastTarget = false;
@@ -612,7 +612,7 @@ public class EndingManager : MonoBehaviour
         Text btnText = btnTextObj.AddComponent<Text>();
         btnText.font = font;
         btnText.fontSize = 20;
-        btnText.fontStyle = FontStyle.Bold;
+        btnText.fontStyle = CozyMenuTheme.Style(FontStyle.Bold);
         btnText.alignment = TextAnchor.MiddleCenter;
         btnText.color = TextIvoryColor;
         btnText.text = "Ana Menüye Dön";
@@ -629,12 +629,5 @@ public class EndingManager : MonoBehaviour
         GameObject esObj = new GameObject("EventSystem");
         esObj.AddComponent<EventSystem>();
         esObj.AddComponent<StandaloneInputModule>();
-    }
-
-    static Font GetDefaultFont()
-    {
-        Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        if (font == null) font = Resources.GetBuiltinResource<Font>("Arial.ttf");
-        return font;
     }
 }

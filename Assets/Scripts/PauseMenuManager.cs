@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 public class PauseMenuManager : MonoBehaviour
 {
@@ -19,7 +20,6 @@ public class PauseMenuManager : MonoBehaviour
 
     // Ana menüden açılan ayarlar paneli (oyun duraklatılmadan gösterilir)
     private bool isMenuSettingsOpen = false;
-    public static bool IsMenuSettingsOpen => Instance != null && Instance.isMenuSettingsOpen;
 
     private float masterVolume = DefaultMasterVolume;
     private float mouseSensitivity = DefaultMouseSensitivity;
@@ -29,6 +29,20 @@ public class PauseMenuManager : MonoBehaviour
     private string cachedSaveSummary = "";
     private string feedbackMessage = "";
     private float feedbackTimer = 0f;
+
+    private CanvasGroup pauseScreen;
+    private Button loadButton;
+    private Text saveSummaryText;
+    private Text feedbackText;
+
+    private CanvasGroup settingsScreen;
+    private Slider volumeSlider;
+    private Text volumeValueText;
+    private Slider sensitivitySlider;
+    private Text sensitivityValueText;
+    private Image fullscreenTrack;
+    private RectTransform fullscreenKnob;
+    private Text fullscreenValueText;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
@@ -75,6 +89,8 @@ public class PauseMenuManager : MonoBehaviour
         DontDestroyOnLoad(gameObject);
 
         LoadAndApplySettings();
+        BuildPauseScreen();
+        BuildSettingsScreen();
         SceneManager.sceneLoaded -= OnSceneLoaded;
         SceneManager.sceneLoaded += OnSceneLoaded;
     }
@@ -264,268 +280,164 @@ public class PauseMenuManager : MonoBehaviour
         Application.Quit();
     }
 
-    void OnGUI()
+    // Durum başka sınıflardan da değişebildiği için görünürlük her karede durumdan türetilir
+    void LateUpdate()
     {
-        if (!isPaused && !isMenuSettingsOpen) return;
+        bool showSettings = isMenuSettingsOpen || (isPaused && isSettingsOpen);
+        bool showPause = isPaused && !showSettings;
 
-        GUI.depth = -50;
+        if (showSettings && !settingsScreen.gameObject.activeSelf) RefreshSettingsWidgets();
 
-        Color prevColor = GUI.color;
-        Color prevBgColor = GUI.backgroundColor;
+        CozyMenuTheme.UpdateScreen(settingsScreen, showSettings);
+        CozyMenuTheme.UpdateScreen(pauseScreen, showPause);
 
-        // Arka planı hafif karart
-        GUI.color = new Color(0f, 0f, 0f, 0.58f);
-        GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), Texture2D.whiteTexture);
-        GUI.color = Color.white;
-
-        if (isSettingsOpen || isMenuSettingsOpen)
+        if (showPause)
         {
-            DrawSettingsPanel();
+            loadButton.interactable = cachedHasSave;
+            saveSummaryText.text = !cachedHasSave
+                ? "Henüz kayıt yok"
+                : (string.IsNullOrEmpty(cachedSaveSummary) ? "" : $"Son kayıt: {cachedSaveSummary}");
+            feedbackText.text = feedbackMessage;
+        }
+    }
+
+    void BuildPauseScreen()
+    {
+        pauseScreen = CozyMenuTheme.CreateScreen(transform, "PauseScreen", 150);
+        RectTransform panel = CozyMenuTheme.CreatePanel(pauseScreen.transform, "DURAKLATILDI", 560f, 720f);
+
+        AddPauseButton(panel, "Devam Et", 112f, ResumeGame);
+        AddPauseButton(panel, "Kaydet", 196f, SaveFromMenu);
+        loadButton = AddPauseButton(panel, "Yükle", 280f, LoadFromMenu);
+
+        saveSummaryText = CozyMenuTheme.CreateText(panel, "", 18, TextAnchor.MiddleCenter, CozyMenuTheme.MutedTextColor, FontStyle.Normal);
+        CozyMenuTheme.Place(saveSummaryText.rectTransform, 0f, 354f, 440f, 24f);
+
+        AddPauseButton(panel, "Ayarlar", 394f, () => isSettingsOpen = true);
+        AddPauseButton(panel, "Ana Menüye Dön", 478f, ReturnToMainMenu);
+        AddPauseButton(panel, "Oyundan Çık", 562f, QuitGame);
+
+        feedbackText = CozyMenuTheme.CreateText(panel, "", 22, TextAnchor.MiddleCenter, CozyMenuTheme.SuccessColor);
+        CozyMenuTheme.Place(feedbackText.rectTransform, 0f, 654f, 500f, 36f);
+    }
+
+    static Button AddPauseButton(RectTransform panel, string label, float top, UnityEngine.Events.UnityAction onClick)
+    {
+        Button button = CozyMenuTheme.CreateButton(panel, label, 72f, onClick);
+        CozyMenuTheme.Place((RectTransform)button.transform, 0f, top, 400f, 72f);
+        return button;
+    }
+
+    void SaveFromMenu()
+    {
+        if (SaveSystem.SaveGame())
+        {
+            RefreshSaveInfoCache();
+            feedbackText.color = CozyMenuTheme.SuccessColor;
+            ShowFeedback("Oyun kaydedildi!");
         }
         else
         {
-            DrawPauseMainPanel();
-        }
-
-        GUI.color = prevColor;
-        GUI.backgroundColor = prevBgColor;
-    }
-
-    void DrawPauseMainPanel()
-    {
-        float panelWidth = 370f;
-        float panelHeight = 425f;
-        float panelX = (Screen.width - panelWidth) / 2f;
-        float panelY = (Screen.height - panelHeight) / 2f;
-
-        GUIStyle panelStyle = CreatePanelStyle();
-        GUIStyle titleStyle = CreateTitleStyle();
-        GUIStyle buttonStyle = CreateButtonStyle();
-
-        GUI.backgroundColor = new Color(0.08f, 0.08f, 0.12f, 0.95f);
-        GUI.Box(new Rect(panelX, panelY, panelWidth, panelHeight), "", panelStyle);
-
-        GUI.Label(new Rect(panelX, panelY + 18f, panelWidth, 34f), "DURAKLATILDI", titleStyle);
-
-        float btnWidth = 290f;
-        float btnHeight = 42f;
-        float btnX = panelX + (panelWidth - btnWidth) / 2f;
-        float startY = panelY + 68f;
-        float gap = 50f;
-
-        // 1. Devam Et
-        GUI.backgroundColor = new Color(0.22f, 0.24f, 0.32f, 0.95f);
-        if (GUI.Button(new Rect(btnX, startY, btnWidth, btnHeight), "Devam Et", buttonStyle))
-        {
-            ResumeGame();
-        }
-
-        // 2. Kaydet
-        string activeScene = SceneManager.GetActiveScene().name;
-        bool canSaveHere = activeScene != "MainMenu" && activeScene != "IntroScene";
-        bool prevEnabled = GUI.enabled;
-        GUI.enabled = canSaveHere;
-        GUI.backgroundColor = new Color(0.18f, 0.32f, 0.22f, 0.95f);
-        if (GUI.Button(new Rect(btnX, startY + gap, btnWidth, btnHeight), "Kaydet", buttonStyle))
-        {
-            if (SaveSystem.SaveGame())
-            {
-                RefreshSaveInfoCache();
-                ShowFeedback("Oyun Kaydedildi!", 2f);
-            }
-            else
-            {
-                ShowFeedback("Kayıt alınamadı!", 2f);
-            }
-        }
-        GUI.enabled = prevEnabled;
-
-        // 3. Yükle
-        string loadLabel = cachedHasSave && !string.IsNullOrEmpty(cachedSaveSummary)
-            ? $"Yükle ({cachedSaveSummary})"
-            : "Yükle";
-
-        GUI.enabled = cachedHasSave;
-        GUI.backgroundColor = cachedHasSave
-            ? new Color(0.20f, 0.28f, 0.36f, 0.95f)
-            : new Color(0.18f, 0.18f, 0.20f, 0.65f);
-
-        if (GUI.Button(new Rect(btnX, startY + gap * 2f, btnWidth, btnHeight), loadLabel, buttonStyle))
-        {
-            if (SaveSystem.HasSaveFile())
-            {
-                SaveSystem.LoadGame();
-            }
-            else
-            {
-                RefreshSaveInfoCache();
-                ShowFeedback("Kayıtlı oyun bulunamadı.", 2f);
-            }
-        }
-        GUI.enabled = prevEnabled;
-
-        // 4. Ayarlar
-        GUI.backgroundColor = new Color(0.22f, 0.24f, 0.32f, 0.95f);
-        if (GUI.Button(new Rect(btnX, startY + gap * 3f, btnWidth, btnHeight), "Ayarlar", buttonStyle))
-        {
-            isSettingsOpen = true;
-        }
-
-        // 5. Ana Menüye Dön
-        if (GUI.Button(new Rect(btnX, startY + gap * 4f, btnWidth, btnHeight), "Ana Menüye Dön", buttonStyle))
-        {
-            ReturnToMainMenu();
-        }
-
-        // 6. Oyundan Çık
-        GUI.backgroundColor = new Color(0.38f, 0.16f, 0.16f, 0.95f);
-        if (GUI.Button(new Rect(btnX, startY + gap * 5f, btnWidth, btnHeight), "Oyundan Çık", buttonStyle))
-        {
-            QuitGame();
-        }
-
-        // 2 saniyelik geri bildirim mesajı (Time.unscaledDeltaTime ile)
-        if (feedbackTimer > 0f && !string.IsNullOrEmpty(feedbackMessage))
-        {
-            GUIStyle feedbackStyle = new GUIStyle(GUI.skin.label);
-            feedbackStyle.fontSize = 15;
-            feedbackStyle.fontStyle = FontStyle.Bold;
-            feedbackStyle.alignment = TextAnchor.MiddleCenter;
-            feedbackStyle.normal.textColor = new Color(0.65f, 0.95f, 0.65f, 1f);
-
-            GUI.Label(new Rect(panelX + 15f, panelY + panelHeight - 40f, panelWidth - 30f, 28f), feedbackMessage, feedbackStyle);
+            feedbackText.color = CozyMenuTheme.EmptyColor;
+            ShowFeedback("Kayıt alınamadı!");
         }
     }
 
-    void DrawSettingsPanel()
+    void LoadFromMenu()
     {
-        float panelWidth = 420f;
-        float panelHeight = 340f;
-        float panelX = (Screen.width - panelWidth) / 2f;
-        float panelY = (Screen.height - panelHeight) / 2f;
-
-        GUIStyle panelStyle = CreatePanelStyle();
-        GUIStyle titleStyle = CreateTitleStyle();
-        GUIStyle labelStyle = CreateLabelStyle();
-        GUIStyle buttonStyle = CreateButtonStyle();
-        GUIStyle toggleStyle = CreateToggleStyle();
-
-        GUI.backgroundColor = new Color(0.08f, 0.08f, 0.12f, 0.95f);
-        GUI.Box(new Rect(panelX, panelY, panelWidth, panelHeight), "", panelStyle);
-
-        GUI.Label(new Rect(panelX, panelY + 20f, panelWidth, 36f), "AYARLAR", titleStyle);
-
-        float contentX = panelX + 35f;
-        float contentWidth = panelWidth - 70f;
-        float curY = panelY + 74f;
-
-        // 1. Genel Ses (Master Volume)
-        int volumePercent = Mathf.RoundToInt(masterVolume * 100f);
-        GUI.Label(new Rect(contentX, curY, contentWidth, 24f), $"Genel Ses: %{volumePercent}", labelStyle);
-        curY += 28f;
-
-        GUI.backgroundColor = new Color(0.3f, 0.32f, 0.4f, 1f);
-        float newVolume = GUI.HorizontalSlider(new Rect(contentX, curY, contentWidth, 20f), masterVolume, 0f, 1f);
-        if (!Mathf.Approximately(newVolume, masterVolume))
+        if (SaveSystem.HasSaveFile())
         {
-            masterVolume = Mathf.Clamp01(newVolume);
-            AudioListener.volume = masterVolume;
-            PlayerPrefs.SetFloat(PrefMasterVolume, masterVolume);
-            PlayerPrefs.Save();
+            SaveSystem.LoadGame();
+            return;
         }
-        curY += 38f;
 
-        // 2. Kamera Hassasiyeti
-        GUI.Label(new Rect(contentX, curY, contentWidth, 24f), $"Kamera Hassasiyeti: {mouseSensitivity:0.0}", labelStyle);
-        curY += 28f;
-
-        float newSensitivity = GUI.HorizontalSlider(
-            new Rect(contentX, curY, contentWidth, 20f),
-            mouseSensitivity,
-            MinMouseSensitivity,
-            MaxMouseSensitivity
-        );
-        if (!Mathf.Approximately(newSensitivity, mouseSensitivity))
-        {
-            mouseSensitivity = Mathf.Clamp(newSensitivity, MinMouseSensitivity, MaxMouseSensitivity);
-            PlayerToolController.SetSharedMouseSensitivity(mouseSensitivity);
-            PlayerPrefs.SetFloat(PrefMouseSensitivity, mouseSensitivity);
-            PlayerPrefs.Save();
-        }
-        curY += 40f;
-
-        // 3. Tam Ekran Toggle
-        string fullscreenText = isFullscreen ? "Tam Ekran: Açık" : "Tam Ekran: Kapalı";
-        bool newFullscreen = GUI.Toggle(new Rect(contentX, curY, contentWidth, 28f), isFullscreen, "  " + fullscreenText, toggleStyle);
-        if (newFullscreen != isFullscreen)
-        {
-            isFullscreen = newFullscreen;
-            Screen.fullScreen = isFullscreen;
-            PlayerPrefs.SetInt(PrefFullscreen, isFullscreen ? 1 : 0);
-            PlayerPrefs.Save();
-        }
-        curY += 54f;
-
-        // Geri Dön Butonu
-        float btnWidth = 220f;
-        float btnHeight = 42f;
-        float btnX = panelX + (panelWidth - btnWidth) / 2f;
-
-        GUI.backgroundColor = new Color(0.22f, 0.24f, 0.32f, 0.95f);
-        if (GUI.Button(new Rect(btnX, curY, btnWidth, btnHeight), "Geri Dön", buttonStyle))
-        {
-            CloseSettings();
-        }
+        RefreshSaveInfoCache();
+        feedbackText.color = CozyMenuTheme.EmptyColor;
+        ShowFeedback("Kayıtlı oyun bulunamadı.");
     }
 
-    GUIStyle CreatePanelStyle()
+    void BuildSettingsScreen()
     {
-        GUIStyle style = new GUIStyle(GUI.skin.box);
-        style.normal.textColor = Color.white;
-        return style;
+        settingsScreen = CozyMenuTheme.CreateScreen(transform, "SettingsScreen", 151);
+        RectTransform panel = CozyMenuTheme.CreatePanel(settingsScreen.transform, "AYARLAR", 680f, 520f);
+
+        volumeValueText = AddSettingLabel(panel, "Genel Ses", 116f);
+        volumeSlider = CozyMenuTheme.CreateSlider(panel, "VolumeSlider", 0f, 1f, SetVolume);
+        CozyMenuTheme.Place((RectTransform)volumeSlider.transform, 0f, 156f, 560f, 36f);
+
+        sensitivityValueText = AddSettingLabel(panel, "Kamera Hassasiyeti", 216f);
+        sensitivitySlider = CozyMenuTheme.CreateSlider(panel, "SensitivitySlider", MinMouseSensitivity, MaxMouseSensitivity, SetSensitivity);
+        CozyMenuTheme.Place((RectTransform)sensitivitySlider.transform, 0f, 256f, 560f, 36f);
+
+        Text fullscreenLabel = CozyMenuTheme.CreateText(panel, "Tam Ekran", 24, TextAnchor.MiddleLeft, CozyMenuTheme.TextColor);
+        CozyMenuTheme.Place(fullscreenLabel.rectTransform, -130f, 324f, 300f, 40f);
+
+        fullscreenValueText = CozyMenuTheme.CreateText(panel, "", 20, TextAnchor.MiddleRight, CozyMenuTheme.MutedTextColor);
+        CozyMenuTheme.Place(fullscreenValueText.rectTransform, 110f, 324f, 160f, 40f);
+
+        fullscreenTrack = CozyMenuTheme.CreateImage(panel, "FullscreenToggle", CozyMenuTheme.RoundedSprite, CozyMenuTheme.InsetColor);
+        fullscreenTrack.raycastTarget = true;
+        CozyMenuTheme.Place(fullscreenTrack.rectTransform, 242f, 324f, 76f, 40f);
+
+        Image knob = CozyMenuTheme.CreateImage(fullscreenTrack.transform, "Knob", CozyMenuTheme.CircleSprite, CozyMenuTheme.TextColor);
+        fullscreenKnob = knob.rectTransform;
+        fullscreenKnob.sizeDelta = new Vector2(30f, 30f);
+
+        Button toggle = fullscreenTrack.gameObject.AddComponent<Button>();
+        toggle.transition = Selectable.Transition.None;
+        CozyMenuTheme.SetupClick(toggle, ToggleFullscreen);
+
+        Button back = CozyMenuTheme.CreateButton(panel, "Geri Dön", 72f, CloseSettings);
+        CozyMenuTheme.Place((RectTransform)back.transform, 0f, 410f, 300f, 72f);
     }
 
-    GUIStyle CreateTitleStyle()
+    static Text AddSettingLabel(RectTransform panel, string label, float top)
     {
-        GUIStyle style = new GUIStyle(GUI.skin.label);
-        style.fontSize = 22;
-        style.fontStyle = FontStyle.Bold;
-        style.alignment = TextAnchor.MiddleCenter;
-        style.normal.textColor = new Color(0.96f, 0.92f, 0.8f, 1f);
-        return style;
+        Text nameText = CozyMenuTheme.CreateText(panel, label, 24, TextAnchor.MiddleLeft, CozyMenuTheme.TextColor);
+        CozyMenuTheme.Place(nameText.rectTransform, -100f, top, 360f, 36f);
+
+        Text valueText = CozyMenuTheme.CreateText(panel, "", 24, TextAnchor.MiddleRight, CozyMenuTheme.TitleColor);
+        CozyMenuTheme.Place(valueText.rectTransform, 200f, top, 160f, 36f);
+        return valueText;
     }
 
-    GUIStyle CreateLabelStyle()
+    void RefreshSettingsWidgets()
     {
-        GUIStyle style = new GUIStyle(GUI.skin.label);
-        style.fontSize = 15;
-        style.fontStyle = FontStyle.Bold;
-        style.alignment = TextAnchor.MiddleLeft;
-        style.normal.textColor = Color.white;
-        return style;
+        volumeSlider.SetValueWithoutNotify(masterVolume);
+        sensitivitySlider.SetValueWithoutNotify(mouseSensitivity);
+        RefreshSettingsTexts();
     }
 
-    GUIStyle CreateButtonStyle()
+    void RefreshSettingsTexts()
     {
-        GUIStyle style = new GUIStyle(GUI.skin.button);
-        style.fontSize = 16;
-        style.fontStyle = FontStyle.Bold;
-        style.alignment = TextAnchor.MiddleCenter;
-        style.normal.textColor = Color.white;
-        style.hover.textColor = new Color(1f, 0.9f, 0.55f, 1f);
-        return style;
+        volumeValueText.text = $"%{Mathf.RoundToInt(masterVolume * 100f)}";
+        sensitivityValueText.text = mouseSensitivity.ToString("0.0");
+        fullscreenValueText.text = isFullscreen ? "Açık" : "Kapalı";
+        fullscreenTrack.color = isFullscreen ? CozyMenuTheme.AccentColor : CozyMenuTheme.InsetColor;
+        fullscreenKnob.anchoredPosition = new Vector2(isFullscreen ? 18f : -18f, 0f);
     }
 
-    GUIStyle CreateToggleStyle()
+    void SetVolume(float value)
     {
-        GUIStyle style = new GUIStyle(GUI.skin.toggle);
-        style.fontSize = 15;
-        style.fontStyle = FontStyle.Bold;
-        style.alignment = TextAnchor.MiddleLeft;
-        style.normal.textColor = Color.white;
-        style.onNormal.textColor = new Color(0.75f, 0.95f, 0.75f, 1f);
-        style.hover.textColor = new Color(1f, 0.9f, 0.55f, 1f);
-        style.onHover.textColor = new Color(0.85f, 1f, 0.85f, 1f);
-        return style;
+        masterVolume = Mathf.Clamp01(value);
+        AudioListener.volume = masterVolume;
+        PlayerPrefs.SetFloat(PrefMasterVolume, masterVolume);
+        RefreshSettingsTexts();
+    }
+
+    void SetSensitivity(float value)
+    {
+        mouseSensitivity = Mathf.Clamp(value, MinMouseSensitivity, MaxMouseSensitivity);
+        PlayerToolController.SetSharedMouseSensitivity(mouseSensitivity);
+        PlayerPrefs.SetFloat(PrefMouseSensitivity, mouseSensitivity);
+        RefreshSettingsTexts();
+    }
+
+    void ToggleFullscreen()
+    {
+        isFullscreen = !isFullscreen;
+        Screen.fullScreen = isFullscreen;
+        PlayerPrefs.SetInt(PrefFullscreen, isFullscreen ? 1 : 0);
+        RefreshSettingsTexts();
     }
 }

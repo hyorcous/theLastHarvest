@@ -255,12 +255,14 @@ public class CarnivalManager : MonoBehaviour
         GUI.Box(new Rect(0, 0, Screen.width, Screen.height), "");
 
         GUIStyle titleStyle = new GUIStyle(GUI.skin.label);
+        titleStyle.font = CozyMenuTheme.Font;
         titleStyle.fontSize = 36;
-        titleStyle.fontStyle = FontStyle.Bold;
+        titleStyle.fontStyle = CozyMenuTheme.Style(FontStyle.Bold);
         titleStyle.alignment = TextAnchor.MiddleCenter;
         titleStyle.normal.textColor = new Color(1f, 0.88f, 0.45f);
 
         GUIStyle bodyStyle = new GUIStyle(GUI.skin.label);
+        bodyStyle.font = CozyMenuTheme.Font;
         bodyStyle.fontSize = 20;
         bodyStyle.wordWrap = true;
         bodyStyle.richText = true;

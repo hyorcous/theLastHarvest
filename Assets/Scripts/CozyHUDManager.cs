@@ -270,19 +270,7 @@ public class CozyHUDManager : MonoBehaviour
 
     void LoadUIFont()
     {
-        try
-        {
-            uiFont = Font.CreateDynamicFontFromOSFont(new[] { "Segoe UI", "Arial", "Tahoma" }, 24);
-        }
-        catch
-        {
-            uiFont = null;
-        }
-
-        if (uiFont == null)
-        {
-            uiFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        }
+        uiFont = CozyMenuTheme.Font;
     }
 
     void LoadOptionalIconsFromResources()
@@ -490,7 +478,7 @@ public class CozyHUDManager : MonoBehaviour
         labelRect.anchoredPosition = new Vector2(0f, -6f);
         labelRect.sizeDelta = new Vector2(-24f, 26f);
 
-        harvestPullText = CreateText(labelObj, "Çekip Koparılıyor...", 15, FontStyle.Bold, TextAnchor.MiddleCenter, new Color(0.98f, 0.95f, 0.87f, 1f));
+        harvestPullText = CreateText(labelObj, "Çekip Koparılıyor...", 18, FontStyle.Bold, TextAnchor.MiddleCenter, new Color(0.98f, 0.95f, 0.87f, 1f));
         harvestPullText.raycastTarget = false;
 
         GameObject trackObj = new GameObject("PullBarTrack");
@@ -570,7 +558,7 @@ public class CozyHUDManager : MonoBehaviour
         textRect.pivot = new Vector2(0.5f, 1f);
         textRect.anchoredPosition = new Vector2(0f, -6f);
         textRect.sizeDelta = new Vector2(-32f, 30f);
-        interactionPromptText = CreateText(textObj, "", 15, FontStyle.Bold, TextAnchor.MiddleCenter, new Color(0.98f, 0.96f, 0.90f, 1f));
+        interactionPromptText = CreateText(textObj, "", 19, FontStyle.Bold, TextAnchor.MiddleCenter, new Color(0.98f, 0.96f, 0.90f, 1f));
         interactionPromptText.raycastTarget = false;
 
         // İnce dolum çubuğu (progress01 >= 0 olduğunda açılır)
@@ -714,7 +702,7 @@ public class CozyHUDManager : MonoBehaviour
         subRect.anchorMax = new Vector2(0.85f, 0.30f);
         subRect.offsetMin = Vector2.zero;
         subRect.offsetMax = Vector2.zero;
-        CreateText(subObj, subLabel, 11, FontStyle.Normal, TextAnchor.MiddleCenter, new Color(0.85f, 0.87f, 0.92f, 0.80f));
+        CreateText(subObj, subLabel, 14, FontStyle.Normal, TextAnchor.MiddleCenter, new Color(0.85f, 0.87f, 0.92f, 0.80f));
     }
 
     void BuildHotbar(RectTransform parent)
@@ -966,7 +954,7 @@ public class CozyHUDManager : MonoBehaviour
         lblRect.anchorMax = new Vector2(0.94f, showCount ? 0.62f : 0.56f);
         lblRect.offsetMin = Vector2.zero;
         lblRect.offsetMax = Vector2.zero;
-        Text label = CreateText(lblObj, fallbackText, 13, FontStyle.Bold, TextAnchor.MiddleCenter, Color.white);
+        Text label = CreateText(lblObj, fallbackText, 16, FontStyle.Bold, TextAnchor.MiddleCenter, Color.white);
         label.enabled = iconSprite == null;
 
         // Sol üst köşe tuş numarası
@@ -978,7 +966,7 @@ public class CozyHUDManager : MonoBehaviour
         keyRect.pivot = new Vector2(0f, 1f);
         keyRect.anchoredPosition = new Vector2(7f, -5f);
         keyRect.sizeDelta = new Vector2(22f, 18f);
-        Text cornerBadge = CreateText(keyObj, cornerKeyText, 12, FontStyle.Bold, TextAnchor.UpperLeft, new Color(0.95f, 0.95f, 0.98f, 0.85f));
+        Text cornerBadge = CreateText(keyObj, cornerKeyText, 14, FontStyle.Bold, TextAnchor.UpperLeft, new Color(0.95f, 0.95f, 0.98f, 0.85f));
 
         // Alt orta adet sayısı (tohum slotları için)
         Text countText = null;
@@ -991,7 +979,7 @@ public class CozyHUDManager : MonoBehaviour
             countRect.anchorMax = new Vector2(0.90f, 0.28f);
             countRect.offsetMin = Vector2.zero;
             countRect.offsetMax = Vector2.zero;
-            countText = CreateText(countObj, "0", 13, FontStyle.Bold, TextAnchor.MiddleCenter, Color.white);
+            countText = CreateText(countObj, "0", 16, FontStyle.Bold, TextAnchor.MiddleCenter, Color.white);
         }
 
         return new HotbarSlotUI
@@ -1016,7 +1004,7 @@ public class CozyHUDManager : MonoBehaviour
         rect.anchorMax = new Vector2(0f, 1f);
         rect.pivot = new Vector2(0f, 1f);
         rect.anchoredPosition = new Vector2(28f, -22f);
-        rect.sizeDelta = new Vector2(640f, 36f);
+        rect.sizeDelta = new Vector2(640f, 42f);
 
         Image bg = objectiveRoot.AddComponent<Image>();
         bg.sprite = roundedSquareSprite;
@@ -1031,7 +1019,7 @@ public class CozyHUDManager : MonoBehaviour
         txtRect.anchorMax = Vector2.one;
         txtRect.offsetMin = new Vector2(16f, 2f);
         txtRect.offsetMax = new Vector2(-16f, -2f);
-        objectiveText = CreateText(txtObj, "", 14, FontStyle.Normal, TextAnchor.MiddleLeft, new Color(0.96f, 0.95f, 0.90f, 0.95f));
+        objectiveText = CreateText(txtObj, "", 19, FontStyle.Normal, TextAnchor.MiddleLeft, new Color(0.96f, 0.95f, 0.90f, 0.95f));
     }
 
     void BuildNotificationPill(RectTransform parent)
@@ -1042,7 +1030,7 @@ public class CozyHUDManager : MonoBehaviour
         rect.anchorMin = new Vector2(0.5f, 1f);
         rect.anchorMax = new Vector2(0.5f, 1f);
         rect.pivot = new Vector2(0.5f, 1f);
-        rect.anchoredPosition = new Vector2(0f, -28f);
+        rect.anchoredPosition = new Vector2(0f, -80f);
         rect.sizeDelta = new Vector2(420f, 44f);
 
         Image bg = pillObj.AddComponent<Image>();
@@ -1078,7 +1066,7 @@ public class CozyHUDManager : MonoBehaviour
         txtRect.anchorMax = Vector2.one;
         txtRect.offsetMin = new Vector2(18f, 4f);
         txtRect.offsetMax = new Vector2(-18f, -4f);
-        notificationText = CreateText(txtObj, "", 16, FontStyle.Bold, TextAnchor.MiddleCenter, new Color(1f, 0.93f, 0.62f, 1f));
+        notificationText = CreateText(txtObj, "", 20, FontStyle.Bold, TextAnchor.MiddleCenter, new Color(1f, 0.93f, 0.62f, 1f));
     }
 
     Text CreateText(GameObject target, string content, int fontSize, FontStyle style, TextAnchor alignment, Color color)
@@ -1087,7 +1075,7 @@ public class CozyHUDManager : MonoBehaviour
         txt.font = uiFont;
         txt.text = content;
         txt.fontSize = fontSize;
-        txt.fontStyle = style;
+        txt.fontStyle = CozyMenuTheme.Style(style);
         txt.alignment = alignment;
         txt.color = color;
         txt.horizontalOverflow = HorizontalWrapMode.Overflow;
@@ -1138,7 +1126,7 @@ public class CozyHUDManager : MonoBehaviour
         }
     }
 
-    Sprite GetSeedIcon(CropType cropType)
+    public Sprite GetCropIcon(CropType cropType)
     {
         switch (cropType)
         {
@@ -1193,6 +1181,7 @@ public class CozyHUDManager : MonoBehaviour
     {
         if (notificationText == null || string.IsNullOrEmpty(message)) return;
         notificationText.text = message;
+        ((RectTransform)notificationGroup.transform).sizeDelta = new Vector2(Mathf.Max(notificationText.preferredWidth + 48f, 420f), 44f);
         notificationHoldTimer = Mathf.Max(0.5f, duration);
         if (notificationGroup != null && !notificationGroup.gameObject.activeSelf)
         {
@@ -1228,7 +1217,7 @@ public class CozyHUDManager : MonoBehaviour
         if (interactionPromptRect != null)
         {
             float targetHeight = showBar ? 62f : 42f;
-            float targetWidth = Mathf.Clamp((interactionPromptText.text.Length * 9.5f) + 64f, 340f, 640f);
+            float targetWidth = Mathf.Max(interactionPromptText.preferredWidth + 64f, 340f);
             interactionPromptRect.sizeDelta = new Vector2(targetWidth, targetHeight);
         }
 
@@ -1489,7 +1478,7 @@ public class CozyHUDManager : MonoBehaviour
             // 2. slot (Tohum): aktif seçili tohumun ikonu/rengi/kısaltması ve kalan adedi
             if (i == 1)
             {
-                Sprite activeSeedSprite = GetSeedIcon(activeSeed);
+                Sprite activeSeedSprite = GetCropIcon(activeSeed);
                 bool hasIcon = activeSeedSprite != null;
 
                 if (slot.iconImage != null)
@@ -1605,6 +1594,7 @@ public class CozyHUDManager : MonoBehaviour
 
         string singleLine = obj.Replace("\r\n", " — ").Replace("\n", " — ");
         objectiveText.text = $"•  {singleLine}   [H]";
+        ((RectTransform)objectiveRoot.transform).sizeDelta = new Vector2(objectiveText.preferredWidth + 32f, 42f);
     }
 
     void UpdateNotificationFade()

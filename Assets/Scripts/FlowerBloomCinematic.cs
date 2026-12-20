@@ -500,9 +500,9 @@ public class FlowerBloomCinematic : MonoBehaviour
 
             Text subText = subObj.AddComponent<Text>();
             subText.text = subtitleText;
-            subText.font = GetDefaultFont();
+            subText.font = CozyMenuTheme.Font;
             subText.fontSize = 30;
-            subText.fontStyle = FontStyle.Italic;
+            subText.fontStyle = CozyMenuTheme.Style(FontStyle.Italic);
             subText.alignment = TextAnchor.MiddleCenter;
             subText.color = new Color(0.96f, 0.94f, 0.88f, 1f);
             subText.raycastTarget = false;
@@ -552,13 +552,6 @@ public class FlowerBloomCinematic : MonoBehaviour
         topBarRect = null;
         bottomBarRect = null;
         subtitleGroup = null;
-    }
-
-    static Font GetDefaultFont()
-    {
-        Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        if (font == null) font = Resources.GetBuiltinResource<Font>("Arial.ttf");
-        return font;
     }
 
     static float SmoothStep01(float t)
