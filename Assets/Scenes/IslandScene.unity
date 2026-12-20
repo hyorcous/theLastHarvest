@@ -264,6 +264,7 @@ MonoBehaviour:
   displayName: Kuru Ot
   materialReward: 1
   interactRange: 2.6
+  requireScytheEquipped: 1
 --- !u!65 &31040314
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -17431,6 +17432,7 @@ MonoBehaviour:
   waterTrigger: Water
   pullBool: IsPulling
   pullCompleteTrigger: HarvestPull
+  cutWeedTrigger: CutWeed
   fallbackPickupTrigger: Pickup
   farmTurnSpeed: 14
   harvestPullDuration: 0.85

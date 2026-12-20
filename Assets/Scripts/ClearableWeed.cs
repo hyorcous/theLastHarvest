@@ -9,12 +9,15 @@ public class ClearableWeed : MonoBehaviour
     public string displayName = "Kuru Ot";
     public int materialReward = 1;
     public float interactRange = 2.6f;
+    [Tooltip("Açıkken kuru ot yalnızca 4. slot (Tırpan) seçiliyken biçilebilir; kapalıyken [E] basıldığında otomatik Tırpan seçilip biçilir.")]
+    public bool requireScytheEquipped = true;
 
     private Transform playerTransform;
     private Animator playerAnimator;
     private bool isCleared = false;
     private bool isClearing = false;
     private bool isShowingPrompt = false;
+    private float warningCooldown = 0f;
 
     public string GetResolvedID()
     {
@@ -98,8 +101,38 @@ public class ClearableWeed : MonoBehaviour
         }
     }
 
+    bool IsScytheEquipped()
+    {
+        PlayerToolController ptc = PlayerToolController.Instance != null
+            ? PlayerToolController.Instance
+            : FindAnyObjectByType<PlayerToolController>();
+        return ptc != null && ptc.currentTool == PlayerToolController.Tool.Scythe;
+    }
+
+    void EnsureScytheIfAutoSwitchAllowed()
+    {
+        if (requireScytheEquipped) return;
+        PlayerToolController ptc = PlayerToolController.Instance != null
+            ? PlayerToolController.Instance
+            : FindAnyObjectByType<PlayerToolController>();
+        if (ptc != null && ptc.currentTool != PlayerToolController.Tool.Scythe)
+        {
+            ptc.currentTool = PlayerToolController.Tool.Scythe;
+        }
+    }
+
+    void ShowScytheRequiredWarning()
+    {
+        if (warningCooldown > 0f) return;
+        warningCooldown = 1.2f;
+        NotifyPlayer("Kuru otu biçmek için [4] Tırpanı seç!");
+    }
+
     void Update()
     {
+        if (warningCooldown > 0f)
+            warningCooldown -= Time.deltaTime;
+
         if (isCleared || isClearing) return;
 
         if (IsBlockedByGameState())
@@ -118,20 +151,51 @@ public class ClearableWeed : MonoBehaviour
         float dist = Vector3.Distance(transform.position, playerTransform.position);
         if (dist <= interactRange)
         {
+            bool hasScythe = IsScytheEquipped();
+            bool canCutNow = !requireScytheEquipped || hasScythe;
+
             isShowingPrompt = true;
             if (CozyHUDManager.Instance != null)
             {
-                CozyHUDManager.Instance.ShowInteractionPrompt(this, $"[E] veya Orak — {displayName} Temizle");
+                string prompt = canCutNow ? "[E] Kuru Otu Biç" : "[4] Tırpan ile Biç";
+                CozyHUDManager.Instance.ShowInteractionPrompt(this, prompt);
             }
 
             if (Input.GetKeyDown(KeyCode.E))
             {
-                ClearNow();
+                if (canCutNow)
+                {
+                    EnsureScytheIfAutoSwitchAllowed();
+                    FaceWeed();
+                    ClearNow();
+                }
+                else
+                {
+                    ShowScytheRequiredWarning();
+                }
             }
         }
         else
         {
             HidePromptIfOwner();
+        }
+    }
+
+    void FaceWeed()
+    {
+        if (playerTransform == null) return;
+        if (PlayerToolController.Instance != null)
+        {
+            PlayerToolController.Instance.FaceTargetSmoothly(transform.position);
+        }
+        else
+        {
+            Vector3 lookDir = transform.position - playerTransform.position;
+            lookDir.y = 0f;
+            if (lookDir.sqrMagnitude > 0.001f)
+            {
+                playerTransform.rotation = Quaternion.LookRotation(lookDir);
+            }
         }
     }
 
@@ -149,15 +213,16 @@ public class ClearableWeed : MonoBehaviour
                 NotifyPlayer("Çok uzaktasın! Temizlemek için biraz yaklaş.");
                 return false;
             }
-
-            Vector3 lookDir = transform.position - playerTransform.position;
-            lookDir.y = 0f;
-            if (lookDir.sqrMagnitude > 0.001f)
-            {
-                playerTransform.rotation = Quaternion.LookRotation(lookDir);
-            }
         }
 
+        if (requireScytheEquipped && !IsScytheEquipped())
+        {
+            ShowScytheRequiredWarning();
+            return false;
+        }
+
+        EnsureScytheIfAutoSwitchAllowed();
+        FaceWeed();
         ClearNow();
         return true;
     }
@@ -184,7 +249,11 @@ public class ClearableWeed : MonoBehaviour
 
         HidePromptIfOwner();
 
-        if (playerAnimator != null)
+        if (PlayerToolController.Instance != null)
+        {
+            PlayerToolController.Instance.TriggerScytheCutAnimation();
+        }
+        else if (playerAnimator != null)
         {
             playerAnimator.SetTrigger("Pickup");
         }

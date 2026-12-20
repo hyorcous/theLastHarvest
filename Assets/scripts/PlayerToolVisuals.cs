@@ -69,6 +69,7 @@ public class PlayerToolVisuals : MonoBehaviour
     private PlayerToolController toolController;
     private PlayerToolController.Tool lastAppliedTool = (PlayerToolController.Tool)(-1);
     private bool lastHolsterSetting;
+    private bool lastHidingHandTools = false;
     private bool isInitialized = false;
 
     void Start()
@@ -113,7 +114,9 @@ public class PlayerToolVisuals : MonoBehaviour
                 : FindAnyObjectByType<PlayerToolController>();
         }
 
-        bool toolOrHolsterChanged = lastHolsterSetting != holsterScytheOnBackWhenUnequipped;
+        bool isHidingHandTools = IsHidingHandToolsNow();
+        bool toolOrHolsterChanged = lastHolsterSetting != holsterScytheOnBackWhenUnequipped ||
+                                    lastHidingHandTools != isHidingHandTools;
         if (toolController != null && toolController.currentTool != lastAppliedTool)
         {
             toolOrHolsterChanged = true;
@@ -122,6 +125,7 @@ public class PlayerToolVisuals : MonoBehaviour
         if (toolOrHolsterChanged)
         {
             lastHolsterSetting = holsterScytheOnBackWhenUnequipped;
+            lastHidingHandTools = isHidingHandTools;
             ApplyActiveToolState(force: false);
         }
 
@@ -306,16 +310,44 @@ public class PlayerToolVisuals : MonoBehaviour
         return instance;
     }
 
+    bool IsHidingHandToolsNow()
+    {
+        return toolController != null && toolController.IsPullingHarvest;
+    }
+
     void ApplyActiveToolState(bool force)
     {
         PlayerToolController.Tool activeTool = toolController != null
             ? toolController.currentTool
             : PlayerToolController.Tool.Hoe;
 
-        if (!force && activeTool == lastAppliedTool && lastHolsterSetting == holsterScytheOnBackWhenUnequipped)
+        bool hideAllHandTools = IsHidingHandToolsNow();
+
+        if (!force &&
+            activeTool == lastAppliedTool &&
+            lastHolsterSetting == holsterScytheOnBackWhenUnequipped &&
+            lastHidingHandTools == hideAllHandTools)
             return;
 
         lastAppliedTool = activeTool;
+        lastHidingHandTools = hideAllHandTools;
+
+        // Hasat çekme sırasında ellerdeki tüm alet görsellerini geçici olarak gizle
+        if (hideAllHandTools)
+        {
+            SetToolEquipped(hoeInstance, rightHandSocket, false);
+            SetToolEquipped(seedInstance, rightHandSocket, false);
+            SetToolEquipped(wateringCanInstance, rightHandSocket, false);
+
+            if (scytheInstance != null)
+            {
+                if (scytheInstance.activeSelf)
+                    scytheInstance.SetActive(false);
+            }
+
+            ApplyLiveOffsets();
+            return;
+        }
 
         SetToolEquipped(hoeInstance, rightHandSocket, activeTool == PlayerToolController.Tool.Hoe);
         SetToolEquipped(seedInstance, rightHandSocket, activeTool == PlayerToolController.Tool.Seeds);

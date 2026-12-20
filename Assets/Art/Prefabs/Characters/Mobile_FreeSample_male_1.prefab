@@ -367,23 +367,23 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0d28a4a097ef34b4e97b9db8f8b191b8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerToolVisuals
-  hoeVisual: {fileID: 0}
-  seedVisual: {fileID: 0}
-  wateringCanVisual: {fileID: 0}
+  hoeVisual: {fileID: 1571671209910825568, guid: e8eb7875f5a13664ebcc31c5bca849a2, type: 3}
+  seedVisual: {fileID: 3149329402539722176, guid: dd6a662335e9e6a4094626ce854b5cd1, type: 3}
+  wateringCanVisual: {fileID: 931998811045162154, guid: 0bc11a2ee00bed0489df90af8221802f, type: 3}
   scytheVisual: {fileID: 919132149155446097, guid: 6a1a2af73e5a10b4d8939d036f0e032b, type: 3}
   holsterScytheOnBackWhenUnequipped: 1
   hoeHandOffset:
-    position: {x: 0, y: 0, z: 0}
-    rotation: {x: 0, y: 0, z: 0}
-    scale: {x: 1, y: 1, z: 1}
+    position: {x: 0.02, y: 0.04, z: 0.02}
+    rotation: {x: 0, y: 90, z: 0}
+    scale: {x: 0.55, y: 0.55, z: 0.55}
   seedHandOffset:
-    position: {x: 0, y: 0, z: 0}
+    position: {x: 0.04, y: -0.06, z: 0.04}
     rotation: {x: 0, y: 0, z: 0}
-    scale: {x: 1, y: 1, z: 1}
+    scale: {x: 0.35, y: 0.35, z: 0.35}
   wateringCanHandOffset:
-    position: {x: 0, y: 0, z: 0}
-    rotation: {x: 0, y: 0, z: 0}
-    scale: {x: 1, y: 1, z: 1}
+    position: {x: 0.04, y: -0.14, z: 0.08}
+    rotation: {x: 0, y: 90, z: 0}
+    scale: {x: 0.55, y: 0.55, z: 0.55}
   scytheHandOffset:
     position: {x: 0.02, y: 0.04, z: 0.02}
     rotation: {x: 0, y: 0, z: 0}

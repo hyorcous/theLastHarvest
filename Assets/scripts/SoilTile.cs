@@ -302,6 +302,13 @@ public class SoilTile : MonoBehaviour
         // Karakteri tıklanan toprağa doğru Y ekseninde yumuşakça döndür
         ptc.FaceTargetSmoothly(transform.position);
 
+        // Olgun ekin hasadı tırpan gerektirmez; herhangi bir aletle tıklanınca eller boş çekip koparma başlar
+        if (isMature)
+        {
+            ptc.BeginHarvestPull(this);
+            return;
+        }
+
         switch (currentTool)
         {
             case PlayerToolController.Tool.Hoe:
@@ -314,13 +321,13 @@ public class SoilTile : MonoBehaviour
                 if (WaterTile()) ptc.TriggerWaterAnimation();
                 break;
             case PlayerToolController.Tool.Scythe:
-                if (isMature)
+                if (isPlanted)
                 {
-                    ptc.BeginHarvestPull(this);
+                    CozyHUDManager.Notify("Tırpan kuru otlar içindir; ekin olgunlaşınca elle çekebilirsin.");
                 }
-                else if (isPlanted)
+                else
                 {
-                    Debug.Log("Bu ekin henüz olgunlaşmadı! Sulayıp ertesi günü bekle.");
+                    CozyHUDManager.Notify("Tırpan tarla için değil, kuru otları biçmek için kullanılır.");
                 }
                 break;
         }

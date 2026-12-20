@@ -810,7 +810,7 @@ public class CozyHUDManager : MonoBehaviour
         rect.anchoredPosition = new Vector2(0f, 32f);
         rect.sizeDelta = new Vector2(totalWidth, slotSize);
 
-        string[] toolLabels = { "Çapa", "Tohum", "Sulama", "Orak" };
+        string[] toolLabels = { "Çapa", "Tohum", "Sulama", "Tırpan" };
         Sprite[] toolIcons = { hoeIcon, seedIcon, wateringCanIcon, scytheIcon };
         Color[] toolAccents =
         {
