@@ -155,6 +155,13 @@ public class CharacterMovement : MonoBehaviour
             return;
         }
 
+        // Tarım aksiyonu veya hasat çekme animasyonu sürerken karakter hareket kilidi
+        if (PlayerToolController.Instance != null && PlayerToolController.Instance.IsMovementLocked)
+        {
+            SetWalkingAnimatorState(false, 0f);
+            return;
+        }
+
         if (characterController != null && !characterController.enabled)
         {
             SetWalkingAnimatorState(false, 0f);

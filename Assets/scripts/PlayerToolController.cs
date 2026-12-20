@@ -1,3 +1,5 @@
+using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -55,6 +57,27 @@ public class PlayerToolController : MonoBehaviour
     public enum Tool { Hoe = 1, Seeds = 2, WateringCan = 3, Scythe = 4 }
     public Tool currentTool = Tool.Hoe;
 
+    public enum FarmActionType
+    {
+        Hoe,
+        Plant,
+        Water,
+        Scythe
+    }
+
+    [Serializable]
+    public class FarmActionTimingProfile
+    {
+        [Tooltip("Toplam aksiyon ve hareket kilidi süresi (sn). Azrail.controller içindeki efektif klip süresine (clip.length / state.speed) otomatik eşitlenir.")]
+        public float actionDuration = 1f;
+
+        [Range(0.05f, 0.95f)]
+        [Tooltip("Vuruş/etki anı (0-1 normalize). Gerçek tarla değişikliği, ses ve partikül actionDuration * impactNormalizedTime anında tetiklenir.")]
+        public float impactNormalizedTime = 0.45f;
+
+        public float ImpactDelay => Mathf.Max(0f, actionDuration) * Mathf.Clamp01(impactNormalizedTime);
+    }
+
     public int harvestedCrops = 0;
 
     [Header("Mouse Orbit Kamera Ayarları")]
@@ -85,15 +108,47 @@ public class PlayerToolController : MonoBehaviour
     public string plantTrigger = "Plant";
     public string waterTrigger = "Water";
     public string pullBool = "IsPulling";
+    public string pullSpeedParam = "PullSpeed";
     public string pullCompleteTrigger = "HarvestPull";
     public string cutWeedTrigger = "CutWeed";
     public string fallbackPickupTrigger = "Pickup";
     public float farmTurnSpeed = 14f;
 
+    [Header("Tarım Eylemi Zamanlama Profilleri (Animasyon Senkronu)")]
+    [Tooltip("Çapa (Hoe): StandingMeleeAttackDownward (2.2667s / 1.3 = 1.7436s)")]
+    public FarmActionTimingProfile hoeTiming = new FarmActionTimingProfile
+    {
+        actionDuration = 1.7436f,
+        impactNormalizedTime = 0.45f
+    };
+    [Tooltip("Tohum Ekme (Plant): plant a plant (7.4667s / 1.4 = 5.3333s)")]
+    public FarmActionTimingProfile plantTiming = new FarmActionTimingProfile
+    {
+        actionDuration = 5.3333f,
+        impactNormalizedTime = 0.45f
+    };
+    [Tooltip("Sulama (Water): watering (5.6000s / 1.35 = 4.1481s)")]
+    public FarmActionTimingProfile waterTiming = new FarmActionTimingProfile
+    {
+        actionDuration = 4.1481f,
+        impactNormalizedTime = 0.45f
+    };
+    [Tooltip("Kuru Ot Biçme (Scythe): HeavyWeaponSwing (5.2000s / 1.35 = 3.8519s)")]
+    public FarmActionTimingProfile scytheTiming = new FarmActionTimingProfile
+    {
+        actionDuration = 3.8519f,
+        impactNormalizedTime = 0.42f
+    };
+
     [Header("Çekip Koparma (Hasat) Ayarları")]
     public float harvestPullDuration = 0.85f;
+    [SerializeField, HideInInspector]
+    private float pullBaseDuration = 0.85f;
 
+    public float HarvestHoldDuration => harvestPullDuration;
     public bool IsPullingHarvest => activePullTile != null;
+    public bool IsActionLocked => activeActionRoutine != null;
+    public bool IsMovementLocked => IsActionLocked || IsPullingHarvest;
 
     private float yaw = DefaultYaw;
     private float pitch = DefaultPitch;
@@ -110,20 +165,33 @@ public class PlayerToolController : MonoBehaviour
     private bool hasGizmoData = false;
 
     private Animator playerAnimator;
+    private PlayerToolVisuals cachedToolVisuals;
     private bool hasHoeTrigger = false;
     private bool hasPlantTrigger = false;
     private bool hasWaterTrigger = false;
     private bool hasPullBool = false;
+    private bool hasPullSpeedParam = false;
     private bool hasPullCompleteTrigger = false;
     private bool hasCutWeedTrigger = false;
     private bool hasPickupTrigger = false;
+    private bool hasUpperIsWalkingParam = false;
+    private bool hasLowerIsWalkingParam = false;
+    private bool hasSpeedParam = false;
     private int hoeTriggerHash;
     private int plantTriggerHash;
     private int waterTriggerHash;
     private int pullBoolHash;
+    private int pullSpeedParamHash;
     private int pullCompleteTriggerHash;
     private int cutWeedTriggerHash;
     private int pickupTriggerHash;
+    private int upperIsWalkingHash;
+    private int lowerIsWalkingHash;
+    private int speedParamHash;
+
+    // Aktif tek seferlik tarım aksiyonu (hareket kilidi + vuruş anı senkronu)
+    private Coroutine activeActionRoutine = null;
+    private Action activeActionCancelCallback = null;
 
     // Yumuşak Y ekseni dönüş hedefi
     private Vector3 smoothTurnDirection = Vector3.zero;
@@ -150,11 +218,13 @@ public class PlayerToolController : MonoBehaviour
 
     void OnDisable()
     {
+        CancelActiveFarmAction();
         CancelHarvestPull();
     }
 
     void OnDestroy()
     {
+        CancelActiveFarmAction();
         CancelHarvestPull();
         SceneManager.sceneLoaded -= OnSceneLoaded;
         if (Instance == this)
@@ -166,6 +236,7 @@ public class PlayerToolController : MonoBehaviour
 
     void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
+        CancelActiveFarmAction();
         CancelHarvestPull();
         isInventoryOpen = false;
         RebindPlayerAndCamera();
@@ -275,13 +346,20 @@ public class PlayerToolController : MonoBehaviour
         hasPlantTrigger = false;
         hasWaterTrigger = false;
         hasPullBool = false;
+        hasPullSpeedParam = false;
         hasPullCompleteTrigger = false;
         hasCutWeedTrigger = false;
         hasPickupTrigger = false;
+        hasUpperIsWalkingParam = false;
+        hasLowerIsWalkingParam = false;
+        hasSpeedParam = false;
 
         playerAnimator = null;
+        cachedToolVisuals = null;
         if (playerTransform != null)
         {
+            cachedToolVisuals = playerTransform.GetComponentInChildren<PlayerToolVisuals>(true);
+
             Animator rootAnim = playerTransform.GetComponent<Animator>();
             if (rootAnim != null && rootAnim.enabled && rootAnim.runtimeAnimatorController != null)
             {
@@ -350,9 +428,193 @@ public class PlayerToolController : MonoBehaviour
                     hasPullBool = true;
                     pullBoolHash = Animator.StringToHash(pullBool);
                 }
+                else if (p.name == "IsWalking")
+                {
+                    hasUpperIsWalkingParam = true;
+                    upperIsWalkingHash = Animator.StringToHash("IsWalking");
+                }
+                else if (p.name == "isWalking")
+                {
+                    hasLowerIsWalkingParam = true;
+                    lowerIsWalkingHash = Animator.StringToHash("isWalking");
+                }
+            }
+            else if (p.type == AnimatorControllerParameterType.Float)
+            {
+                if (!string.IsNullOrEmpty(pullSpeedParam) && p.name == pullSpeedParam)
+                {
+                    hasPullSpeedParam = true;
+                    pullSpeedParamHash = Animator.StringToHash(pullSpeedParam);
+                }
+                else if (p.name == "Speed")
+                {
+                    hasSpeedParam = true;
+                    speedParamHash = Animator.StringToHash("Speed");
+                }
             }
         }
     }
+
+    void ClearWalkingAnimatorState()
+    {
+        if (playerAnimator == null || playerAnimator.runtimeAnimatorController == null) return;
+        if (hasUpperIsWalkingParam) playerAnimator.SetBool(upperIsWalkingHash, false);
+        if (hasLowerIsWalkingParam) playerAnimator.SetBool(lowerIsWalkingHash, false);
+        if (hasSpeedParam) playerAnimator.SetFloat(speedParamHash, 0f);
+    }
+
+    void SetPullSpeedMultiplier(float multiplier)
+    {
+        if (playerAnimator == null || playerAnimator.runtimeAnimatorController == null) return;
+        if (hasPullSpeedParam)
+        {
+            playerAnimator.SetFloat(pullSpeedParamHash, Mathf.Clamp(multiplier, 0.1f, 10f));
+        }
+    }
+
+    void RefreshToolVisualsNow()
+    {
+        if (cachedToolVisuals == null && playerTransform != null)
+        {
+            cachedToolVisuals = playerTransform.GetComponentInChildren<PlayerToolVisuals>(true);
+        }
+        if (cachedToolVisuals != null)
+        {
+            cachedToolVisuals.RefreshVisualsNow();
+        }
+    }
+
+    public FarmActionTimingProfile GetTimingProfile(FarmActionType actionType)
+    {
+        switch (actionType)
+        {
+            case FarmActionType.Hoe: return hoeTiming;
+            case FarmActionType.Plant: return plantTiming;
+            case FarmActionType.Water: return waterTiming;
+            case FarmActionType.Scythe: return scytheTiming;
+            default: return hoeTiming;
+        }
+    }
+
+    public bool StartTimedFarmAction(
+        FarmActionType actionType,
+        Vector3 targetWorldPos,
+        Action onImpact,
+        Action onCancelled = null)
+    {
+        if (IsActionLocked || IsPullingHarvest)
+            return false;
+
+        if (playerAnimator == null || playerAnimator.runtimeAnimatorController == null)
+        {
+            CachePlayerAnimator();
+        }
+
+        FaceTargetSmoothly(targetWorldPos);
+        ClearWalkingAnimatorState();
+
+        switch (actionType)
+        {
+            case FarmActionType.Hoe:
+                TriggerHoeAnimation();
+                break;
+            case FarmActionType.Plant:
+                TriggerPlantAnimation();
+                break;
+            case FarmActionType.Water:
+                TriggerWaterAnimation();
+                break;
+            case FarmActionType.Scythe:
+                TriggerScytheCutAnimation();
+                break;
+        }
+
+        FarmActionTimingProfile profile = GetTimingProfile(actionType);
+        activeActionCancelCallback = onCancelled;
+        activeActionRoutine = StartCoroutine(RunTimedFarmActionRoutine(profile, onImpact));
+        return true;
+    }
+
+    IEnumerator RunTimedFarmActionRoutine(FarmActionTimingProfile profile, Action onImpact)
+    {
+        float totalDuration = profile != null ? Mathf.Max(0.05f, profile.actionDuration) : 1f;
+        float impactNorm = profile != null ? Mathf.Clamp01(profile.impactNormalizedTime) : 0.45f;
+        float impactDelay = Mathf.Clamp(totalDuration * impactNorm, 0f, totalDuration);
+        float remainingDuration = Mathf.Max(0f, totalDuration - impactDelay);
+
+        if (impactDelay > 0f)
+        {
+            yield return new WaitForSeconds(impactDelay);
+        }
+
+        // Vuruş/etki anı gerçekleşti; iptal geri çağrısı artık geçersiz
+        activeActionCancelCallback = null;
+        onImpact?.Invoke();
+
+        if (remainingDuration > 0f)
+        {
+            yield return new WaitForSeconds(remainingDuration);
+        }
+
+        activeActionRoutine = null;
+    }
+
+    public void CancelActiveFarmAction()
+    {
+        if (activeActionRoutine != null)
+        {
+            StopCoroutine(activeActionRoutine);
+            activeActionRoutine = null;
+        }
+
+        if (activeActionCancelCallback != null)
+        {
+            Action cb = activeActionCancelCallback;
+            activeActionCancelCallback = null;
+            cb.Invoke();
+        }
+    }
+
+#if UNITY_EDITOR
+    void Reset()
+    {
+        SyncTimingsFromAnimatorController();
+    }
+
+    [ContextMenu("Azrail.controller Sürelerini Otomatik Eşitle")]
+    public void SyncTimingsFromAnimatorController()
+    {
+        var ctrl = UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEditor.Animations.AnimatorController>(
+            "Assets/Animations/Azrail/Azrail.controller");
+        if (ctrl == null || ctrl.layers == null || ctrl.layers.Length == 0)
+            return;
+
+        var sm = ctrl.layers[0].stateMachine;
+        if (sm == null) return;
+
+        foreach (var childState in sm.states)
+        {
+            var state = childState.state;
+            var clip = state != null ? state.motion as AnimationClip : null;
+            if (clip == null || clip.length <= 0.001f || Mathf.Abs(state.speed) <= 0.001f)
+                continue;
+
+            float effectiveDuration = (float)Math.Round(clip.length / Mathf.Abs(state.speed), 4);
+            if (state.name == "Hoe" && hoeTiming != null)
+                hoeTiming.actionDuration = effectiveDuration;
+            else if (state.name == "Plant" && plantTiming != null)
+                plantTiming.actionDuration = effectiveDuration;
+            else if (state.name == "Water" && waterTiming != null)
+                waterTiming.actionDuration = effectiveDuration;
+            else if (state.name == "CutWeed" && scytheTiming != null)
+                scytheTiming.actionDuration = effectiveDuration;
+            else if (state.name == "Pull")
+                pullBaseDuration = effectiveDuration;
+        }
+
+        UnityEditor.EditorUtility.SetDirty(this);
+    }
+#endif
 
     public void FaceTargetSmoothly(Vector3 worldTargetPos)
     {
@@ -441,8 +703,14 @@ public class PlayerToolController : MonoBehaviour
     {
         // Olgun ekin hasadı tırpan gerektirmez; eller boş çekip koparılır
         if (tile == null || !tile.isMature) return;
+        if (IsActionLocked) return;
 
         CancelHarvestPull();
+
+        if (playerAnimator == null || playerAnimator.runtimeAnimatorController == null)
+        {
+            CachePlayerAnimator();
+        }
 
         activePullTile = tile;
         activePullVisual = tile.GetActiveCropVisualTransform();
@@ -453,8 +721,14 @@ public class PlayerToolController : MonoBehaviour
         }
         pullProgress = 0f;
 
+        float safeDuration = Mathf.Max(0.15f, harvestPullDuration);
+        float baseDur = Mathf.Max(0.15f, pullBaseDuration);
+        SetPullSpeedMultiplier(baseDur / safeDuration);
+
+        ClearWalkingAnimatorState();
         FaceTargetSmoothly(tile.transform.position);
         SetPullingAnimation(true);
+        RefreshToolVisualsNow();
 
         if (CozyHUDManager.Instance != null)
         {
@@ -517,8 +791,10 @@ public class PlayerToolController : MonoBehaviour
             activePullVisual = null;
             pullProgress = 0f;
 
+            SetPullSpeedMultiplier(1f);
             SetPullingAnimation(false);
             TriggerPullCompleteAnimation();
+            RefreshToolVisualsNow();
 
             if (CozyHUDManager.Instance != null)
             {
@@ -547,7 +823,9 @@ public class PlayerToolController : MonoBehaviour
 
         if (wasPulling)
         {
+            SetPullSpeedMultiplier(1f);
             SetPullingAnimation(false);
+            RefreshToolVisualsNow();
             if (CozyHUDManager.Instance != null)
             {
                 CozyHUDManager.Instance.HideHarvestPullProgress();
@@ -573,6 +851,7 @@ public class PlayerToolController : MonoBehaviour
         bool isSleeping = SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping;
         if (NPCDialogue.isDialogueActive || isSleeping || FlowerBloomCinematic.isCinematicActive || SceneFader.IsFading || EndingManager.isEndingActive)
         {
+            CancelActiveFarmAction();
             CancelHarvestPull();
             isInventoryOpen = false;
             if (leftClicked)
@@ -591,6 +870,7 @@ public class PlayerToolController : MonoBehaviour
         // [I] veya [Tab] ile Envanter panelini aç/kapa
         if (Input.GetKeyDown(KeyCode.I) || Input.GetKeyDown(KeyCode.Tab))
         {
+            CancelActiveFarmAction();
             CancelHarvestPull();
             isInventoryOpen = !isInventoryOpen;
             if (isInventoryOpen)
@@ -603,6 +883,7 @@ public class PlayerToolController : MonoBehaviour
 
         if (isInventoryOpen)
         {
+            CancelActiveFarmAction();
             CancelHarvestPull();
             if (leftClicked)
                 Debug.LogWarning("[PlayerToolController] Sol tık engellendi: PlayerToolController.isInventoryOpen = true");
@@ -630,23 +911,26 @@ public class PlayerToolController : MonoBehaviour
             hasSavedOrbitAngle = true;
         }
 
-        if (Input.GetKeyDown(KeyCode.Alpha1)) currentTool = Tool.Hoe;
-        if (Input.GetKeyDown(KeyCode.Alpha2)) currentTool = Tool.Seeds;
-        if (Input.GetKeyDown(KeyCode.Alpha3)) currentTool = Tool.WateringCan;
-        if (Input.GetKeyDown(KeyCode.Alpha4)) currentTool = Tool.Scythe;
-
-        float scroll = Input.GetAxis("Mouse ScrollWheel");
-        if (scroll != 0f)
+        if (!IsMovementLocked)
         {
-            int toolIndex = (int)currentTool + (scroll > 0 ? -1 : 1);
-            if (toolIndex < 1) toolIndex = 4;
-            if (toolIndex > 4) toolIndex = 1;
-            currentTool = (Tool)toolIndex;
-        }
+            if (Input.GetKeyDown(KeyCode.Alpha1)) currentTool = Tool.Hoe;
+            if (Input.GetKeyDown(KeyCode.Alpha2)) currentTool = Tool.Seeds;
+            if (Input.GetKeyDown(KeyCode.Alpha3)) currentTool = Tool.WateringCan;
+            if (Input.GetKeyDown(KeyCode.Alpha4)) currentTool = Tool.Scythe;
 
-        if (leftClicked)
-        {
-            TryUseActiveToolWithRaycast();
+            float scroll = Input.GetAxis("Mouse ScrollWheel");
+            if (scroll != 0f)
+            {
+                int toolIndex = (int)currentTool + (scroll > 0 ? -1 : 1);
+                if (toolIndex < 1) toolIndex = 4;
+                if (toolIndex > 4) toolIndex = 1;
+                currentTool = (Tool)toolIndex;
+            }
+
+            if (leftClicked)
+            {
+                TryUseActiveToolWithRaycast();
+            }
         }
 
         UpdateHarvestPull();

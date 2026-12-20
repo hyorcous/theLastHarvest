@@ -1302,7 +1302,7 @@ public class CozyHUDManager : MonoBehaviour
     {
         if (PauseMenuManager.isPaused || NPCDialogue.isDialogueActive || PlayerToolController.isInventoryOpen) return;
         PlayerToolController ptc = GetActiveToolController();
-        if (ptc != null)
+        if (ptc != null && !ptc.IsMovementLocked)
         {
             ptc.currentTool = tool;
         }
@@ -1318,7 +1318,7 @@ public class CozyHUDManager : MonoBehaviour
         }
 
         PlayerToolController ptc = GetActiveToolController();
-        if (ptc != null)
+        if (ptc != null && !ptc.IsMovementLocked)
         {
             ptc.currentTool = PlayerToolController.Tool.Seeds;
         }

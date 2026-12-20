@@ -315,6 +315,17 @@ public class PlayerToolVisuals : MonoBehaviour
         return toolController != null && toolController.IsPullingHarvest;
     }
 
+    public void RefreshVisualsNow()
+    {
+        if (!isInitialized)
+        {
+            InitializeVisuals();
+            return;
+        }
+
+        ApplyActiveToolState(force: true);
+    }
+
     void ApplyActiveToolState(bool force)
     {
         PlayerToolController.Tool activeTool = toolController != null

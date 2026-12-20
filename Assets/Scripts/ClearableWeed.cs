@@ -11,6 +11,8 @@ public class ClearableWeed : MonoBehaviour
     public float interactRange = 2.6f;
     [Tooltip("Açıkken kuru ot yalnızca 4. slot (Tırpan) seçiliyken biçilebilir; kapalıyken [E] basıldığında otomatik Tırpan seçilip biçilir.")]
     public bool requireScytheEquipped = true;
+    [Tooltip("Opsiyonel: Tırpan temas anında oynatılacak partikül efekti.")]
+    public ParticleSystem clearParticles;
 
     private Transform playerTransform;
     private Animator playerAnimator;
@@ -163,6 +165,9 @@ public class ClearableWeed : MonoBehaviour
 
             if (Input.GetKeyDown(KeyCode.E))
             {
+                if (PlayerToolController.Instance != null && PlayerToolController.Instance.IsMovementLocked)
+                    return;
+
                 if (canCutNow)
                 {
                     EnsureScytheIfAutoSwitchAllowed();
@@ -204,6 +209,9 @@ public class ClearableWeed : MonoBehaviour
         if (isCleared || isClearing || IsBlockedByGameState())
             return false;
 
+        if (PlayerToolController.Instance != null && PlayerToolController.Instance.IsMovementLocked)
+            return false;
+
         EnsurePlayerReference();
         if (playerTransform != null)
         {
@@ -223,18 +231,63 @@ public class ClearableWeed : MonoBehaviour
 
         EnsureScytheIfAutoSwitchAllowed();
         FaceWeed();
-        ClearNow();
+        return ClearNow();
+    }
+
+    bool ClearNow()
+    {
+        if (isCleared || isClearing) return false;
+
+        isClearing = true;
+        HidePromptIfOwner();
+
+        PlayerToolController ptc = PlayerToolController.Instance != null
+            ? PlayerToolController.Instance
+            : FindAnyObjectByType<PlayerToolController>();
+
+        if (ptc != null)
+        {
+            bool started = ptc.StartTimedFarmAction(
+                PlayerToolController.FarmActionType.Scythe,
+                transform.position,
+                onImpact: ExecuteClearImpact,
+                onCancelled: CancelPendingClear
+            );
+
+            if (!started)
+            {
+                isClearing = false;
+                return false;
+            }
+
+            return true;
+        }
+
+        if (playerAnimator != null)
+        {
+            playerAnimator.SetTrigger("Pickup");
+        }
+
+        ExecuteClearImpact();
         return true;
     }
 
-    void ClearNow()
+    void CancelPendingClear()
     {
-        if (isCleared || isClearing) return;
+        if (!isCleared)
+        {
+            isClearing = false;
+        }
+    }
 
-        isClearing = true;
+    void ExecuteClearImpact()
+    {
+        if (this == null || !gameObject.activeInHierarchy || isCleared)
+            return;
+
         isCleared = true;
 
-        // Collider'ları anında kapat
+        // Collider'ları vuruş anında kapat
         Collider[] cols3D = GetComponentsInChildren<Collider>(true);
         for (int i = 0; i < cols3D.Length; i++)
         {
@@ -248,15 +301,6 @@ public class ClearableWeed : MonoBehaviour
         }
 
         HidePromptIfOwner();
-
-        if (PlayerToolController.Instance != null)
-        {
-            PlayerToolController.Instance.TriggerScytheCutAnimation();
-        }
-        else if (playerAnimator != null)
-        {
-            playerAnimator.SetTrigger("Pickup");
-        }
 
         int totalMaterials = materialReward;
         if (GameManager.Instance != null)
@@ -273,6 +317,14 @@ public class ClearableWeed : MonoBehaviour
         else
         {
             FarmAudioManager.EnsureInstance().PlayWeedClear();
+        }
+
+        if (clearParticles != null)
+        {
+            clearParticles.transform.SetParent(null, true);
+            if (!clearParticles.gameObject.activeSelf)
+                clearParticles.gameObject.SetActive(true);
+            clearParticles.Play(true);
         }
 
         NotifyPlayer($"{displayName} temizlendi (+{materialReward} Malzeme | Toplam: {totalMaterials})");

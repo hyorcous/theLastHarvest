@@ -551,10 +551,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WellInteractable
   interactRange: 3
+  holdDuration: 1.5
   verticalTolerance: 3.5
   refillClip: {fileID: 0}
   refillVolume: 0.9
   refillParticles: {fileID: 0}
+  pullingBoolParam: IsPulling
 --- !u!1 &272914329
 GameObject:
   m_ObjectHideFlags: 0
@@ -2295,10 +2297,25 @@ MonoBehaviour:
   plantTrigger: Plant
   waterTrigger: Water
   pullBool: IsPulling
+  pullSpeedParam: PullSpeed
   pullCompleteTrigger: HarvestPull
+  cutWeedTrigger: CutWeed
   fallbackPickupTrigger: Pickup
   farmTurnSpeed: 14
+  hoeTiming:
+    actionDuration: 1.7436
+    impactNormalizedTime: 0.45
+  plantTiming:
+    actionDuration: 5.3333
+    impactNormalizedTime: 0.45
+  waterTiming:
+    actionDuration: 4.1481
+    impactNormalizedTime: 0.45
+  scytheTiming:
+    actionDuration: 3.8519
+    impactNormalizedTime: 0.42
   harvestPullDuration: 0.85
+  pullBaseDuration: 0.85
 --- !u!4 &1645570771
 Transform:
   m_ObjectHideFlags: 0
@@ -2342,6 +2359,7 @@ MonoBehaviour:
   - "<i>Derin ve sessiz bir uykuya dald\u0131n...</i>"
   normalSleepText: "<i>Gece sessizce ge\xE7ti...</i>"
   normalSleepHoldSeconds: 1.6
+  dayCardSeconds: 2.6
   audioSource: {fileID: 0}
   night1Sound: {fileID: 0}
   night2Sound: {fileID: 0}
@@ -2368,6 +2386,7 @@ MonoBehaviour:
   weedClearClips: []
   repairClips: []
   flowerBloomClip: {fileID: 0}
+  questCompleteClip: {fileID: 0}
   grassFootstepClips:
   - {fileID: 0}
   dirtFootstepClips:

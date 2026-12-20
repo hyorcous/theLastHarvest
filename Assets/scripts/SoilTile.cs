@@ -15,12 +15,18 @@ public class SoilTile : MonoBehaviour
     public Color wetColor = new Color(0.30f, 0.16f, 0.08f);      // Sulanmış toprak
     public Color highlightColor = new Color(0.75f, 0.55f, 0.35f);// Mouse üzerindeyken
 
+    [Header("Opsiyonel Vuruş / Etki Partikülleri")]
+    public ParticleSystem plowParticles;
+    public ParticleSystem plantParticles;
+    public ParticleSystem waterParticles;
+
     private Renderer tileRenderer;
 
     private bool isPlowed = false;
     private bool isPlanted = false;
     private bool isWatered = false;
     private bool isHovered = false;
+    private bool hasPendingAction = false;
 
     private GameObject currentPlant;
     private GameObject customCropModel;
@@ -52,7 +58,11 @@ public class SoilTile : MonoBehaviour
     public float interactDistance = 3.5f; // Stardew tarzı yakınlık sınırı
 
     void OnEnable() { allTiles.Add(this); }
-    void OnDisable() { allTiles.Remove(this); }
+    void OnDisable()
+    {
+        hasPendingAction = false;
+        allTiles.Remove(this);
+    }
 
     void Start()
     {
@@ -297,10 +307,12 @@ public class SoilTile : MonoBehaviour
             return;
         }
 
-        PlayerToolController.Tool currentTool = ptc.currentTool;
+        if (ptc.IsMovementLocked || hasPendingAction)
+        {
+            return;
+        }
 
-        // Karakteri tıklanan toprağa doğru Y ekseninde yumuşakça döndür
-        ptc.FaceTargetSmoothly(transform.position);
+        PlayerToolController.Tool currentTool = ptc.currentTool;
 
         // Olgun ekin hasadı tırpan gerektirmez; herhangi bir aletle tıklanınca eller boş çekip koparma başlar
         if (isMature)
@@ -312,13 +324,64 @@ public class SoilTile : MonoBehaviour
         switch (currentTool)
         {
             case PlayerToolController.Tool.Hoe:
-                if (PlowTile()) ptc.TriggerHoeAnimation();
+                if (CanPlow())
+                {
+                    hasPendingAction = true;
+                    bool started = ptc.StartTimedFarmAction(
+                        PlayerToolController.FarmActionType.Hoe,
+                        transform.position,
+                        onImpact: () =>
+                        {
+                            hasPendingAction = false;
+                            ExecutePlowImpact();
+                        },
+                        onCancelled: () =>
+                        {
+                            hasPendingAction = false;
+                        }
+                    );
+                    if (!started) hasPendingAction = false;
+                }
                 break;
             case PlayerToolController.Tool.Seeds:
-                if (PlantSeed()) ptc.TriggerPlantAnimation();
+                if (CanPlantSeed(out CropType seedToPlant))
+                {
+                    hasPendingAction = true;
+                    bool started = ptc.StartTimedFarmAction(
+                        PlayerToolController.FarmActionType.Plant,
+                        transform.position,
+                        onImpact: () =>
+                        {
+                            hasPendingAction = false;
+                            ExecutePlantImpact(seedToPlant);
+                        },
+                        onCancelled: () =>
+                        {
+                            hasPendingAction = false;
+                        }
+                    );
+                    if (!started) hasPendingAction = false;
+                }
                 break;
             case PlayerToolController.Tool.WateringCan:
-                if (WaterTile()) ptc.TriggerWaterAnimation();
+                if (CanWater())
+                {
+                    hasPendingAction = true;
+                    bool started = ptc.StartTimedFarmAction(
+                        PlayerToolController.FarmActionType.Water,
+                        transform.position,
+                        onImpact: () =>
+                        {
+                            hasPendingAction = false;
+                            ExecuteWaterImpact();
+                        },
+                        onCancelled: () =>
+                        {
+                            hasPendingAction = false;
+                        }
+                    );
+                    if (!started) hasPendingAction = false;
+                }
                 break;
             case PlayerToolController.Tool.Scythe:
                 if (isPlanted)
@@ -333,22 +396,34 @@ public class SoilTile : MonoBehaviour
         }
     }
 
-    public bool PlowTile()
+    public bool CanPlow()
     {
-        if (!isPlowed)
-        {
-            isPlowed = true;
-            SaveStateToGameManager();
-            UpdateColor();
-            FarmAudioManager.Instance?.PlayHoe();
-            Debug.Log("Toprak çapalandı, ekime hazır!");
-            return true;
-        }
-        return false;
+        return !isPlowed;
     }
 
-    public bool PlantSeed()
+    void ExecutePlowImpact()
     {
+        if (isPlowed) return;
+
+        isPlowed = true;
+        SaveStateToGameManager();
+        UpdateColor();
+        FarmAudioManager.EnsureInstance().PlayHoe();
+        PlayOptionalParticles(plowParticles);
+        Debug.Log("Toprak çapalandı, ekime hazır!");
+    }
+
+    public bool PlowTile()
+    {
+        if (!CanPlow()) return false;
+        ExecutePlowImpact();
+        return true;
+    }
+
+    public bool CanPlantSeed(out CropType seedToPlant)
+    {
+        seedToPlant = CropType.Pumpkin;
+
         if (!isPlowed)
         {
             Debug.Log("Önce toprağı çapalamalısın (Tuş 1)!");
@@ -357,14 +432,13 @@ public class SoilTile : MonoBehaviour
 
         if (isPlanted) return false;
 
-        CropType seedToPlant = CropType.Pumpkin;
         if (GameManager.Instance != null)
         {
             seedToPlant = GameManager.Instance.selectedSeed != CropType.None
                 ? GameManager.Instance.selectedSeed
                 : CropType.Pumpkin;
 
-            if (!GameManager.Instance.ConsumeSeed(seedToPlant))
+            if (GameManager.Instance.GetSeedCount(seedToPlant) <= 0)
             {
                 if (PlayerToolController.Instance != null)
                 {
@@ -375,49 +449,97 @@ public class SoilTile : MonoBehaviour
             }
         }
 
+        return true;
+    }
+
+    void ExecutePlantImpact(CropType seedToPlant)
+    {
+        if (!isPlowed || isPlanted) return;
+
+        if (GameManager.Instance != null)
+        {
+            if (!GameManager.Instance.ConsumeSeed(seedToPlant))
+            {
+                if (PlayerToolController.Instance != null)
+                {
+                    PlayerToolController.Instance.ShowNotification("Seçili tohumdan kalmadı!");
+                }
+                Debug.Log("Seçili tohumdan kalmadı!");
+                return;
+            }
+        }
+
         isPlanted = true;
         plantedCrop = seedToPlant;
         growthStage = 0;
 
         UpdatePlantVisual();
         SaveStateToGameManager();
-        FarmAudioManager.Instance?.PlaySeed();
+        FarmAudioManager.EnsureInstance().PlaySeed();
+        PlayOptionalParticles(plantParticles);
 
         string cropName = GameManager.Instance != null
             ? GameManager.Instance.GetCropDisplayName(plantedCrop)
             : CropUtility.GetDefaultDisplayName(plantedCrop);
         Debug.Log($"{cropName} tohumu ekildi! Büyümesi için sulamalısın (Tuş 3).");
+    }
+
+    public bool PlantSeed()
+    {
+        if (!CanPlantSeed(out CropType seedToPlant)) return false;
+        ExecutePlantImpact(seedToPlant);
+        return isPlanted;
+    }
+
+    public bool CanWater()
+    {
+        if (!isPlowed || isWatered) return false;
+
+        if (GameManager.Instance != null && !GameManager.Instance.HasWater())
+        {
+            CozyHUDManager.Notify("Su bitti! Kuyudan su doldur.");
+            Debug.Log("Su bitti! Kuyudan su doldur.");
+            return false;
+        }
+
         return true;
+    }
+
+    void ExecuteWaterImpact()
+    {
+        if (!isPlowed || isWatered) return;
+
+        if (GameManager.Instance != null)
+        {
+            if (!GameManager.Instance.HasWater() || !GameManager.Instance.UseWater(1))
+            {
+                CozyHUDManager.Notify("Su bitti! Kuyudan su doldur.");
+                Debug.Log("Su bitti! Kuyudan su doldur.");
+                return;
+            }
+        }
+
+        isWatered = true;
+        SaveStateToGameManager();
+        UpdateColor();
+        FarmAudioManager.EnsureInstance().PlayWater();
+        PlayOptionalParticles(waterParticles);
+        Debug.Log("Toprak sulandı! Ertesi sabah büyüyecek.");
     }
 
     public bool WaterTile()
     {
-        if (isPlowed && !isWatered)
-        {
-            if (GameManager.Instance != null)
-            {
-                if (!GameManager.Instance.HasWater())
-                {
-                    CozyHUDManager.Notify("Su bitti! Kuyudan su doldur.");
-                    Debug.Log("Su bitti! Kuyudan su doldur.");
-                    return false;
-                }
+        if (!CanWater()) return false;
+        ExecuteWaterImpact();
+        return isWatered;
+    }
 
-                if (!GameManager.Instance.UseWater(1))
-                {
-                    CozyHUDManager.Notify("Su bitti! Kuyudan su doldur.");
-                    return false;
-                }
-            }
-
-            isWatered = true;
-            SaveStateToGameManager();
-            UpdateColor();
-            FarmAudioManager.Instance?.PlayWater();
-            Debug.Log("Toprak sulandı! Ertesi sabah büyüyecek.");
-            return true;
-        }
-        return false;
+    static void PlayOptionalParticles(ParticleSystem particles)
+    {
+        if (particles == null) return;
+        if (!particles.gameObject.activeSelf)
+            particles.gameObject.SetActive(true);
+        particles.Play(true);
     }
 
     // Gece-Gündüz döngüsünde yeni gün başladığında çağrılır
