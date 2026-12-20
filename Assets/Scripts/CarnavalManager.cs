@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.UI;
 
 public class CarnivalManager : MonoBehaviour
 {
@@ -43,6 +44,7 @@ public class CarnivalManager : MonoBehaviour
     private bool isShowingPrompt = false;
     private bool showEndingScreen = false;
     private int celebrationOpenedFrame = -1;
+    private CanvasGroup celebrationScreen;
     private bool isCurrentlyVisible = true;
 
     public static void HideAllCelebrationScreens()
@@ -73,11 +75,13 @@ public class CarnivalManager : MonoBehaviour
     void OnDisable()
     {
         HidePrompt();
+        if (celebrationScreen != null) celebrationScreen.gameObject.SetActive(false);
     }
 
     void OnDestroy()
     {
         HidePrompt();
+        if (celebrationScreen != null) Destroy(celebrationScreen.gameObject);
     }
 
     void EnsurePlayerReference()
@@ -118,14 +122,11 @@ public class CarnivalManager : MonoBehaviour
 
             if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space))
             {
-                showEndingScreen = false;
-                NPCDialogue.isDialogueActive = false;
+                ContinueExploring();
             }
             else if (Input.GetKeyDown(KeyCode.F))
             {
-                showEndingScreen = false;
-                NPCDialogue.isDialogueActive = false;
-                EndingManager.TriggerEnding();
+                WatchEnding();
             }
             return;
         }
@@ -247,31 +248,51 @@ public class CarnivalManager : MonoBehaviour
         });
     }
 
-    void OnGUI()
+    void LateUpdate()
     {
-        if (!showEndingScreen || EndingManager.isEndingActive) return;
+        if (celebrationScreen == null)
+        {
+            if (!showEndingScreen) return;
+            BuildCelebrationScreen();
+        }
 
-        GUI.backgroundColor = new Color(0.05f, 0.05f, 0.08f, 0.92f);
-        GUI.Box(new Rect(0, 0, Screen.width, Screen.height), "");
+        CozyMenuTheme.UpdateScreen(celebrationScreen, showEndingScreen && !EndingManager.isEndingActive);
+    }
 
-        GUIStyle titleStyle = new GUIStyle(GUI.skin.label);
-        titleStyle.font = CozyMenuTheme.Font;
-        titleStyle.fontSize = 36;
-        titleStyle.fontStyle = CozyMenuTheme.Style(FontStyle.Bold);
-        titleStyle.alignment = TextAnchor.MiddleCenter;
-        titleStyle.normal.textColor = new Color(1f, 0.88f, 0.45f);
+    // Bu objenin çocukları güne göre açılıp kapandığı için ekran sahne kökünde durur
+    void BuildCelebrationScreen()
+    {
+        celebrationScreen = CozyMenuTheme.CreateScreen(null, "CarnivalCelebrationScreen", 130);
+        RectTransform panel = CozyMenuTheme.CreatePanel(celebrationScreen.transform, "THE LAST HARVEST", 920f, 420f);
 
-        GUIStyle bodyStyle = new GUIStyle(GUI.skin.label);
-        bodyStyle.font = CozyMenuTheme.Font;
-        bodyStyle.fontSize = 20;
-        bodyStyle.wordWrap = true;
-        bodyStyle.richText = true;
-        bodyStyle.alignment = TextAnchor.MiddleCenter;
-        bodyStyle.normal.textColor = Color.white;
+        Text body = CozyMenuTheme.CreateText(panel,
+            "Kıtlık bitti. Kasaba yeniden nefes alıyor.\nÖlüm, ilk kez bir şeyleri almak yerine\nyaşatmanın tadını çıkardı.",
+            28, TextAnchor.MiddleCenter, CozyMenuTheme.TextColor);
+        body.lineSpacing = 1.15f;
+        CozyMenuTheme.Place(body.rectTransform, 0f, 108f, 820f, 130f);
 
-        GUI.Label(new Rect(0, Screen.height * 0.28f, Screen.width, 60), "THE LAST HARVEST", titleStyle);
-        GUI.Label(new Rect(Screen.width * 0.15f, Screen.height * 0.40f, Screen.width * 0.70f, 120),
-            "Kıtlık bitti. Kasaba yeniden nefes alıyor.\nÖlüm, ilk kez bir şeyleri almak yerine yaşatmanın tadını çıkardı.\n\n<size=15><color=#CCCCCC>[Boşluk / Enter]: Kasabada Gezmeye Devam Et   |   [F]: Finali ve Jeneriği İzle</color></size>",
-            bodyStyle);
+        AddCelebrationButton(panel, "Gezmeye Devam Et", "[Boşluk / Enter]", -205f, ContinueExploring);
+        AddCelebrationButton(panel, "Finali İzle", "[F]", 205f, WatchEnding);
+    }
+
+    static void AddCelebrationButton(RectTransform panel, string label, string keyHint, float x, UnityEngine.Events.UnityAction onClick)
+    {
+        Button button = CozyMenuTheme.CreateButton(panel, label, 72f, onClick);
+        CozyMenuTheme.Place((RectTransform)button.transform, x, 268f, 370f, 72f);
+
+        Text hint = CozyMenuTheme.CreateText(panel, keyHint, 20, TextAnchor.MiddleCenter, CozyMenuTheme.MutedTextColor);
+        CozyMenuTheme.Place(hint.rectTransform, x, 350f, 370f, 28f);
+    }
+
+    void ContinueExploring()
+    {
+        showEndingScreen = false;
+        NPCDialogue.isDialogueActive = false;
+    }
+
+    void WatchEnding()
+    {
+        ContinueExploring();
+        EndingManager.TriggerEnding();
     }
 }

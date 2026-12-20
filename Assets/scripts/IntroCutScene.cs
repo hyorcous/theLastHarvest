@@ -50,7 +50,9 @@ public class IntroCutscene : MonoBehaviour
         hintRect.anchoredPosition = new Vector2(-24f, -24f);
 
         Image background = hintObj.AddComponent<Image>();
-        background.color = new Color(0f, 0f, 0f, 0.55f);
+        background.sprite = CozyMenuTheme.RoundedSprite;
+        background.type = Image.Type.Sliced;
+        background.color = CozyMenuTheme.PanelColor;
         background.raycastTarget = false;
 
         GameObject textObj = new GameObject("Text", typeof(RectTransform));
@@ -66,11 +68,11 @@ public class IntroCutscene : MonoBehaviour
         hintText.fontSize = 22f;
         hintText.alignment = TextAlignmentOptions.Center;
         hintText.textWrappingMode = TextWrappingModes.NoWrap;
-        hintText.color = new Color(1f, 1f, 1f, 0.9f);
+        hintText.color = CozyMenuTheme.TextColor;
         hintText.raycastTarget = false;
         hintText.text = "[Boşluk / Sol Tık] Devam et     [Esc] Geç";
 
-        hintRect.sizeDelta = hintText.GetPreferredValues(hintText.text) + new Vector2(32f, 16f);
+        hintRect.sizeDelta = hintText.GetPreferredValues(hintText.text) + new Vector2(44f, 22f);
     }
 
     void NextPanel()
@@ -121,10 +123,33 @@ public class IntroCutscene : MonoBehaviour
             else
                 subtitleText.text = "";
 
+            BalanceLines();
+
             // Altyazısı olmayan karelerde boş yazı kutusunu gizle
             Transform subtitleBox = subtitleText.transform.parent;
             if (subtitleBox != null && subtitleBox != transform)
                 subtitleBox.gameObject.SetActive(!string.IsNullOrWhiteSpace(subtitleText.text));
+        }
+    }
+
+    // Alt satırda tek kelime kalmasın diye, satır sayısı artmadan yazıyı daraltır
+    void BalanceLines()
+    {
+        subtitleText.margin = Vector4.zero;
+        subtitleText.ForceMeshUpdate(true);
+        int lineCount = subtitleText.textInfo.lineCount;
+        if (lineCount < 2) return;
+
+        float maxMargin = subtitleText.rectTransform.rect.width * 0.3f;
+        for (float margin = 20f; margin <= maxMargin; margin += 20f)
+        {
+            subtitleText.margin = new Vector4(margin, 0f, margin, 0f);
+            subtitleText.ForceMeshUpdate(true);
+            if (subtitleText.textInfo.lineCount > lineCount)
+            {
+                subtitleText.margin = new Vector4(margin - 20f, 0f, margin - 20f, 0f);
+                break;
+            }
         }
     }
 }

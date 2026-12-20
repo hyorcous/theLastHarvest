@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 public class SleepDreamManager : MonoBehaviour
 {
@@ -58,6 +59,12 @@ public class SleepDreamManager : MonoBehaviour
     private int currentLineIndex = 0;
     private bool showingText = false;
     private Coroutine activeSleepCoroutine;
+
+    private static readonly Color NightPaperColor = new Color(0.80f, 0.77f, 0.74f, 1f);
+    private CanvasGroup dreamScreen;
+    private Image dreamStrip;
+    private Text dreamText;
+    private float dreamTextAlpha = 0f;
 
     public bool IsSleeping => isSleeping;
 
@@ -376,33 +383,44 @@ public class SleepDreamManager : MonoBehaviour
         }
     }
 
-    void OnGUI()
+    // Uyku sekansı fadeAlpha ve currentLines'ı günceller, ekran her kare sonunda onlara göre çizilir
+    void LateUpdate()
     {
-        if (fadeAlpha <= 0f) return;
-
-        // Siyah ekran katmanı
-        GUI.depth = -100;
-        GUI.color = new Color(0f, 0f, 0f, fadeAlpha);
-        GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
-        GUI.color = Color.white;
-
-        // Ekranın alt kısmında sinematik alt yazı
-        if (showingText && currentLines != null && currentLineIndex < currentLines.Length)
+        if (dreamScreen == null)
         {
-            GUIStyle subStyle = new GUIStyle(GUI.skin.label);
-            subStyle.fontSize = 22;
-            subStyle.wordWrap = true;
-            subStyle.font = CozyMenuTheme.Font;
-            subStyle.richText = true;
-            subStyle.alignment = TextAnchor.MiddleCenter;
-            subStyle.normal.textColor = new Color(0.95f, 0.95f, 0.95f, 1f);
-
-            float width = Screen.width * 0.75f;
-            float height = 100f;
-            float x = (Screen.width - width) / 2f;
-            float y = Screen.height - height - 50f;
-
-            GUI.Label(new Rect(x, y, width, height), currentLines[currentLineIndex], subStyle);
+            if (fadeAlpha <= 0f) return;
+            BuildDreamScreen();
         }
+
+        bool visible = fadeAlpha > 0f;
+        if (dreamScreen.gameObject.activeSelf != visible) dreamScreen.gameObject.SetActive(visible);
+        if (!visible) return;
+
+        dreamScreen.alpha = Mathf.Clamp01(fadeAlpha);
+
+        bool hasLine = showingText && currentLines != null && currentLineIndex < currentLines.Length;
+        if (dreamStrip.gameObject.activeSelf != hasLine) dreamStrip.gameObject.SetActive(hasLine);
+        if (!hasLine) return;
+
+        // Her yeni satır yumuşakça belirir
+        // (konuşan adından sonraki boş satır kâğıda sığmadığı için atılır)
+        string line = currentLines[currentLineIndex].Replace("\n\n", "\n");
+        if (dreamText.text != line)
+        {
+            CozyMenuTheme.SetSubtitle(dreamText, line);
+            dreamTextAlpha = 0f;
+        }
+        dreamTextAlpha = Mathf.MoveTowards(dreamTextAlpha, 1f, Time.unscaledDeltaTime * 2.5f);
+
+        Color ink = CozyMenuTheme.InkColor;
+        ink.a = dreamTextAlpha;
+        dreamText.color = ink;
+    }
+
+    void BuildDreamScreen()
+    {
+        dreamScreen = CozyMenuTheme.CreateScreen(transform, "DreamScreen", 160);
+        dreamScreen.transform.Find("Dim").GetComponent<Image>().color = Color.black;
+        dreamStrip = CozyMenuTheme.CreateSubtitleStrip(dreamScreen.transform, NightPaperColor, out dreamText);
     }
 }

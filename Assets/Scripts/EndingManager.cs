@@ -44,11 +44,8 @@ public class EndingManager : MonoBehaviour
     public float creditsFastMultiplier = 3.5f;
 
     private static readonly Color BackdropColor = new Color(0.042f, 0.036f, 0.032f, 1f);
-    private static readonly Color TitleGoldColor = new Color(0.98f, 0.86f, 0.54f, 1f);
     private static readonly Color TextIvoryColor = new Color(0.96f, 0.94f, 0.90f, 1f);
     private static readonly Color HintColor = new Color(0.76f, 0.73f, 0.67f, 0.85f);
-    private static readonly Color ButtonBgColor = new Color(0.16f, 0.14f, 0.12f, 0.92f);
-    private static readonly Color ButtonBorderColor = new Color(0.95f, 0.86f, 0.65f, 0.55f);
 
     private GameObject endingRoot;
     private CanvasGroup rootCanvasGroup;
@@ -224,7 +221,7 @@ public class EndingManager : MonoBehaviour
                 string line = endingLines[i];
                 if (string.IsNullOrWhiteSpace(line)) continue;
 
-                closingLineText.text = line;
+                CozyMenuTheme.SetSubtitle(closingLineText, line);
                 closingLineGroup.alpha = 0f;
 
                 bool skipped = false;
@@ -488,27 +485,20 @@ public class EndingManager : MonoBehaviour
         RectTransform closingRect = closingLinesContainer.AddComponent<RectTransform>();
         closingRect.anchorMin = Vector2.zero;
         closingRect.anchorMax = Vector2.one;
-        closingRect.offsetMin = new Vector2(220f, 180f);
-        closingRect.offsetMax = new Vector2(-220f, -180f);
+        closingRect.offsetMin = Vector2.zero;
+        closingRect.offsetMax = Vector2.zero;
 
         closingLineGroup = closingLinesContainer.AddComponent<CanvasGroup>();
         closingLineGroup.alpha = 0f;
         closingLineGroup.interactable = false;
         closingLineGroup.blocksRaycasts = false;
 
-        closingLineText = closingLinesContainer.AddComponent<Text>();
-        closingLineText.font = font;
-        closingLineText.fontSize = 36;
-        closingLineText.lineSpacing = 1.3f;
-        closingLineText.fontStyle = CozyMenuTheme.Style(FontStyle.Italic);
-        closingLineText.alignment = TextAnchor.MiddleCenter;
-        closingLineText.color = TextIvoryColor;
-        closingLineText.supportRichText = true;
-        closingLineText.raycastTarget = false;
-
-        Shadow lineShadow = closingLinesContainer.AddComponent<Shadow>();
-        lineShadow.effectColor = new Color(0f, 0f, 0f, 0.7f);
-        lineShadow.effectDistance = new Vector2(1.5f, -1.5f);
+        // Intro'daki kâğıt şeridin aynısı, ekranın ortasında
+        RectTransform strip = CozyMenuTheme.CreateSubtitleStrip(closingLinesContainer.transform, Color.white, out closingLineText).rectTransform;
+        strip.anchorMin = new Vector2(0.5f, 0.5f);
+        strip.anchorMax = new Vector2(0.5f, 0.5f);
+        strip.pivot = new Vector2(0.5f, 0.5f);
+        strip.anchoredPosition = Vector2.zero;
 
         // 2. Aşama: Yukarı Kayan Jenerik
         creditsContainer = new GameObject("CreditsContainer");
@@ -555,68 +545,26 @@ public class EndingManager : MonoBehaviour
 
         skipHintText = hintObj.AddComponent<Text>();
         skipHintText.font = font;
-        skipHintText.fontSize = 18;
+        skipHintText.fontSize = 22;
         skipHintText.fontStyle = CozyMenuTheme.Style(FontStyle.Italic);
         skipHintText.alignment = TextAnchor.MiddleLeft;
         skipHintText.color = HintColor;
         skipHintText.raycastTarget = false;
 
         // Sağ Alt "Ana Menüye Dön" Butonu
-        returnButtonObj = new GameObject("ReturnToMainMenuButton");
-        returnButtonObj.transform.SetParent(endingRoot.transform, false);
-        RectTransform btnRect = returnButtonObj.AddComponent<RectTransform>();
+        Button returnButton = CozyMenuTheme.CreateButton(endingRoot.transform, "Ana Menüye Dön", 68f, ReturnToMainMenu);
+        returnButtonObj = returnButton.gameObject;
+        RectTransform btnRect = (RectTransform)returnButtonObj.transform;
         btnRect.anchorMin = new Vector2(1f, 0f);
         btnRect.anchorMax = new Vector2(1f, 0f);
         btnRect.pivot = new Vector2(1f, 0f);
         btnRect.anchoredPosition = new Vector2(-44f, 34f);
-        btnRect.sizeDelta = new Vector2(236f, 48f);
+        btnRect.sizeDelta = new Vector2(320f, 68f);
 
         returnButtonGroup = returnButtonObj.AddComponent<CanvasGroup>();
         returnButtonGroup.alpha = 0f;
         returnButtonGroup.interactable = false;
         returnButtonGroup.blocksRaycasts = false;
-
-        Image btnBorder = returnButtonObj.AddComponent<Image>();
-        btnBorder.color = ButtonBorderColor;
-        btnBorder.raycastTarget = true;
-
-        GameObject btnFillObj = new GameObject("ButtonFill");
-        btnFillObj.transform.SetParent(returnButtonObj.transform, false);
-        RectTransform btnFillRect = btnFillObj.AddComponent<RectTransform>();
-        btnFillRect.anchorMin = Vector2.zero;
-        btnFillRect.anchorMax = Vector2.one;
-        btnFillRect.offsetMin = new Vector2(2f, 2f);
-        btnFillRect.offsetMax = new Vector2(-2f, -2f);
-
-        Image btnFillImg = btnFillObj.AddComponent<Image>();
-        btnFillImg.color = ButtonBgColor;
-        btnFillImg.raycastTarget = false;
-
-        Button btn = returnButtonObj.AddComponent<Button>();
-        btn.targetGraphic = btnBorder;
-        ColorBlock colors = btn.colors;
-        colors.normalColor = ButtonBorderColor;
-        colors.highlightedColor = TitleGoldColor;
-        colors.pressedColor = new Color(0.85f, 0.72f, 0.42f, 1f);
-        btn.colors = colors;
-        btn.onClick.AddListener(ReturnToMainMenu);
-
-        GameObject btnTextObj = new GameObject("ButtonLabel");
-        btnTextObj.transform.SetParent(btnFillObj.transform, false);
-        RectTransform btnTextRect = btnTextObj.AddComponent<RectTransform>();
-        btnTextRect.anchorMin = Vector2.zero;
-        btnTextRect.anchorMax = Vector2.one;
-        btnTextRect.offsetMin = Vector2.zero;
-        btnTextRect.offsetMax = Vector2.zero;
-
-        Text btnText = btnTextObj.AddComponent<Text>();
-        btnText.font = font;
-        btnText.fontSize = 20;
-        btnText.fontStyle = CozyMenuTheme.Style(FontStyle.Bold);
-        btnText.alignment = TextAnchor.MiddleCenter;
-        btnText.color = TextIvoryColor;
-        btnText.text = "Ana Menüye Dön";
-        btnText.raycastTarget = false;
     }
 
     static void EnsureEventSystemExists()

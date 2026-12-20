@@ -194,6 +194,48 @@ public static class CozyMenuTheme
         return text;
     }
 
+    // Ekranın altında, intro'daki gibi mürekkep çizgili kâğıt yazı şeridi
+    public static Image CreateSubtitleStrip(Transform parent, Color paperTint, out Text text)
+    {
+        Image strip = CreateImage(parent, "SubtitleStrip", Resources.Load<Sprite>("UI/InkPanel"), paperTint);
+        RectTransform rect = strip.rectTransform;
+        rect.anchorMin = new Vector2(0.5f, 0f);
+        rect.anchorMax = new Vector2(0.5f, 0f);
+        rect.pivot = new Vector2(0.5f, 0f);
+        rect.anchoredPosition = new Vector2(0f, 36f);
+        rect.sizeDelta = new Vector2(1480f, 160f);
+
+        text = CreateText(rect, "", 34, TextAnchor.MiddleCenter, InkColor);
+        text.horizontalOverflow = HorizontalWrapMode.Wrap;
+        Stretch(text.rectTransform);
+        SetSubtitleInset(text, 76f);
+        return strip;
+    }
+
+    // Alt satırda tek kelime kalmasın diye, satır sayısı artmadan yazı alanını daraltır
+    public static void SetSubtitle(Text text, string content)
+    {
+        text.text = content;
+        SetSubtitleInset(text, 76f);
+        float height = text.preferredHeight;
+
+        for (float inset = 96f; inset <= 480f; inset += 20f)
+        {
+            SetSubtitleInset(text, inset);
+            if (text.preferredHeight > height + 1f)
+            {
+                SetSubtitleInset(text, inset - 20f);
+                break;
+            }
+        }
+    }
+
+    static void SetSubtitleInset(Text text, float inset)
+    {
+        text.rectTransform.offsetMin = new Vector2(inset, 24f);
+        text.rectTransform.offsetMax = new Vector2(-inset, -18f);
+    }
+
     public static Button CreateButton(Transform parent, string label, float height, UnityAction onClick)
     {
         Image image = CreateImage(parent, "Button_" + label, ButtonSprite, Color.white);

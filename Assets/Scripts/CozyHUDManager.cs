@@ -58,7 +58,6 @@ public class CozyHUDManager : MonoBehaviour
     {
         public RectTransform rect;
         public Image background;
-        public Image border;
         public Image iconImage;
         public Text fallbackLabel;
         public Text cornerBadge;
@@ -123,10 +122,10 @@ public class CozyHUDManager : MonoBehaviour
     private static readonly Color WaterRingColor = new Color(0.32f, 0.76f, 0.96f, 0.96f);
     private static readonly Color WaterEmptyRingColor = new Color(0.92f, 0.42f, 0.32f, 0.92f);
     private static readonly Color WaterEmptyTrackColor = new Color(0.92f, 0.42f, 0.32f, 0.52f);
-    private static readonly Color SlotBgInactive = new Color(0.88f, 0.90f, 0.95f, 0.22f);
-    private static readonly Color SlotBgActive = new Color(0.98f, 0.96f, 0.90f, 0.44f);
-    private static readonly Color SlotBorderInactive = new Color(1f, 1f, 1f, 0.34f);
-    private static readonly Color SlotBorderActive = new Color(1f, 0.86f, 0.44f, 0.98f);
+    // Kâğıt kutu sprite'ı krem renkli: renk çarpıldığı için siyah çizgi aynı kalır, seçiliyken kâğıt altına döner
+    private static readonly Color SlotPaper = Color.white;
+    private static readonly Color SlotPaperActive = new Color(1f, 0.86f, 0.48f, 1f);
+    private static readonly Color SlotEmptyCountColor = new Color(0.70f, 0.15f, 0.10f, 1f);
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
@@ -677,8 +676,7 @@ public class CozyHUDManager : MonoBehaviour
         CreateCircularGauge(rect, "DayGauge", new Vector2(spacing, 0f), gaugeSize, dayIcon, "Gün", DayRingColor, out dayRingFill, out dayValueText);
         CreateCircularGauge(rect, "CropGauge", new Vector2(spacing * 2f, 0f), gaugeSize, cropGoalIcon, "Ekin", CropRingColor, out cropRingFill, out cropValueText);
 
-        Sprite resolvedWaterIcon = waterIcon != null ? waterIcon : wateringCanIcon;
-        CreateCircularGauge(rect, "WaterGauge", new Vector2(spacing * 3f, 0f), gaugeSize, resolvedWaterIcon, "Su", WaterRingColor, out waterRingFill, out waterValueText);
+        CreateCircularGauge(rect, "WaterGauge", new Vector2(spacing * 3f, 0f), gaugeSize, waterIcon, "Su", WaterRingColor, out waterRingFill, out waterValueText);
         if (waterRingFill != null && waterRingFill.transform.parent != null)
         {
             Transform trackTr = waterRingFill.transform.parent.Find("TrackRing");
@@ -973,11 +971,10 @@ public class CozyHUDManager : MonoBehaviour
         rect.anchoredPosition = new Vector2(posX + size * 0.5f, 0f);
         rect.sizeDelta = new Vector2(size, size);
 
-        // Yarı saydam buzlu yuvarlatılmış kare zemin + hafif gölge
+        // Menü butonlarıyla aynı mürekkep çizgili kâğıt kutu
         Image bg = slotObj.AddComponent<Image>();
-        bg.sprite = roundedSquareSprite;
-        bg.type = Image.Type.Sliced;
-        bg.color = SlotBgInactive;
+        bg.sprite = Resources.Load<Sprite>("UI/InkSlot");
+        bg.color = SlotPaper;
 
         Shadow shadow = slotObj.AddComponent<Shadow>();
         shadow.effectColor = new Color(0f, 0f, 0f, 0.30f);
@@ -987,23 +984,12 @@ public class CozyHUDManager : MonoBehaviour
         btn.transition = Selectable.Transition.None;
         btn.onClick.AddListener(onClick);
 
-        // İnce açık çerçeve
-        GameObject borderObj = new GameObject("Border");
-        borderObj.transform.SetParent(rect, false);
-        RectTransform borderRect = borderObj.AddComponent<RectTransform>();
-        StretchFill(borderRect);
-        Image borderImg = borderObj.AddComponent<Image>();
-        borderImg.sprite = roundedFrameSprite;
-        borderImg.type = Image.Type.Sliced;
-        borderImg.color = SlotBorderInactive;
-        borderImg.raycastTarget = false;
-
         // Opsiyonel 2D Sprite ikon
         GameObject iconObj = new GameObject("Icon");
         iconObj.transform.SetParent(rect, false);
         RectTransform iconRect = iconObj.AddComponent<RectTransform>();
-        iconRect.anchorMin = new Vector2(0.18f, showCount ? 0.28f : 0.18f);
-        iconRect.anchorMax = new Vector2(0.82f, 0.84f);
+        iconRect.anchorMin = new Vector2(0.18f, showCount ? 0.31f : 0.20f);
+        iconRect.anchorMax = new Vector2(0.82f, showCount ? 0.87f : 0.84f);
         iconRect.offsetMin = Vector2.zero;
         iconRect.offsetMax = Vector2.zero;
         Image iconImg = iconObj.AddComponent<Image>();
@@ -1032,7 +1018,7 @@ public class CozyHUDManager : MonoBehaviour
         lblRect.anchorMax = new Vector2(0.94f, showCount ? 0.62f : 0.56f);
         lblRect.offsetMin = Vector2.zero;
         lblRect.offsetMax = Vector2.zero;
-        Text label = CreateText(lblObj, fallbackText, 16, FontStyle.Bold, TextAnchor.MiddleCenter, Color.white);
+        Text label = CreateText(lblObj, fallbackText, 16, FontStyle.Bold, TextAnchor.MiddleCenter, CozyMenuTheme.InkColor);
         label.enabled = iconSprite == null;
 
         // Sol üst köşe tuş numarası
@@ -1042,9 +1028,9 @@ public class CozyHUDManager : MonoBehaviour
         keyRect.anchorMin = new Vector2(0f, 1f);
         keyRect.anchorMax = new Vector2(0f, 1f);
         keyRect.pivot = new Vector2(0f, 1f);
-        keyRect.anchoredPosition = new Vector2(7f, -5f);
+        keyRect.anchoredPosition = new Vector2(10f, -7f);
         keyRect.sizeDelta = new Vector2(22f, 18f);
-        Text cornerBadge = CreateText(keyObj, cornerKeyText, 14, FontStyle.Bold, TextAnchor.UpperLeft, new Color(0.95f, 0.95f, 0.98f, 0.85f));
+        Text cornerBadge = CreateText(keyObj, cornerKeyText, 15, FontStyle.Bold, TextAnchor.UpperLeft, CozyMenuTheme.InkColor);
 
         // Alt orta adet sayısı (tohum slotları için)
         Text countText = null;
@@ -1053,18 +1039,17 @@ public class CozyHUDManager : MonoBehaviour
             GameObject countObj = new GameObject("Count");
             countObj.transform.SetParent(rect, false);
             RectTransform countRect = countObj.AddComponent<RectTransform>();
-            countRect.anchorMin = new Vector2(0.10f, 0.04f);
-            countRect.anchorMax = new Vector2(0.90f, 0.28f);
+            countRect.anchorMin = new Vector2(0.10f, 0.10f);
+            countRect.anchorMax = new Vector2(0.90f, 0.34f);
             countRect.offsetMin = Vector2.zero;
             countRect.offsetMax = Vector2.zero;
-            countText = CreateText(countObj, "0", 16, FontStyle.Bold, TextAnchor.MiddleCenter, Color.white);
+            countText = CreateText(countObj, "0", 17, FontStyle.Bold, TextAnchor.MiddleCenter, CozyMenuTheme.InkColor);
         }
 
         return new HotbarSlotUI
         {
             rect = rect,
             background = bg,
-            border = borderImg,
             iconImage = iconImg,
             fallbackLabel = label,
             cornerBadge = cornerBadge,
@@ -1159,6 +1144,13 @@ public class CozyHUDManager : MonoBehaviour
         txt.horizontalOverflow = HorizontalWrapMode.Overflow;
         txt.verticalOverflow = VerticalWrapMode.Overflow;
         txt.raycastTarget = false;
+
+        // Kâğıt üstündeki koyu yazı gölgeyle bulanıklaşır, ek kalınlıkla daha iyi okunur
+        if (color == CozyMenuTheme.InkColor)
+        {
+            txt.fontStyle = style;
+            return txt;
+        }
 
         Shadow shadow = target.AddComponent<Shadow>();
         shadow.effectColor = new Color(0f, 0f, 0f, 0.55f);
@@ -1577,8 +1569,7 @@ public class CozyHUDManager : MonoBehaviour
             if (slot == null) continue;
 
             bool isActive = (int)activeTool == (i + 1);
-            slot.background.color = isActive ? SlotBgActive : SlotBgInactive;
-            slot.border.color = isActive ? SlotBorderActive : SlotBorderInactive;
+            slot.background.color = isActive ? SlotPaperActive : SlotPaper;
 
             // 2. slot (Tohum): aktif seçili tohumun ikonu/rengi/kısaltması ve kalan adedi
             if (i == 1)
@@ -1605,7 +1596,7 @@ public class CozyHUDManager : MonoBehaviour
                 {
                     int activeSeedCount = gm != null ? gm.GetSeedCount(activeSeed) : 0;
                     slot.countText.text = activeSeedCount.ToString();
-                    slot.countText.color = activeSeedCount > 0 ? Color.white : new Color(1f, 0.55f, 0.55f, 0.95f);
+                    slot.countText.color = activeSeedCount > 0 ? CozyMenuTheme.InkColor : SlotEmptyCountColor;
                 }
             }
 
@@ -1624,13 +1615,12 @@ public class CozyHUDManager : MonoBehaviour
             int count = gm != null ? gm.GetSeedCount(cropType) : 0;
             bool isSelectedSeed = cropType == activeSeed;
 
-            slot.background.color = isSelectedSeed ? SlotBgActive : SlotBgInactive;
-            slot.border.color = isSelectedSeed ? SlotBorderActive : SlotBorderInactive;
+            slot.background.color = isSelectedSeed ? SlotPaperActive : SlotPaper;
 
             if (slot.countText != null)
             {
                 slot.countText.text = count.ToString();
-                slot.countText.color = count > 0 ? Color.white : new Color(1f, 0.55f, 0.55f, 0.95f);
+                slot.countText.color = count > 0 ? CozyMenuTheme.InkColor : SlotEmptyCountColor;
             }
 
             Vector3 targetScale = isSelectedSeed ? Vector3.one * 1.06f : Vector3.one;
