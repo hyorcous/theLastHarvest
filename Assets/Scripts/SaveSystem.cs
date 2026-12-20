@@ -64,6 +64,10 @@ public static class SaveSystem
         public List<string> clearedWeedIDs = new List<string>();
         public List<string> repairedObjectIDs = new List<string>();
 
+        // Su kabı seviyesi
+        public bool hasWaterData = false;
+        public int currentWater = 6;
+
         // Kayıt özeti
         public string saveSummary = "";
         public string savedAtRealTime = "";
@@ -175,6 +179,9 @@ public static class SaveSystem
                 data.repairedObjectIDs = gm.repairedObjectIDs != null
                     ? new List<string>(gm.repairedObjectIDs)
                     : new List<string>();
+
+                data.hasWaterData = true;
+                data.currentWater = Mathf.Clamp(gm.currentWater, 0, Mathf.Max(1, gm.maxWater));
             }
             else
             {
@@ -322,6 +329,11 @@ public static class SaveSystem
             gm.repairedObjectIDs = data.repairedObjectIDs != null
                 ? new List<string>(data.repairedObjectIDs)
                 : new List<string>();
+
+            if (data.hasWaterData)
+                gm.SetWater(data.currentWater);
+            else
+                gm.RefillWater();
 
             gm.ClearSoilTileStates();
             if (data.soilTiles != null)

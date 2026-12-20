@@ -86,6 +86,7 @@ public class PlayerToolController : MonoBehaviour
     public string waterTrigger = "Water";
     public string pullBool = "IsPulling";
     public string pullCompleteTrigger = "HarvestPull";
+    public string cutWeedTrigger = "CutWeed";
     public string fallbackPickupTrigger = "Pickup";
     public float farmTurnSpeed = 14f;
 
@@ -114,12 +115,14 @@ public class PlayerToolController : MonoBehaviour
     private bool hasWaterTrigger = false;
     private bool hasPullBool = false;
     private bool hasPullCompleteTrigger = false;
+    private bool hasCutWeedTrigger = false;
     private bool hasPickupTrigger = false;
     private int hoeTriggerHash;
     private int plantTriggerHash;
     private int waterTriggerHash;
     private int pullBoolHash;
     private int pullCompleteTriggerHash;
+    private int cutWeedTriggerHash;
     private int pickupTriggerHash;
 
     // Yumuşak Y ekseni dönüş hedefi
@@ -273,6 +276,7 @@ public class PlayerToolController : MonoBehaviour
         hasWaterTrigger = false;
         hasPullBool = false;
         hasPullCompleteTrigger = false;
+        hasCutWeedTrigger = false;
         hasPickupTrigger = false;
 
         playerAnimator = null;
@@ -327,6 +331,11 @@ public class PlayerToolController : MonoBehaviour
                 {
                     hasPullCompleteTrigger = true;
                     pullCompleteTriggerHash = Animator.StringToHash(pullCompleteTrigger);
+                }
+                if (!string.IsNullOrEmpty(cutWeedTrigger) && p.name == cutWeedTrigger)
+                {
+                    hasCutWeedTrigger = true;
+                    cutWeedTriggerHash = Animator.StringToHash(cutWeedTrigger);
                 }
                 if (!string.IsNullOrEmpty(fallbackPickupTrigger) && p.name == fallbackPickupTrigger)
                 {
@@ -409,6 +418,11 @@ public class PlayerToolController : MonoBehaviour
         TriggerOrFallback(hasPullCompleteTrigger, pullCompleteTriggerHash);
     }
 
+    public void TriggerScytheCutAnimation()
+    {
+        TriggerOrFallback(hasCutWeedTrigger, cutWeedTriggerHash);
+    }
+
     void TriggerOrFallback(bool hasPrimary, int primaryHash)
     {
         if (playerAnimator == null || playerAnimator.runtimeAnimatorController == null) return;
@@ -425,7 +439,8 @@ public class PlayerToolController : MonoBehaviour
 
     public void BeginHarvestPull(SoilTile tile)
     {
-        if (tile == null || !tile.isMature || currentTool != Tool.Scythe) return;
+        // Olgun ekin hasadı tırpan gerektirmez; eller boş çekip koparılır
+        if (tile == null || !tile.isMature) return;
 
         CancelHarvestPull();
 
@@ -451,8 +466,8 @@ public class PlayerToolController : MonoBehaviour
     {
         if (activePullTile == null) return;
 
-        // Erken bırakma, alet değiştirme, menzil dışına çıkma veya ekinin geçersiz olması -> temiz iptal
-        if (!Input.GetMouseButton(0) || currentTool != Tool.Scythe || !activePullTile.isMature)
+        // Erken bırakma, menzil dışına çıkma veya ekinin geçersiz olması -> temiz iptal
+        if (!Input.GetMouseButton(0) || !activePullTile.isMature)
         {
             CancelHarvestPull();
             return;
@@ -668,17 +683,14 @@ public class PlayerToolController : MonoBehaviour
                 return;
             }
 
-            if (currentTool == Tool.Scythe)
+            ClearableWeed weed = hit.collider.GetComponentInParent<ClearableWeed>();
+            if (weed != null)
             {
-                ClearableWeed weed = hit.collider.GetComponentInParent<ClearableWeed>();
-                if (weed != null)
-                {
-                    weed.TryClearWithScythe();
-                    return;
-                }
+                weed.TryClearWithScythe();
+                return;
             }
 
-            // Üstteki başka bir collider'ın arkasında SoilTile (veya Orak için ClearableWeed) varsa ikincil tarama ile yakala
+            // Üstteki başka bir collider'ın arkasında SoilTile veya ClearableWeed varsa ikincil tarama ile yakala
             RaycastHit[] allHits = Physics.RaycastAll(ray, 100f);
             for (int i = 0; i < allHits.Length; i++)
             {
@@ -689,14 +701,11 @@ public class PlayerToolController : MonoBehaviour
                     return;
                 }
 
-                if (currentTool == Tool.Scythe)
+                ClearableWeed fallbackWeed = allHits[i].collider.GetComponentInParent<ClearableWeed>();
+                if (fallbackWeed != null)
                 {
-                    ClearableWeed fallbackWeed = allHits[i].collider.GetComponentInParent<ClearableWeed>();
-                    if (fallbackWeed != null)
-                    {
-                        fallbackWeed.TryClearWithScythe();
-                        return;
-                    }
+                    fallbackWeed.TryClearWithScythe();
+                    return;
                 }
             }
 

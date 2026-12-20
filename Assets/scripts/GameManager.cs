@@ -53,6 +53,11 @@ public class GameManager : MonoBehaviour
     public List<string> clearedWeedIDs = new List<string>();
     public List<string> repairedObjectIDs = new List<string>();
 
+    [Header("Su Sistemi")]
+    public int maxWater = 6;
+    public int currentWater = 6;
+    public event System.Action<int, int> OnWaterChanged;
+
     private readonly Dictionary<CropType, int> seeds = new Dictionary<CropType, int>();
     private readonly Dictionary<CropType, int> harvested = new Dictionary<CropType, int>();
     private bool inventoryInitialized = false;
@@ -85,6 +90,9 @@ public class GameManager : MonoBehaviour
         EnsureDefaultCropVisuals();
         if (selectedSeed == CropType.None)
             selectedSeed = CropType.Pumpkin;
+
+        maxWater = Mathf.Max(1, maxWater);
+        currentWater = Mathf.Clamp(currentWater, 0, maxWater);
     }
 
     void Awake()
@@ -96,6 +104,8 @@ public class GameManager : MonoBehaviour
             Instance = this;
             if (transform.parent != null) transform.SetParent(null);
             DontDestroyOnLoad(gameObject);
+            maxWater = Mathf.Max(1, maxWater);
+            currentWater = Mathf.Clamp(currentWater, 0, maxWater);
             InitializeInventory(false);
             FarmAudioManager.EnsureInstance();
             WorldProgressionManager.EnsureInstance();
@@ -473,6 +483,10 @@ public class GameManager : MonoBehaviour
         if (repairedObjectIDs == null) repairedObjectIDs = new List<string>();
         else repairedObjectIDs.Clear();
 
+        maxWater = Mathf.Max(1, maxWater);
+        currentWater = maxWater;
+        OnWaterChanged?.Invoke(currentWater, maxWater);
+
         SceneDoor.lastUsedDoorID = "";
         NPCDialogue.isDialogueActive = false;
         PauseMenuManager.isPaused = false;
@@ -529,6 +543,42 @@ public class GameManager : MonoBehaviour
         if (repairMaterials < amount) return false;
         repairMaterials -= amount;
         return true;
+    }
+
+    public bool HasWater()
+    {
+        return currentWater > 0;
+    }
+
+    public bool UseWater(int amount = 1)
+    {
+        if (amount <= 0) return true;
+        int safeMax = Mathf.Max(1, maxWater);
+        if (currentWater < amount) return false;
+
+        currentWater = Mathf.Clamp(currentWater - amount, 0, safeMax);
+        OnWaterChanged?.Invoke(currentWater, safeMax);
+        return true;
+    }
+
+    public void RefillWater()
+    {
+        int safeMax = Mathf.Max(1, maxWater);
+        currentWater = safeMax;
+        OnWaterChanged?.Invoke(currentWater, safeMax);
+    }
+
+    public void SetWater(int amount)
+    {
+        int safeMax = Mathf.Max(1, maxWater);
+        currentWater = Mathf.Clamp(amount, 0, safeMax);
+        OnWaterChanged?.Invoke(currentWater, safeMax);
+    }
+
+    public float GetWaterNormalized()
+    {
+        int safeMax = Mathf.Max(1, maxWater);
+        return Mathf.Clamp01((float)currentWater / safeMax);
     }
 
     public void SaveSoilTileState(string tileKey, bool isPlowed, bool isPlanted, bool isWatered, int growthStage, CropType plantedCrop = CropType.None)
