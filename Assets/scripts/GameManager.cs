@@ -634,7 +634,7 @@ public class GameManager : MonoBehaviour
             if (!hasTalkedToKeeperDay1)
                 return "Eski Fener Bekçisi ile konuş.";
 
-            return "Tarlayı çapala (1), tohum ek (2) ve sula (3).\nİşin bitince çiftlikte dolaşıp [U] ile uyu.";
+            return "Tarlayı çapala (1), tohum ek (2) ve sula (3).\n18:00'den sonra odandaki yatakta uyu.";
         }
 
         // 2. GÜN (Hasat -> Bekçi -> Kasaba / Anne)
@@ -652,7 +652,7 @@ public class GameManager : MonoBehaviour
             if (!hasDeliveredPumpkins)
                 return "Kasabaya git ve balkabaklarını tarif edilen eve (Anneye) teslim et.";
 
-            return "Ekinleri teslim ettin. Çiftliğe dönüp [U] ile uyu.";
+            return "Ekinleri teslim ettin. 18:00'den sonra odandaki yatakta uyu.";
         }
 
         // 3. GÜN (Hasat -> Bekçi -> Kasaba / Un Tartışması)
@@ -670,7 +670,7 @@ public class GameManager : MonoBehaviour
             if (!hasResolvedFlourArgument)
                 return "Kasabaya git ve un için tartışan kasabalılara buğdayları götür.";
 
-            return "Tartışmayı çözdün. Çiftliğe dönüp [U] ile uyu.";
+            return "Tartışmayı çözdün. 18:00'den sonra odandaki yatakta uyu.";
         }
 
         // 4. GÜN

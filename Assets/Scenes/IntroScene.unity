@@ -812,15 +812,15 @@ MonoBehaviour:
   - "D\xFCnyan\u0131n sonu geliyordu. Mah\u015Ferin d\xF6rt atl\u0131s\u0131; Hastal\u0131k, K\u0131tl\u0131k, Sava\u015F ve \xD6l\xFCm, k\u0131yameti getirmek i\xE7in yola \xE7\u0131kt\u0131."
   - "\xD6nce hastal\u0131k \u015Fehirleri k\u0131r\u0131p ge\xE7irdi, ard\u0131ndan k\u0131tl\u0131k ve sava\u015F geldi. En sonunda insanl\u0131\u011F\u0131 silmek i\xE7in \"\xD6l\xFCm\" d\xFCnyaya ad\u0131m\u0131n\u0131 att\u0131."
   - "Ad\u0131m\u0131n\u0131 att\u0131\u011F\u0131 yerde, bir aya\u011F\u0131 olmayan siyah bir kedi kocaman g\xF6zleriyle ona bak\u0131yordu."
-  - 
-  - 
-  - 
-  - 
-  - 
-  - 
-  - 
-  - 
-  - 
+  - "\xD6l\xFCm durdu. Kimse ona daha \xF6nce b\xF6yle bakmam\u0131\u015Ft\u0131."
+  - "G\xF6revi belliydi. T\u0131rpan\u0131n\u0131 kald\u0131rd\u0131..."
+  - "...ama indiremedi. T\u0131rpan elinden kay\u0131p d\xFC\u015Ft\xFC."
+  - "O anda g\xF6k yar\u0131ld\u0131 ve bulutlar\u0131n aras\u0131ndan bir el uzand\u0131."
+  - "\xD6l\xFCm, ilk kez ne yapaca\u011F\u0131n\u0131 bilemedi."
+  - "El t\u0131rpan\u0131 ald\u0131. G\xF6revini yapmayan \xD6l\xFCm'\xFCn art\u0131k ona ihtiyac\u0131 yoktu."
+  - "\xD6l\xFCm \xF6n\xFCne d\xF6nd\xFC\u011F\xFCnde kedi ortada yoktu."
+  - "Etraf\u0131na bak\u0131nd\u0131. \u0130lk kez gidecek bir yeri yoktu."
+  - "Kedi bir tabelan\u0131n yan\u0131nda onu bekliyordu: \"Yard\u0131m aran\u0131yor.\""
   nextSceneName: FarmScene
 --- !u!82 &1469253810
 AudioSource:

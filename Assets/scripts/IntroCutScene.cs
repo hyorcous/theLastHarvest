@@ -18,6 +18,7 @@ public class IntroCutscene : MonoBehaviour
 
     void Start()
     {
+        CreateControlsHint();
         ShowPanel(0);
     }
 
@@ -32,6 +33,43 @@ public class IntroCutscene : MonoBehaviour
         {
             LoadNextScene();
         }
+    }
+
+    // Sağ üst köşede kontrol ipucu
+    void CreateControlsHint()
+    {
+        if (panelImage == null) return;
+
+        GameObject hintObj = new GameObject("ControlsHint", typeof(RectTransform));
+        RectTransform hintRect = (RectTransform)hintObj.transform;
+        hintRect.SetParent(panelImage.canvas.transform, false);
+        hintRect.anchorMin = Vector2.one;
+        hintRect.anchorMax = Vector2.one;
+        hintRect.pivot = Vector2.one;
+        hintRect.anchoredPosition = new Vector2(-24f, -24f);
+
+        Image background = hintObj.AddComponent<Image>();
+        background.color = new Color(0f, 0f, 0f, 0.55f);
+        background.raycastTarget = false;
+
+        GameObject textObj = new GameObject("Text", typeof(RectTransform));
+        RectTransform textRect = (RectTransform)textObj.transform;
+        textRect.SetParent(hintRect, false);
+        textRect.anchorMin = Vector2.zero;
+        textRect.anchorMax = Vector2.one;
+        textRect.offsetMin = Vector2.zero;
+        textRect.offsetMax = Vector2.zero;
+
+        TextMeshProUGUI hintText = textObj.AddComponent<TextMeshProUGUI>();
+        if (subtitleText != null) hintText.font = subtitleText.font;
+        hintText.fontSize = 22f;
+        hintText.alignment = TextAlignmentOptions.Center;
+        hintText.textWrappingMode = TextWrappingModes.NoWrap;
+        hintText.color = new Color(1f, 1f, 1f, 0.9f);
+        hintText.raycastTarget = false;
+        hintText.text = "[Boşluk / Sol Tık] Devam et     [Esc] Geç";
+
+        hintRect.sizeDelta = hintText.GetPreferredValues(hintText.text) + new Vector2(32f, 16f);
     }
 
     void NextPanel()
@@ -81,6 +119,11 @@ public class IntroCutscene : MonoBehaviour
                 subtitleText.text = subtitles[index];
             else
                 subtitleText.text = "";
+
+            // Altyazısı olmayan karelerde boş yazı kutusunu gizle
+            Transform subtitleBox = subtitleText.transform.parent;
+            if (subtitleBox != null && subtitleBox != transform)
+                subtitleBox.gameObject.SetActive(!string.IsNullOrWhiteSpace(subtitleText.text));
         }
     }
 }

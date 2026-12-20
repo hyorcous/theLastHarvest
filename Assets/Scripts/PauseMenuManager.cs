@@ -16,6 +16,11 @@ public class PauseMenuManager : MonoBehaviour
     public const float MaxMouseSensitivity = 8f;
 
     private bool isSettingsOpen = false;
+
+    // Ana menüden açılan ayarlar paneli (oyun duraklatılmadan gösterilir)
+    private bool isMenuSettingsOpen = false;
+    public static bool IsMenuSettingsOpen => Instance != null && Instance.isMenuSettingsOpen;
+
     private float masterVolume = DefaultMasterVolume;
     private float mouseSensitivity = DefaultMouseSensitivity;
     private bool isFullscreen = true;
@@ -87,6 +92,8 @@ public class PauseMenuManager : MonoBehaviour
 
     void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
+        isMenuSettingsOpen = false;
+
         if (isPaused)
         {
             ResumeGame();
@@ -148,6 +155,12 @@ public class PauseMenuManager : MonoBehaviour
 
         if (!Input.GetKeyDown(KeyCode.Escape)) return;
 
+        if (isMenuSettingsOpen)
+        {
+            CloseSettings();
+            return;
+        }
+
         if (isPaused)
         {
             if (isSettingsOpen)
@@ -164,6 +177,20 @@ public class PauseMenuManager : MonoBehaviour
         {
             PauseGame();
         }
+    }
+
+    public void OpenSettingsFromMainMenu()
+    {
+        masterVolume = Mathf.Clamp01(AudioListener.volume);
+        isFullscreen = Screen.fullScreen;
+        isMenuSettingsOpen = true;
+    }
+
+    void CloseSettings()
+    {
+        PlayerPrefs.Save();
+        isSettingsOpen = false;
+        isMenuSettingsOpen = false;
     }
 
     public void PauseGame()
@@ -239,7 +266,7 @@ public class PauseMenuManager : MonoBehaviour
 
     void OnGUI()
     {
-        if (!isPaused) return;
+        if (!isPaused && !isMenuSettingsOpen) return;
 
         GUI.depth = -50;
 
@@ -251,7 +278,7 @@ public class PauseMenuManager : MonoBehaviour
         GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), Texture2D.whiteTexture);
         GUI.color = Color.white;
 
-        if (isSettingsOpen)
+        if (isSettingsOpen || isMenuSettingsOpen)
         {
             DrawSettingsPanel();
         }
@@ -447,8 +474,7 @@ public class PauseMenuManager : MonoBehaviour
         GUI.backgroundColor = new Color(0.22f, 0.24f, 0.32f, 0.95f);
         if (GUI.Button(new Rect(btnX, curY, btnWidth, btnHeight), "Geri Dön", buttonStyle))
         {
-            PlayerPrefs.Save();
-            isSettingsOpen = false;
+            CloseSettings();
         }
     }
 
