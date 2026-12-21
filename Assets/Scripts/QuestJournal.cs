@@ -27,7 +27,6 @@ public static class QuestJournal
         public bool done;
     }
 
-    public const int CatFriendshipTarget = 3;
     public const int MaxWeedTarget = 5;
     public const int WeedRewardSeedsPerType = 2;
 
@@ -138,18 +137,6 @@ public static class QuestJournal
             done = gm.weedQuestDone
         });
 
-        list.Add(new SideQuest
-        {
-            id = "cat",
-            title = "Üç Bacaklı Kara Kedi",
-            shortTitle = "Kara kedi",
-            description = "Çiftlikte dolaşan kediyi her gün bir kez sev [E]. Belki sana alışır.",
-            reward = "Ödül: yeni bir dost",
-            progress = Mathf.Min(gm.catFriendship, CatFriendshipTarget),
-            target = CatFriendshipTarget,
-            unlocked = unlocked,
-            done = gm.catQuestDone
-        });
         return list;
     }
 
@@ -169,41 +156,23 @@ public static class QuestJournal
                 CozyHUDManager.CelebrateQuest($"Kuru otlar temizlendi  ·  her türden +{WeedRewardSeedsPerType} tohum", CropType.None);
             }
         }
-
-        if (!gm.catQuestDone && gm.catFriendship >= CatFriendshipTarget)
-        {
-            gm.catQuestDone = true;
-            CozyHUDManager.CelebrateQuest("Kara kedi artık senin dostun", CropType.None);
-        }
     }
 
-    // Kedi sevildiğinde çağrılır: dostluğu (günde bir kez) artırır ve o ana uygun satırları döner
+    // Kara kedi günde bir kez sevilebilir
+    public static bool CanPetCatToday()
+    {
+        GameManager gm = GameManager.Instance;
+        return gm == null || gm.lastCatPetDay != gm.currentDay;
+    }
+
+    // Kedi sevildiğinde çağrılır: günü işaretler ve o güne ait satırları döner
     public static string[] OnCatPetted()
     {
         GameManager gm = GameManager.Instance;
         if (gm == null) return null;
-
-        bool newDay = gm.lastCatPetDay != gm.currentDay;
-        if (!newDay)
-        {
-            return new[]
-            {
-                "<i>(Kedi tembelce gerinip gözlerini kırpıştırır. Bugün yeterince sevildi.)</i>"
-            };
-        }
-
         gm.lastCatPetDay = gm.currentDay;
-        if (gm.catFriendship >= CatFriendshipTarget)
-        {
-            return new[]
-            {
-                "<i>(Kedi seni görünce aksayarak koşup gelir, bacaklarına sürtünür.)</i>",
-                "<b>Ölüm:</b>\n\n— Merhaba, küçük dostum."
-            };
-        }
 
-        gm.catFriendship++;
-        switch (gm.catFriendship)
+        switch (gm.currentDay)
         {
             case 1:
                 return new[]
@@ -216,6 +185,12 @@ public static class QuestJournal
                 {
                     "<i>(Kedi bu sefer kendisi yaklaşır ve mırlamaya başlar.)</i>",
                     "<b>Ölüm:</b>\n\n— Dün de buradaydın. Ben de."
+                };
+            case 3:
+                return new[]
+                {
+                    "<i>(Kedi aksayarak koşup gelir, bacaklarına sürtünür.)</i>",
+                    "<b>Ölüm:</b>\n\n— Hâlâ buradasın, küçük şey."
                 };
             default:
                 return new[]

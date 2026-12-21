@@ -127,8 +127,7 @@ public class CozyHUDManager : MonoBehaviour
     private Image harvestPullFill;
 
     // Renk paleti (Cozy Minimalist)
-    private static readonly Color InnerCircleColor = new Color(0.08f, 0.09f, 0.13f, 0.80f);
-    private static readonly Color RingTrackColor = new Color(1f, 1f, 1f, 0.14f);
+    private static readonly Color RingTrackColor = new Color(0.09f, 0.075f, 0.06f, 0.16f);
     private static readonly Color DayRingColor = new Color(0.98f, 0.72f, 0.30f, 0.96f);
     private static readonly Color CropRingColor = new Color(0.46f, 0.86f, 0.56f, 0.96f);
     private static readonly Color WaterRingColor = new Color(0.32f, 0.76f, 0.96f, 0.96f);
@@ -263,9 +262,7 @@ public class CozyHUDManager : MonoBehaviour
         if (waterValueText != null)
         {
             waterValueText.text = $"{current}/{max}";
-            waterValueText.color = current <= 0
-                ? new Color(1f, 0.72f, 0.66f, 1f)
-                : Color.white;
+            waterValueText.color = current <= 0 ? SlotEmptyCountColor : CozyMenuTheme.InkColor;
         }
     }
 
@@ -682,10 +679,11 @@ public class CozyHUDManager : MonoBehaviour
         rect.anchorMax = new Vector2(0f, 0f);
         rect.pivot = new Vector2(0f, 0f);
         rect.anchoredPosition = new Vector2(36f, 32f);
-        rect.sizeDelta = new Vector2(412f, 104f);
+        rect.sizeDelta = new Vector2(340f, 76f);
 
-        float gaugeSize = 86f;
-        float spacing = 102f;
+        // Alet slotlarıyla aynı boy ve aralık
+        float gaugeSize = 76f;
+        float spacing = 88f;
 
         CreateCircularGauge(rect, "ClockGauge", new Vector2(0f, 0f), gaugeSize, clockIcon, "Saat", new Color(1f, 0.80f, 0.35f, 0.96f), out clockRingFill, out clockValueText);
         CreateCircularGauge(rect, "DayGauge", new Vector2(spacing, 0f), gaugeSize, dayIcon, "Gün", DayRingColor, out dayRingFill, out dayValueText);
@@ -708,11 +706,13 @@ public class CozyHUDManager : MonoBehaviour
         }
         if (waterValueText != null)
         {
-            waterValueText.fontSize = 18;
             waterValueText.text = "6/6";
         }
     }
 
+    // Sol alt gösterge kartı: alet slotlarıyla aynı mürekkep çizgili kâğıt kutu,
+    // üstte ikon, ortada değer, altta ince ilerleme çubuğu.
+    // (Adı ve çıktıları eski dairesel göstergeyle aynı, UpdateGauges değişmeden çalışır.)
     void CreateCircularGauge(
         RectTransform parent,
         string name,
@@ -733,75 +733,74 @@ public class CozyHUDManager : MonoBehaviour
         rect.anchoredPosition = anchoredPos;
         rect.sizeDelta = new Vector2(size, size);
 
-        // Koyu yarı saydam iç daire + hafif gölge
-        Image innerBg = gaugeObj.AddComponent<Image>();
-        innerBg.sprite = circleSprite;
-        innerBg.color = InnerCircleColor;
-        innerBg.raycastTarget = false;
+        Image bg = gaugeObj.AddComponent<Image>();
+        bg.sprite = Resources.Load<Sprite>("UI/InkSlot");
+        bg.color = SlotPaper;
+        bg.raycastTarget = false;
 
         Shadow shadow = gaugeObj.AddComponent<Shadow>();
-        shadow.effectColor = new Color(0f, 0f, 0f, 0.35f);
+        shadow.effectColor = new Color(0f, 0f, 0f, 0.30f);
         shadow.effectDistance = new Vector2(0f, -3f);
 
-        // Arka halka izi
-        GameObject trackObj = new GameObject("TrackRing");
-        trackObj.transform.SetParent(rect, false);
-        RectTransform trackRect = trackObj.AddComponent<RectTransform>();
-        StretchFill(trackRect);
-        Image trackImg = trackObj.AddComponent<Image>();
-        trackImg.sprite = ringSprite;
-        trackImg.color = RingTrackColor;
-        trackImg.raycastTarget = false;
+        // İkon
+        GameObject iconObj = new GameObject("Icon");
+        iconObj.transform.SetParent(rect, false);
+        RectTransform iconRect = iconObj.AddComponent<RectTransform>();
+        iconRect.anchorMin = new Vector2(0.26f, 0.45f);
+        iconRect.anchorMax = new Vector2(0.74f, 0.88f);
+        iconRect.offsetMin = Vector2.zero;
+        iconRect.offsetMax = Vector2.zero;
+        Image iconImg = iconObj.AddComponent<Image>();
+        iconImg.sprite = optionalIcon;
+        iconImg.preserveAspect = true;
+        iconImg.raycastTarget = false;
+        iconImg.enabled = optionalIcon != null;
 
-        // Parlak renkli Radial360 dolgu halkası
-        GameObject fillObj = new GameObject("FillRing");
-        fillObj.transform.SetParent(rect, false);
-        RectTransform fillRect = fillObj.AddComponent<RectTransform>();
-        StretchFill(fillRect);
-        fillRingImage = fillObj.AddComponent<Image>();
-        fillRingImage.sprite = ringSprite;
-        fillRingImage.color = ringColor;
-        fillRingImage.type = Image.Type.Filled;
-        fillRingImage.fillMethod = Image.FillMethod.Radial360;
-        fillRingImage.fillOrigin = (int)Image.Origin360.Top;
-        fillRingImage.fillClockwise = true;
-        fillRingImage.fillAmount = 1f;
-        fillRingImage.raycastTarget = false;
-
-        // Opsiyonel üst mini ikon
-        if (optionalIcon != null)
-        {
-            GameObject iconObj = new GameObject("Icon");
-            iconObj.transform.SetParent(rect, false);
-            RectTransform iconRect = iconObj.AddComponent<RectTransform>();
-            iconRect.anchorMin = new Vector2(0.5f, 0.72f);
-            iconRect.anchorMax = new Vector2(0.5f, 0.72f);
-            iconRect.sizeDelta = new Vector2(20f, 20f);
-            Image iconImg = iconObj.AddComponent<Image>();
-            iconImg.sprite = optionalIcon;
-            iconImg.preserveAspect = true;
-            iconImg.raycastTarget = false;
-        }
-
-        // Ortadaki ana değer
+        // Değer
         GameObject valObj = new GameObject("Value");
         valObj.transform.SetParent(rect, false);
         RectTransform valRect = valObj.AddComponent<RectTransform>();
-        valRect.anchorMin = new Vector2(0.12f, 0.28f);
-        valRect.anchorMax = new Vector2(0.88f, 0.74f);
+        valRect.anchorMin = new Vector2(0.06f, 0.20f);
+        valRect.anchorMax = new Vector2(0.94f, 0.46f);
         valRect.offsetMin = Vector2.zero;
         valRect.offsetMax = Vector2.zero;
-        centerText = CreateText(valObj, "", 20, FontStyle.Bold, TextAnchor.MiddleCenter, Color.white);
+        centerText = CreateText(valObj, "", 17, FontStyle.Bold, TextAnchor.MiddleCenter, CozyMenuTheme.InkColor);
 
-        // Alt küçük etiket
-        GameObject subObj = new GameObject("SubLabel");
-        subObj.transform.SetParent(rect, false);
-        RectTransform subRect = subObj.AddComponent<RectTransform>();
-        subRect.anchorMin = new Vector2(0.15f, 0.10f);
-        subRect.anchorMax = new Vector2(0.85f, 0.30f);
-        subRect.offsetMin = Vector2.zero;
-        subRect.offsetMax = Vector2.zero;
-        CreateText(subObj, subLabel, 14, FontStyle.Normal, TextAnchor.MiddleCenter, new Color(0.85f, 0.87f, 0.92f, 0.80f));
+        // İnce ilerleme çubuğu (iz + dolgu)
+        GameObject trackObj = new GameObject("TrackRing");
+        trackObj.transform.SetParent(rect, false);
+        RectTransform trackRect = trackObj.AddComponent<RectTransform>();
+        trackRect.anchorMin = new Vector2(0.20f, 0.12f);
+        trackRect.anchorMax = new Vector2(0.80f, 0.12f);
+        trackRect.sizeDelta = new Vector2(0f, 5f);
+        Image trackImg = trackObj.AddComponent<Image>();
+        trackImg.sprite = BarSprite;
+        trackImg.color = RingTrackColor;
+        trackImg.raycastTarget = false;
+
+        GameObject fillObj = new GameObject("FillRing");
+        fillObj.transform.SetParent(trackRect, false);
+        RectTransform fillRect = fillObj.AddComponent<RectTransform>();
+        StretchFill(fillRect);
+        fillRingImage = fillObj.AddComponent<Image>();
+        fillRingImage.sprite = BarSprite;
+        fillRingImage.color = ringColor;
+        fillRingImage.type = Image.Type.Filled;
+        fillRingImage.fillMethod = Image.FillMethod.Horizontal;
+        fillRingImage.fillOrigin = (int)Image.OriginHorizontal.Left;
+        fillRingImage.fillAmount = 1f;
+        fillRingImage.raycastTarget = false;
+    }
+
+    static Sprite barSprite;
+    static Sprite BarSprite
+    {
+        get
+        {
+            if (barSprite == null)
+                barSprite = Sprite.Create(Texture2D.whiteTexture, new Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f));
+            return barSprite;
+        }
     }
 
     void BuildHotbar(RectTransform parent)
@@ -1553,7 +1552,7 @@ public class CozyHUDManager : MonoBehaviour
         }
         if (dayValueText != null)
         {
-            dayValueText.text = $"G{currentDay}";
+            dayValueText.text = $"Gün {currentDay}";
         }
 
         // Halka 3: O günün hasat hedefi (ekin ikonu + "2/3"); hedef yoksa toplam hasat
@@ -1568,7 +1567,6 @@ public class CozyHUDManager : MonoBehaviour
             }
             if (cropValueText != null)
             {
-                cropValueText.fontSize = 18;
                 cropValueText.text = $"{Mathf.Min(have, goalRequired)}/{goalRequired}";
             }
             if (cropGaugeLabel != null) cropGaugeLabel.text = gm.GetCropDisplayName(goalCrop);
@@ -1587,7 +1585,6 @@ public class CozyHUDManager : MonoBehaviour
             }
             if (cropValueText != null)
             {
-                cropValueText.fontSize = 20;
                 cropValueText.text = (gm != null ? gm.harvestedCrops : 0).ToString();
             }
             if (cropGaugeLabel != null) cropGaugeLabel.text = "Hasat";

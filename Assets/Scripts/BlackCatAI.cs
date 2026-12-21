@@ -71,6 +71,7 @@ public class BlackCatAI : MonoBehaviour
 
         if (inspectable != null)
         {
+            inspectable.canInteract = QuestJournal.CanPetCatToday;
             inspectable.onInspectStarted += HandleInspectStarted;
             inspectable.onInspectEnded += HandleInspectEnded;
         }
@@ -179,7 +180,7 @@ public class BlackCatAI : MonoBehaviour
 
     void HandleInspectStarted()
     {
-        // Yan görev: kediyle arkadaşlık (günde bir kez ilerler, satırlar dostluğa göre değişir)
+        // Kedi günde bir kez sevilebilir; her gün farklı bir an
         string[] lines = QuestJournal.OnCatPetted();
         if (lines != null && inspectable != null) inspectable.inspectLines = lines;
 

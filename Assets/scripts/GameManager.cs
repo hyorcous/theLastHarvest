@@ -42,10 +42,8 @@ public class GameManager : MonoBehaviour
     public bool hasSeenFlowerBloomCinematic = false;  // İlk görev sonrası çiçek açma sinematiği oynadı mı?
 
     [Header("Yan Görevler")]
-    public int catFriendship = 0;      // Kara kedinin kaç farklı günde sevildiği
-    public int lastCatPetDay = 0;      // En son sevildiği gün
+    public int lastCatPetDay = 0;      // Kara kedi en son hangi gün sevildi (günde bir kez)
     public bool weedQuestDone = false; // Kuru ot temizliği ödülü verildi mi?
-    public bool catQuestDone = false;  // Kedi dostluğu ödülü verildi mi?
 
     [Header("Kayıt Ayarları")]
     public bool autoSaveOnNewDay = true;
@@ -531,10 +529,8 @@ public class GameManager : MonoBehaviour
         hasSeenGirlSmileDream = false;
         hasSeenFlowerBloomCinematic = false;
 
-        catFriendship = 0;
         lastCatPetDay = 0;
         weedQuestDone = false;
-        catQuestDone = false;
 
         soilTileStates.Clear();
         InitializeInventory(true);

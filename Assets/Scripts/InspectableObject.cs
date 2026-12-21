@@ -26,6 +26,9 @@ public class InspectableObject : MonoBehaviour
     public UnityEvent onInspectStartedEvent;
     public UnityEvent onInspectEndedEvent;
 
+    // İsteğe bağlı ek koşul (ör. kedi günde bir kez sevilebilir). false dönerse [E] istemi gösterilmez.
+    public Func<bool> canInteract;
+
     public Action onInspectStarted;
     public Action onInspectEnded;
 
@@ -100,7 +103,7 @@ public class InspectableObject : MonoBehaviour
             EndInspect();
         }
 
-        if (!IsConditionMet() || IsInteractionBlocked())
+        if (!IsConditionMet() || IsInteractionBlocked() || (canInteract != null && !canInteract()))
         {
             isPlayerNear = false;
             HidePrompt();

@@ -65,10 +65,8 @@ public static class SaveSystem
         public List<string> repairedObjectIDs = new List<string>();
 
         // Yan görevler
-        public int catFriendship = 0;
         public int lastCatPetDay = 0;
         public bool weedQuestDone = false;
-        public bool catQuestDone = false;
 
         // Su kabı seviyesi
         public bool hasWaterData = false;
@@ -186,10 +184,8 @@ public static class SaveSystem
                     ? new List<string>(gm.repairedObjectIDs)
                     : new List<string>();
 
-                data.catFriendship = gm.catFriendship;
                 data.lastCatPetDay = gm.lastCatPetDay;
                 data.weedQuestDone = gm.weedQuestDone;
-                data.catQuestDone = gm.catQuestDone;
 
                 data.hasWaterData = true;
                 data.currentWater = Mathf.Clamp(gm.currentWater, 0, Mathf.Max(1, gm.maxWater));
@@ -341,10 +337,8 @@ public static class SaveSystem
                 ? new List<string>(data.repairedObjectIDs)
                 : new List<string>();
 
-            gm.catFriendship = Mathf.Max(0, data.catFriendship);
             gm.lastCatPetDay = data.lastCatPetDay;
             gm.weedQuestDone = data.weedQuestDone;
-            gm.catQuestDone = data.catQuestDone;
 
             if (data.hasWaterData)
                 gm.SetWater(data.currentWater);
