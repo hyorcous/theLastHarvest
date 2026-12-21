@@ -746,8 +746,8 @@ public class CozyHUDManager : MonoBehaviour
         GameObject iconObj = new GameObject("Icon");
         iconObj.transform.SetParent(rect, false);
         RectTransform iconRect = iconObj.AddComponent<RectTransform>();
-        iconRect.anchorMin = new Vector2(0.26f, 0.45f);
-        iconRect.anchorMax = new Vector2(0.74f, 0.88f);
+        iconRect.anchorMin = new Vector2(0.20f, 0.42f);
+        iconRect.anchorMax = new Vector2(0.80f, 0.90f);
         iconRect.offsetMin = Vector2.zero;
         iconRect.offsetMax = Vector2.zero;
         Image iconImg = iconObj.AddComponent<Image>();
@@ -760,11 +760,11 @@ public class CozyHUDManager : MonoBehaviour
         GameObject valObj = new GameObject("Value");
         valObj.transform.SetParent(rect, false);
         RectTransform valRect = valObj.AddComponent<RectTransform>();
-        valRect.anchorMin = new Vector2(0.06f, 0.20f);
-        valRect.anchorMax = new Vector2(0.94f, 0.46f);
+        valRect.anchorMin = new Vector2(0.04f, 0.17f);
+        valRect.anchorMax = new Vector2(0.96f, 0.45f);
         valRect.offsetMin = Vector2.zero;
         valRect.offsetMax = Vector2.zero;
-        centerText = CreateText(valObj, "", 17, FontStyle.Bold, TextAnchor.MiddleCenter, CozyMenuTheme.InkColor);
+        centerText = CreateText(valObj, "", 19, FontStyle.Bold, TextAnchor.MiddleCenter, CozyMenuTheme.InkColor);
 
         // İnce ilerleme çubuğu (iz + dolgu)
         GameObject trackObj = new GameObject("TrackRing");

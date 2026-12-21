@@ -206,6 +206,95 @@ public class CharacterMovement : MonoBehaviour
             SetWalkingAnimatorState(false, 0f);
         }
 
-        transform.Translate(movement * speed * Time.deltaTime, Space.World);
+        MoveWithCollision(movement * speed * Time.deltaTime);
+    }
+
+    // ---- Çarpışmalı hareket ----
+    // Karakter Rigidbody/CharacterController kullanmadığı için Translate duvarların içinden geçiriyordu.
+    // Burada oyuncunun kapsülü hareket yönünde taranır; engelde durur ve yüzey boyunca kayar.
+    // Zemin, yokuşlar (normal.y > 0.5) ve stepHeight altındaki basamaklar engel sayılmaz.
+    [Header("Çarpışma")]
+    public float stepHeight = 0.35f;
+    public float collisionSkin = 0.03f;
+
+    private CapsuleCollider bodyCapsule;
+    private bool bodyCapsuleSearched;
+
+    void MoveWithCollision(Vector3 delta)
+    {
+        delta.y = 0f;
+        if (delta.sqrMagnitude < 1e-10f) return;
+
+        if (!bodyCapsuleSearched)
+        {
+            bodyCapsuleSearched = true;
+            bodyCapsule = GetComponent<CapsuleCollider>();
+            if (bodyCapsule == null) bodyCapsule = GetComponentInChildren<CapsuleCollider>();
+        }
+
+        // Dünya ölçeğinde kapsül ölçüleri
+        float radius = 0.3f, height = 1.7f;
+        Vector3 center = transform.position + Vector3.up * 0.85f;
+        if (bodyCapsule != null && bodyCapsule.enabled)
+        {
+            Vector3 ls = bodyCapsule.transform.lossyScale;
+            radius = bodyCapsule.radius * Mathf.Max(Mathf.Abs(ls.x), Mathf.Abs(ls.z));
+            height = Mathf.Max(bodyCapsule.height * Mathf.Abs(ls.y), radius * 2f);
+            center = bodyCapsule.transform.TransformPoint(bodyCapsule.center);
+        }
+
+        float footY = center.y - height * 0.5f;
+        float topY = center.y + height * 0.5f;
+        float castRadius = radius * 0.9f;
+        float bottomSphereY = Mathf.Min(footY + stepHeight + castRadius, topY - castRadius);
+        float topSphereY = Mathf.Max(topY - castRadius, bottomSphereY);
+
+        Vector3 pos = transform.position;
+        for (int iteration = 0; iteration < 3 && delta.sqrMagnitude > 1e-10f; iteration++)
+        {
+            float dist = delta.magnitude;
+            Vector3 dir = delta / dist;
+            Vector3 offset = pos - transform.position;
+            Vector3 p1 = new Vector3(center.x, bottomSphereY, center.z) + offset;
+            Vector3 p2 = new Vector3(center.x, topSphereY, center.z) + offset;
+
+            if (!TryFindBlockingHit(p1, p2, castRadius, dir, dist + collisionSkin, out RaycastHit hit))
+            {
+                pos += delta;
+                break;
+            }
+
+            float allowed = Mathf.Max(0f, hit.distance - collisionSkin);
+            pos += dir * allowed;
+
+            // Kalan hareketi engel yüzeyi boyunca kaydır
+            Vector3 remaining = delta - dir * allowed;
+            Vector3 normal = hit.normal;
+            normal.y = 0f;
+            if (normal.sqrMagnitude < 1e-6f) break;
+            normal.Normalize();
+            delta = remaining - Vector3.Dot(remaining, normal) * normal;
+        }
+
+        transform.position = pos;
+    }
+
+    readonly RaycastHit[] castHits = new RaycastHit[16];
+
+    bool TryFindBlockingHit(Vector3 p1, Vector3 p2, float radius, Vector3 dir, float distance, out RaycastHit best)
+    {
+        best = default;
+        int count = Physics.CapsuleCastNonAlloc(p1, p2, radius, dir, castHits, distance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+        float bestDist = float.MaxValue;
+        for (int i = 0; i < count; i++)
+        {
+            RaycastHit h = castHits[i];
+            if (h.collider == null) continue;
+            if (h.collider.transform.IsChildOf(transform)) continue;   // kendi collider'ları
+            if (h.distance <= 0f) continue;                              // zaten iç içe: çıkabilsin
+            if (h.normal.y > 0.5f) continue;                             // zemin / yürünebilir eğim
+            if (h.distance < bestDist) { bestDist = h.distance; best = h; }
+        }
+        return bestDist < float.MaxValue;
     }
 }
