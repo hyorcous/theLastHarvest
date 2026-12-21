@@ -339,6 +339,9 @@ public class CozyDialogueUI : MonoBehaviour
             return;
         }
 
+        // Her yeni satırda yumuşak bir "sayfa" sesi
+        UIFeedback.Play(UIFeedback.Sound.Dialogue);
+
         string rawLine = currentLines[currentLineIndex] ?? "";
         ParseSpeakerAndBody(rawLine, out string speakerName, out string body);
 

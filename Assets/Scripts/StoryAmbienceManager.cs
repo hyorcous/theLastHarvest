@@ -412,13 +412,15 @@ public class StoryAmbienceManager : MonoBehaviour
                 globalGain *= dialogueDuckMultiplier;
             }
 
-            bool isPausedOrSleeping =
-                PauseMenuManager.isPaused ||
-                (SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping);
-
-            if (isPausedOrSleeping)
+            if (PauseMenuManager.isPaused)
             {
                 globalGain *= pauseDuckMultiplier;
+            }
+
+            // Uyurken ortam sesleri tamamen susar (rüya sesi kendi kaynağından çalar)
+            if (SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping)
+            {
+                globalGain = 0f;
             }
         }
 

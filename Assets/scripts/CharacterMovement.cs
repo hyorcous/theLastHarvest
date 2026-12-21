@@ -212,9 +212,10 @@ public class CharacterMovement : MonoBehaviour
     // ---- Çarpışmalı hareket ----
     // Karakter Rigidbody/CharacterController kullanmadığı için Translate duvarların içinden geçiriyordu.
     // Burada oyuncunun kapsülü hareket yönünde taranır; engelde durur ve yüzey boyunca kayar.
-    // Zemin, yokuşlar (normal.y > 0.5) ve stepHeight altındaki basamaklar engel sayılmaz.
+    // Zemin, yokuşlar ve stepHeight altındaki basamaklar engel sayılmaz; ayak hizasının üstünde
+    // kalan yuvarlak/eğik yüzeyler (ör. kuyu, yemlik kenarı) engeldir.
     [Header("Çarpışma")]
-    public float stepHeight = 0.35f;
+    public float stepHeight = 0.15f;
     public float collisionSkin = 0.03f;
 
     private CapsuleCollider bodyCapsule;
@@ -244,6 +245,7 @@ public class CharacterMovement : MonoBehaviour
         }
 
         float footY = center.y - height * 0.5f;
+        walkableMaxY = footY + stepHeight + 0.05f;
         float topY = center.y + height * 0.5f;
         float castRadius = radius * 0.9f;
         float bottomSphereY = Mathf.Min(footY + stepHeight + castRadius, topY - castRadius);
@@ -280,6 +282,7 @@ public class CharacterMovement : MonoBehaviour
     }
 
     readonly RaycastHit[] castHits = new RaycastHit[16];
+    private float walkableMaxY;
 
     bool TryFindBlockingHit(Vector3 p1, Vector3 p2, float radius, Vector3 dir, float distance, out RaycastHit best)
     {
@@ -292,7 +295,7 @@ public class CharacterMovement : MonoBehaviour
             if (h.collider == null) continue;
             if (h.collider.transform.IsChildOf(transform)) continue;   // kendi collider'ları
             if (h.distance <= 0f) continue;                              // zaten iç içe: çıkabilsin
-            if (h.normal.y > 0.5f) continue;                             // zemin / yürünebilir eğim
+            if (h.normal.y > 0.5f && h.point.y <= walkableMaxY) continue; // zemin / yürünebilir eğim
             if (h.distance < bestDist) { bestDist = h.distance; best = h; }
         }
         return bestDist < float.MaxValue;

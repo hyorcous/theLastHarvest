@@ -2,13 +2,15 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-// Playtest: "sahnede her şeyin içinden geçiliyor". Sahnelerde collider'ı unutulmuş büyük
-// çevre objelerine (ahır, kulübe, çitler, kayalar, banklar, fener, kuru ağaç, yatak)
-// sahne yüklenince otomatik collider ekler. Sahne dosyalarına dokunmaz.
+// Playtest: "sahnede her şeyin içinden geçiliyor". Sahnelerde collider'ı unutulmuş
+// çevre objelerine (ahır, kulübe, çitler, kayalar, banklar, fener, kuru ağaç, yatak,
+// sokak lambaları, kuyu) sahne yüklenince otomatik collider ekler. Sahne dosyalarına dokunmaz.
 public static class AutoSceneColliders
 {
     // Ad içinde geçen parça -> collider türü
-    private enum Shape { Mesh, Box, Trunk }
+    // Column: objenin kendi sınırlarını saran dik kapsül; mevcut (yetersiz) collider'lara bakmadan eklenir
+    // ForceBox: mevcut collider'ı yetersiz olan alçak objelere (yemlik) ek kutu
+    private enum Shape { Mesh, Box, Trunk, Column, ForceBox }
 
     private static readonly (string token, Shape shape)[] Rules =
     {
@@ -20,9 +22,12 @@ public static class AutoSceneColliders
         ("deniz_feneri", Shape.Mesh),
         ("Tree_Dry", Shape.Trunk),
         ("Yatak", Shape.Box),
+        ("lamba", Shape.Box),
+        ("Well", Shape.Column),
+        ("AnimalFeeder", Shape.ForceBox),
     };
 
-    private const float MinHeight = 0.4f;
+    private const float MinHeight = 0.2f;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Init()
@@ -46,7 +51,17 @@ public static class AutoSceneColliders
         {
             if (r == null) continue;
             if (!TryMatch(r.transform, out Shape shape, out Transform owner)) continue;
-            if (HasSolidCollider(owner)) continue;
+            if (shape == Shape.Column)
+            {
+                // Kuyu: sadece objenin kendi ana mesh'ine, bir kez
+                if (owner != r.transform) continue;
+                if (owner.TryGetComponent(out CapsuleCollider existing) && existing.direction == 1 && existing.height > 2f) continue;
+            }
+            else if (shape == Shape.ForceBox)
+            {
+                if (r.GetComponent<BoxCollider>() != null) continue;
+            }
+            else if (HasSolidCollider(r.transform, owner)) continue;
             if (r.GetComponentInParent<Animator>() != null) continue;
             if (r.bounds.size.y < MinHeight) continue;
 
@@ -68,10 +83,14 @@ public static class AutoSceneColliders
                     }
                     break;
                 case Shape.Box:
+                case Shape.ForceBox:
                     r.gameObject.AddComponent<BoxCollider>();
                     break;
                 case Shape.Trunk:
                     AddTrunk(r, mf.sharedMesh.bounds);
+                    break;
+                case Shape.Column:
+                    AddColumn(r, mf.sharedMesh.bounds);
                     break;
             }
             added++;
@@ -136,14 +155,33 @@ public static class AutoSceneColliders
         return false;
     }
 
-    // Obje (kendisi ya da altındakiler) zaten katı bir collider taşıyorsa dokunma
-    static bool HasSolidCollider(Transform owner)
+    // Bu mesh (kendisi, altındakiler ya da owner'a kadar üstündekiler) zaten katı bir collider taşıyorsa dokunma.
+    // Owner'ın başka bir çocuğundaki collider bu mesh'i korumaz (ör. iki parçalı kayalar).
+    static bool HasSolidCollider(Transform meshTransform, Transform owner)
     {
-        foreach (Collider c in owner.GetComponentsInChildren<Collider>(true))
+        foreach (Collider c in meshTransform.GetComponentsInChildren<Collider>(true))
         {
             if (c != null && !c.isTrigger) return true;
         }
+        for (Transform cur = meshTransform.parent; cur != null; cur = cur.parent)
+        {
+            foreach (Collider c in cur.GetComponents<Collider>())
+            {
+                if (c != null && !c.isTrigger) return true;
+            }
+            if (cur == owner) break;
+        }
         return false;
+    }
+
+    // Mesh sınırlarını saran dik kapsül (kuyu gibi yuvarlak objeler)
+    static void AddColumn(MeshRenderer r, Bounds meshBounds)
+    {
+        CapsuleCollider cap = r.gameObject.AddComponent<CapsuleCollider>();
+        cap.direction = 1;
+        cap.center = meshBounds.center;
+        cap.radius = Mathf.Min(meshBounds.extents.x, meshBounds.extents.z);
+        cap.height = Mathf.Max(meshBounds.size.y, cap.radius * 2f);
     }
 
     // Ağaçlarda tüm taç yerine sadece gövde engel olsun
