@@ -142,8 +142,10 @@ public class FlowerBloomCinematic : MonoBehaviour
             {
                 if (bloomTargets[i] != null && !resolvedTargets.Contains(bloomTargets[i]))
                 {
+                    Vector3 sc = bloomTargets[i].localScale;
+                    if (sc.sqrMagnitude < 0.0001f) sc = Vector3.one * 0.32f;
                     resolvedTargets.Add(bloomTargets[i]);
-                    originalScales.Add(bloomTargets[i].localScale);
+                    originalScales.Add(sc);
                 }
             }
         }
@@ -154,19 +156,16 @@ public class FlowerBloomCinematic : MonoBehaviour
             {
                 Transform child = root.GetChild(i);
                 if (child == null) continue;
-                if (child == cameraFocusPoint || child == lookAtTarget) continue;
+                if (child == cameraFocusPoint) continue;
+                bool hasRenderer = child.GetComponentInChildren<Renderer>(true) != null;
+                if (child == lookAtTarget && !hasRenderer) continue;
                 if (bloomParticles != null && child == bloomParticles.transform) continue;
+                if (!hasRenderer) continue;
 
-                // Yalnızca partikül içeren yardımcı objeleri çiçek listesine alma
-                if (child.GetComponent<ParticleSystem>() != null &&
-                    child.GetComponentInChildren<MeshRenderer>(true) == null &&
-                    child.GetComponentInChildren<SkinnedMeshRenderer>(true) == null)
-                {
-                    continue;
-                }
-
+                Vector3 sc = child.localScale;
+                if (sc.sqrMagnitude < 0.0001f) sc = Vector3.one * 0.32f;
                 resolvedTargets.Add(child);
-                originalScales.Add(child.localScale);
+                originalScales.Add(sc);
             }
         }
 
@@ -190,13 +189,40 @@ public class FlowerBloomCinematic : MonoBehaviour
             if (resolvedTargets[i] == null) continue;
             resolvedTargets[i].localScale = originalScales[i];
             resolvedTargets[i].gameObject.SetActive(true);
+            EnableTargetVisuals(resolvedTargets[i]);
         }
+    }
+
+    static void EnableTargetVisuals(Transform target)
+    {
+        if (target == null) return;
+        Renderer[] rends = target.GetComponentsInChildren<Renderer>(true);
+        for (int r = 0; r < rends.Length; r++)
+        {
+            if (rends[r] != null) rends[r].enabled = true;
+        }
+        Animator[] anims = target.GetComponentsInChildren<Animator>(true);
+        for (int a = 0; a < anims.Length; a++)
+        {
+            if (anims[a] != null) anims[a].updateMode = AnimatorUpdateMode.UnscaledTime;
+        }
+    }
+
+    static float SafeUnscaledDeltaTime()
+    {
+        if (PauseMenuManager.isPaused) return 0f;
+        return Mathf.Min(Time.unscaledDeltaTime, 0.1f);
     }
 
     IEnumerator DelayedStartCinematicRoutine(bool markAsSeen)
     {
         float wait = Mathf.Max(0.1f, startDelay);
-        yield return new WaitForSeconds(wait);
+        float waited = 0f;
+        while (waited < wait)
+        {
+            waited += SafeUnscaledDeltaTime();
+            yield return null;
+        }
 
         // Eğer uyku/diyalog/pause açıksa bitmesini bekle
         while (PauseMenuManager.isPaused ||
@@ -310,7 +336,7 @@ public class FlowerBloomCinematic : MonoBehaviour
             float elapsed = 0f;
             while (elapsed < safeMoveDur)
             {
-                elapsed += Time.deltaTime;
+                elapsed += SafeUnscaledDeltaTime();
                 float rawT = Mathf.Clamp01(elapsed / safeMoveDur);
                 float smoothT = SmoothStep01(rawT);
 
@@ -343,6 +369,7 @@ public class FlowerBloomCinematic : MonoBehaviour
                 if (resolvedTargets[i] == null) continue;
                 resolvedTargets[i].localScale = Vector3.zero;
                 resolvedTargets[i].gameObject.SetActive(true);
+                EnableTargetVisuals(resolvedTargets[i]);
             }
 
             float safeBloomDur = Mathf.Max(0.25f, bloomDuration);
@@ -353,7 +380,7 @@ public class FlowerBloomCinematic : MonoBehaviour
             elapsed = 0f;
             while (elapsed < safeBloomDur)
             {
-                elapsed += Time.deltaTime;
+                elapsed += SafeUnscaledDeltaTime();
 
                 for (int i = 0; i < targetCount; i++)
                 {
@@ -379,10 +406,10 @@ public class FlowerBloomCinematic : MonoBehaviour
             elapsed = 0f;
             while (elapsed < safeHoldDur)
             {
-                if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Escape))
+                if (!PauseMenuManager.isPaused && (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Escape)))
                     break;
 
-                elapsed += Time.deltaTime;
+                elapsed += SafeUnscaledDeltaTime();
                 yield return null;
             }
 
@@ -394,7 +421,7 @@ public class FlowerBloomCinematic : MonoBehaviour
             elapsed = 0f;
             while (elapsed < safeReturnDur)
             {
-                elapsed += Time.deltaTime;
+                elapsed += SafeUnscaledDeltaTime();
                 float rawT = Mathf.Clamp01(elapsed / safeReturnDur);
                 float smoothT = SmoothStep01(rawT);
 
