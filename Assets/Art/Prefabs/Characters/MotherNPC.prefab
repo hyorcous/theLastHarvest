@@ -48,7 +48,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DeliveryNPC
   npcName: Anne
   requiredCrops: 3
-  interactDistance: 3.5
+  interactDistance: 2.5
   deliveryDialogue:
   - "<b>Anne:</b>\n\n\u2014 Buyurun, kimsiniz?"
   - "<b>\xD6l\xFCm:</b>\n\n\u2014 \xC7iftlikten geliyorum. Bunlar\u0131 g\xF6nderdiler.\n<i>(Balkabaklar\u0131n\u0131 masaya b\u0131rak\u0131r. Annenin g\xF6zleri dolar.)</i>"

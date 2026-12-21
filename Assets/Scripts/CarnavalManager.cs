@@ -6,7 +6,8 @@ public class CarnivalManager : MonoBehaviour
     [Header("Gün ve Etkileşim Ayarları")]
     public int appearOnDay = 4;
     public string promptName = "Karnaval Hazırlıkları";
-    public float interactDistance = 4f;
+    [Range(1.5f, 4.5f)]
+    public float interactDistance = 3.2f;
     public int requiredCornCount = 3;
     public string mainMenuSceneName = "MainMenu";
 
@@ -66,6 +67,27 @@ public class CarnivalManager : MonoBehaviour
         showEndingScreen = false;
     }
 
+    void Awake()
+    {
+        NPCInteractionProximity.NormalizeTriggerColliders(transform, interactDistance);
+    }
+
+    void OnValidate()
+    {
+        interactDistance = Mathf.Clamp(interactDistance, 1.5f, 4.5f);
+        NPCInteractionProximity.NormalizeTriggerColliders(transform, interactDistance);
+    }
+
+    void OnEnable()
+    {
+        NPCInteractionProximity.Register(
+            this,
+            () => isCurrentlyVisible && !showEndingScreen && !IsInteractionBlocked(),
+            () => NPCInteractionProximity.GetVisualWorldAnchor(transform),
+            () => interactDistance
+        );
+    }
+
     void Start()
     {
         EnsurePlayerReference();
@@ -74,12 +96,14 @@ public class CarnivalManager : MonoBehaviour
 
     void OnDisable()
     {
+        NPCInteractionProximity.Unregister(this);
         HidePrompt();
         if (celebrationScreen != null) celebrationScreen.gameObject.SetActive(false);
     }
 
     void OnDestroy()
     {
+        NPCInteractionProximity.Unregister(this);
         HidePrompt();
         if (celebrationScreen != null) Destroy(celebrationScreen.gameObject);
     }
@@ -151,7 +175,7 @@ public class CarnivalManager : MonoBehaviour
             return;
         }
 
-        isPlayerNear = Vector3.Distance(transform.position, playerTransform.position) <= interactDistance;
+        isPlayerNear = NPCInteractionProximity.IsClosestInteractiveNPC(this, playerTransform);
 
         if (isPlayerNear)
         {

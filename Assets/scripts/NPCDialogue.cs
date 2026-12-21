@@ -65,6 +65,10 @@ public class NPCDialogue : MonoBehaviour
         "<b>Eski Fener Bekçisi:</b>\n\n— Kasaba sonunda yeniden gülümsüyor. Her şey için teşekkürler dostum."
     };
 
+    [Header("Etkileşim Menzili")]
+    [Range(1.5f, 4.0f)]
+    public float interactionDistance = 2.5f;
+
     public bool triggerOnGameStart = true;
 
     public bool IsTalkingToThisNPC { get; private set; }
@@ -99,6 +103,23 @@ public class NPCDialogue : MonoBehaviour
     void Awake()
     {
         isDialogueActive = false;
+        NPCInteractionProximity.NormalizeTriggerColliders(transform, interactionDistance);
+    }
+
+    void OnValidate()
+    {
+        interactionDistance = Mathf.Clamp(interactionDistance, 1.5f, 4.0f);
+        NPCInteractionProximity.NormalizeTriggerColliders(transform, interactionDistance);
+    }
+
+    void OnEnable()
+    {
+        NPCInteractionProximity.Register(
+            this,
+            () => !IsInteractionBlocked(),
+            () => NPCInteractionProximity.GetVisualWorldAnchor(transform),
+            () => interactionDistance
+        );
     }
 
     void Start()
@@ -125,12 +146,14 @@ public class NPCDialogue : MonoBehaviour
 
     void OnDisable()
     {
+        NPCInteractionProximity.Unregister(this);
         HidePrompt();
         EndDialogueState();
     }
 
     void OnDestroy()
     {
+        NPCInteractionProximity.Unregister(this);
         HidePrompt();
         EndDialogueState();
     }
@@ -175,7 +198,7 @@ public class NPCDialogue : MonoBehaviour
 
         if (playerTransform != null)
         {
-            isPlayerNear = Vector3.Distance(transform.position, playerTransform.position) < 3f;
+            isPlayerNear = NPCInteractionProximity.IsClosestInteractiveNPC(this, playerTransform);
 
             if (isPlayerNear)
             {

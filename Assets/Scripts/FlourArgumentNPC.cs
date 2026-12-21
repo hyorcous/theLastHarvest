@@ -9,7 +9,8 @@ public class FlourArgumentNPC : MonoBehaviour
 
     [Header("Etkileşim Ayarları")]
     public string npcGroupName = "Tartışan Kasabalılar";
-    public float interactDistance = 3.5f;
+    [Range(1.5f, 4.0f)]
+    public float interactDistance = 2.5f;
     public int requiredWheatCount = 3;
 
     [Header("Görev Öncesi (Tartışma)")]
@@ -44,6 +45,27 @@ public class FlourArgumentNPC : MonoBehaviour
     private bool isShowingPrompt = false;
     private bool isCurrentlyVisible = true;
 
+    void Awake()
+    {
+        NPCInteractionProximity.NormalizeTriggerColliders(transform, interactDistance);
+    }
+
+    void OnValidate()
+    {
+        interactDistance = Mathf.Clamp(interactDistance, 1.5f, 4.0f);
+        NPCInteractionProximity.NormalizeTriggerColliders(transform, interactDistance);
+    }
+
+    void OnEnable()
+    {
+        NPCInteractionProximity.Register(
+            this,
+            () => isCurrentlyVisible && !IsInteractionBlocked(),
+            () => NPCInteractionProximity.GetVisualWorldAnchor(transform),
+            () => interactDistance
+        );
+    }
+
     void Start()
     {
         EnsurePlayerReference();
@@ -52,11 +74,13 @@ public class FlourArgumentNPC : MonoBehaviour
 
     void OnDisable()
     {
+        NPCInteractionProximity.Unregister(this);
         HidePrompt();
     }
 
     void OnDestroy()
     {
+        NPCInteractionProximity.Unregister(this);
         HidePrompt();
     }
 
@@ -103,7 +127,7 @@ public class FlourArgumentNPC : MonoBehaviour
             return;
         }
 
-        isPlayerNear = Vector3.Distance(transform.position, playerTransform.position) <= interactDistance;
+        isPlayerNear = NPCInteractionProximity.IsClosestInteractiveNPC(this, playerTransform);
 
         if (isPlayerNear)
         {

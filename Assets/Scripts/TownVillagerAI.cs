@@ -14,7 +14,8 @@ public class TownVillagerAI : MonoBehaviour
     [Header("Kimlik & Etkileşim")]
     public string villagerName = "Kasabalı";
     public string interactVerb = "Konuş";
-    public float interactRange = 2.8f;
+    [Range(1.5f, 4.0f)]
+    public float interactRange = 2.5f;
     [Tooltip("Opsiyonel: Atanırsa CozyDialogueUI içinde sol portre olarak gösterilir.")]
     public Sprite villagerPortrait;
 
@@ -117,6 +118,23 @@ public class TownVillagerAI : MonoBehaviour
         animator = GetComponentInChildren<Animator>();
         cachedRenderers = GetComponentsInChildren<Renderer>(true);
         cachedColliders = GetComponentsInChildren<Collider>(true);
+        NPCInteractionProximity.NormalizeTriggerColliders(transform, interactRange);
+    }
+
+    void OnValidate()
+    {
+        interactRange = Mathf.Clamp(interactRange, 1.5f, 4.0f);
+        NPCInteractionProximity.NormalizeTriggerColliders(transform, interactRange);
+    }
+
+    void OnEnable()
+    {
+        NPCInteractionProximity.Register(
+            this,
+            () => isVisible && !IsInteractionBlocked() && NPCInteractionProximity.HasActiveVisualRenderer(transform, cachedRenderers),
+            () => NPCInteractionProximity.GetVisualWorldAnchor(transform, cachedRenderers),
+            () => interactRange
+        );
     }
 
     void Start()
@@ -149,11 +167,13 @@ public class TownVillagerAI : MonoBehaviour
 
     void OnDisable()
     {
+        NPCInteractionProximity.Unregister(this);
         HidePrompt();
     }
 
     void OnDestroy()
     {
+        NPCInteractionProximity.Unregister(this);
         HidePrompt();
     }
 
@@ -393,8 +413,13 @@ public class TownVillagerAI : MonoBehaviour
             return;
         }
 
-        float dist = Vector3.Distance(transform.position, playerTransform.position);
-        if (dist <= interactRange)
+        if (!NPCInteractionProximity.HasActiveVisualRenderer(transform, cachedRenderers))
+        {
+            HidePrompt();
+            return;
+        }
+
+        if (NPCInteractionProximity.IsClosestInteractiveNPC(this, playerTransform))
         {
             ShowPrompt();
 

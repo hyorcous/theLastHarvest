@@ -5,7 +5,8 @@ public class DeliveryNPC : MonoBehaviour
     [Header("NPC ve Görev Ayarları")]
     public string npcName = "Anne";
     public int requiredCrops = 3;
-    public float interactDistance = 3.5f;
+    [Range(1.5f, 4.0f)]
+    public float interactDistance = 2.5f;
 
     [Header("Teslimat Diyaloğu")]
     [TextArea(2, 4)]
@@ -26,6 +27,27 @@ public class DeliveryNPC : MonoBehaviour
     private int isTalkingParamHash;
     private bool isPlayerNear = false;
     private bool isShowingPrompt = false;
+
+    void Awake()
+    {
+        NPCInteractionProximity.NormalizeTriggerColliders(transform, interactDistance);
+    }
+
+    void OnValidate()
+    {
+        interactDistance = Mathf.Clamp(interactDistance, 1.5f, 4.0f);
+        NPCInteractionProximity.NormalizeTriggerColliders(transform, interactDistance);
+    }
+
+    void OnEnable()
+    {
+        NPCInteractionProximity.Register(
+            this,
+            () => !IsInteractionBlocked(),
+            () => NPCInteractionProximity.GetVisualWorldAnchor(transform),
+            () => interactDistance
+        );
+    }
 
     void Start()
     {
@@ -63,11 +85,13 @@ public class DeliveryNPC : MonoBehaviour
 
     void OnDisable()
     {
+        NPCInteractionProximity.Unregister(this);
         HidePrompt();
     }
 
     void OnDestroy()
     {
+        NPCInteractionProximity.Unregister(this);
         HidePrompt();
     }
 
@@ -109,7 +133,7 @@ public class DeliveryNPC : MonoBehaviour
             return;
         }
 
-        isPlayerNear = Vector3.Distance(transform.position, playerTransform.position) <= interactDistance;
+        isPlayerNear = NPCInteractionProximity.IsClosestInteractiveNPC(this, playerTransform);
 
         if (isPlayerNear)
         {
