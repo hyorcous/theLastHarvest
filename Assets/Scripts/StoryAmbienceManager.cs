@@ -39,22 +39,17 @@ public class StoryAmbienceManager : MonoBehaviour
     [Range(0f, 1f)] public float dialogueDuckMultiplier = 0.60f;
     [Range(0f, 1f)] public float pauseDuckMultiplier = 0.45f;
 
-    [Header("Ortak / Rüzgâr Katmanları (Stage 1–4)")]
-    public AudioClip windDeadClip;          // amb_wind_dead (Stage 1–2 baskın)
-    public AudioClip breezeWarmClip;        // amb_breeze_warm (Stage 3–4 baskın)
+    [Header("Rüzgâr & Esinti Katmanları")]
+    public AudioClip windDeadClip;          // Gün 1–3 soğuk rüzgâr (Gün 4'te 0)
+    public AudioClip breezeWarmClip;        // Gün 2–4 kuşlu esinti (yalnızca gündüz)
     [Range(0f, 1f)] public float windLayerVolume = 0.65f;
 
-    [Header("Gündüz Yaşamı Katmanları")]
-    public AudioClip birdsSparseClip;       // amb_birds_sparse (Stage 2)
-    public AudioClip birdsLushClip;         // amb_birds_lush (Stage 3–4)
-    public AudioClip insectsMeadowClip;     // amb_insects_meadow (opsiyonel, Stage 3–4)
+    [Header("Gündüz Kuş Katmanı")]
+    public AudioClip birdsLushClip;         // Gün 2–4 canlı kuş cıvıltısı (yalnızca gündüz)
     [Range(0f, 1f)] public float birdsLayerVolume = 0.58f;
-    [Range(0f, 1f)] public float insectsLayerVolume = 0.40f;
 
-    [Header("Gece Katmanları")]
-    public AudioClip nightDeadClip;         // amb_night_dead (Stage 1)
-    public AudioClip cricketsSparseClip;    // amb_crickets_sparse (Stage 2)
-    public AudioClip cricketsLushClip;      // amb_crickets_lush (Stage 3–4)
+    [Header("Gece Ambiyansı Katmanı")]
+    public AudioClip cricketsLushClip;      // Gün 2–4 gece ambiyansı (Gün 1'de 0)
     [Range(0f, 1f)] public float nightLayerVolume = 0.56f;
 
     [Header("Gün / Gece Yumuşak Geçiş Eğrisi (X: timeOfDay 0..1, Y: Gündüz Ağırlığı 0..1)")]
@@ -69,9 +64,20 @@ public class StoryAmbienceManager : MonoBehaviour
         new Keyframe(1.00f, 0.00f)
     );
 
-    [Header("Tek Klip Yedek Ruh Hali (Eksik Katmanlarda Filtre & Pitch)")]
-    public float[] stageFallbackLowPassHz = new float[] { 1650f, 4200f, 11000f, 22000f };
-    public float[] stageFallbackPitch = new float[] { 0.92f, 0.95f, 0.98f, 1.00f };
+    [Header("Günlere Göre Katman Seviyeleri (Index 0=Gün 1 .. 3=Gün 4)")]
+    [Tooltip("Soğuk/ıssız rüzgâr gündüz seviyesi (Gün 1 yüksek, Gün 4 tamamen 0).")]
+    public float[] stageWindDeadDay = new float[] { 0.65f, 0.42f, 0.18f, 0.00f };
+    [Tooltip("Soğuk/ıssız rüzgâr gece seviyesi (Gün 1 gece boğuk rüzgâr, Gün 4 tamamen 0).")]
+    public float[] stageWindDeadNight = new float[] { 0.42f, 0.20f, 0.05f, 0.00f };
+    [Tooltip("Soğuk rüzgârın gece low-pass kesim frekansı (Hz) — 1. gün gece boğuk atmosferi.")]
+    [Range(400f, 8000f)] public float windDeadNightLowPassHz = 1450f;
+
+    [Tooltip("Kuşlu sıcak esinti gündüz seviyesi (Gün 1 kesinlikle 0; gece dayWeight ile 0 olur).")]
+    public float[] stageBreezeWarmDay = new float[] { 0.00f, 0.35f, 0.65f, 0.80f };
+    [Tooltip("Canlı kuş cıvıltısı gündüz seviyesi (Gün 1 kesinlikle 0; gece dayWeight ile 0 olur).")]
+    public float[] stageBirdsLushDay = new float[] { 0.00f, 0.08f, 0.55f, 0.95f };
+    [Tooltip("Gece ambiyansı seviyesi (Gün 1 kesinlikle 0, Gün 2–4 kademeli artar).")]
+    public float[] stageNightLife = new float[] { 0.00f, 0.35f, 0.70f, 1.00f };
 
     private class AmbienceChannel
     {
@@ -80,16 +86,11 @@ public class StoryAmbienceManager : MonoBehaviour
         public AudioLowPassFilter lowPass;
         public float currentVolume;
         public float currentCutoff = 22000f;
-        public float currentPitch = 1f;
     }
 
     private AmbienceChannel chWindDead;
     private AmbienceChannel chBreezeWarm;
-    private AmbienceChannel chBirdsSparse;
     private AmbienceChannel chBirdsLush;
-    private AmbienceChannel chInsectsMeadow;
-    private AmbienceChannel chNightDead;
-    private AmbienceChannel chCricketsSparse;
     private AmbienceChannel chCricketsLush;
     private AmbienceChannel[] allChannels;
 
@@ -175,11 +176,7 @@ public class StoryAmbienceManager : MonoBehaviour
         if (other == null) return;
         if (windDeadClip == null && other.windDeadClip != null) windDeadClip = other.windDeadClip;
         if (breezeWarmClip == null && other.breezeWarmClip != null) breezeWarmClip = other.breezeWarmClip;
-        if (birdsSparseClip == null && other.birdsSparseClip != null) birdsSparseClip = other.birdsSparseClip;
         if (birdsLushClip == null && other.birdsLushClip != null) birdsLushClip = other.birdsLushClip;
-        if (insectsMeadowClip == null && other.insectsMeadowClip != null) insectsMeadowClip = other.insectsMeadowClip;
-        if (nightDeadClip == null && other.nightDeadClip != null) nightDeadClip = other.nightDeadClip;
-        if (cricketsSparseClip == null && other.cricketsSparseClip != null) cricketsSparseClip = other.cricketsSparseClip;
         if (cricketsLushClip == null && other.cricketsLushClip != null) cricketsLushClip = other.cricketsLushClip;
 
         AssignClipsToChannels();
@@ -201,22 +198,27 @@ public class StoryAmbienceManager : MonoBehaviour
             );
         }
 
-        if (stageFallbackLowPassHz == null || stageFallbackLowPassHz.Length < 4)
-            stageFallbackLowPassHz = new float[] { 1650f, 4200f, 11000f, 22000f };
+        if (stageWindDeadDay == null || stageWindDeadDay.Length < 4)
+            stageWindDeadDay = new float[] { 0.65f, 0.42f, 0.18f, 0.00f };
 
-        if (stageFallbackPitch == null || stageFallbackPitch.Length < 4)
-            stageFallbackPitch = new float[] { 0.92f, 0.95f, 0.98f, 1.00f };
+        if (stageWindDeadNight == null || stageWindDeadNight.Length < 4)
+            stageWindDeadNight = new float[] { 0.42f, 0.20f, 0.05f, 0.00f };
+
+        if (stageBreezeWarmDay == null || stageBreezeWarmDay.Length < 4)
+            stageBreezeWarmDay = new float[] { 0.00f, 0.35f, 0.65f, 0.80f };
+
+        if (stageBirdsLushDay == null || stageBirdsLushDay.Length < 4)
+            stageBirdsLushDay = new float[] { 0.00f, 0.08f, 0.55f, 0.95f };
+
+        if (stageNightLife == null || stageNightLife.Length < 4)
+            stageNightLife = new float[] { 0.00f, 0.35f, 0.70f, 1.00f };
     }
 
     void LoadOptionalResourcesFallbacks()
     {
         if (windDeadClip == null) windDeadClip = TryLoadAmbienceResource("amb_wind_dead");
         if (breezeWarmClip == null) breezeWarmClip = TryLoadAmbienceResource("amb_breeze_warm");
-        if (birdsSparseClip == null) birdsSparseClip = TryLoadAmbienceResource("amb_birds_sparse");
         if (birdsLushClip == null) birdsLushClip = TryLoadAmbienceResource("amb_birds_lush");
-        if (insectsMeadowClip == null) insectsMeadowClip = TryLoadAmbienceResource("amb_insects_meadow");
-        if (nightDeadClip == null) nightDeadClip = TryLoadAmbienceResource("amb_night_dead");
-        if (cricketsSparseClip == null) cricketsSparseClip = TryLoadAmbienceResource("amb_crickets_sparse");
         if (cricketsLushClip == null) cricketsLushClip = TryLoadAmbienceResource("amb_crickets_lush");
     }
 
@@ -231,22 +233,14 @@ public class StoryAmbienceManager : MonoBehaviour
     {
         chWindDead = CreateChannel("Amb_WindDead", windDeadClip);
         chBreezeWarm = CreateChannel("Amb_BreezeWarm", breezeWarmClip);
-        chBirdsSparse = CreateChannel("Amb_BirdsSparse", birdsSparseClip);
         chBirdsLush = CreateChannel("Amb_BirdsLush", birdsLushClip);
-        chInsectsMeadow = CreateChannel("Amb_InsectsMeadow", insectsMeadowClip);
-        chNightDead = CreateChannel("Amb_NightDead", nightDeadClip);
-        chCricketsSparse = CreateChannel("Amb_CricketsSparse", cricketsSparseClip);
         chCricketsLush = CreateChannel("Amb_CricketsLush", cricketsLushClip);
 
         allChannels = new AmbienceChannel[]
         {
             chWindDead,
             chBreezeWarm,
-            chBirdsSparse,
             chBirdsLush,
-            chInsectsMeadow,
-            chNightDead,
-            chCricketsSparse,
             chCricketsLush
         };
     }
@@ -277,8 +271,7 @@ public class StoryAmbienceManager : MonoBehaviour
             source = src,
             lowPass = lpf,
             currentVolume = 0f,
-            currentCutoff = 22000f,
-            currentPitch = 1f
+            currentCutoff = 22000f
         };
     }
 
@@ -287,11 +280,7 @@ public class StoryAmbienceManager : MonoBehaviour
         if (allChannels == null) return;
         AssignClip(chWindDead, windDeadClip);
         AssignClip(chBreezeWarm, breezeWarmClip);
-        AssignClip(chBirdsSparse, birdsSparseClip);
         AssignClip(chBirdsLush, birdsLushClip);
-        AssignClip(chInsectsMeadow, insectsMeadowClip);
-        AssignClip(chNightDead, nightDeadClip);
-        AssignClip(chCricketsSparse, cricketsSparseClip);
         AssignClip(chCricketsLush, cricketsLushClip);
     }
 
@@ -309,8 +298,6 @@ public class StoryAmbienceManager : MonoBehaviour
     void LoadUserAmbienceSetting()
     {
         userAmbiencePrefMultiplier = Mathf.Clamp01(PlayerPrefs.GetFloat(PrefAmbienceVolume, 1f));
-        // PauseMenuManager'ın Master ses ayarı AudioListener.volume üzerinden global uygulanır;
-        // burada yalnızca PlayerPrefs'teki Master değerinin 0 olup olmadığını senkron tutarız.
         if (PlayerPrefs.HasKey(PauseMenuManager.PrefMasterVolume) && PauseMenuManager.Instance == null)
         {
             AudioListener.volume = Mathf.Clamp01(PlayerPrefs.GetFloat(PauseMenuManager.PrefMasterVolume, PauseMenuManager.DefaultMasterVolume));
@@ -325,8 +312,6 @@ public class StoryAmbienceManager : MonoBehaviour
 
     void HandleMasterVolumeChanged(float newMasterVolume)
     {
-        // AudioListener.volume zaten PauseMenuManager tarafından güncellenir;
-        // PlayerPrefs ambiyans çarpanını da tazele.
         userAmbiencePrefMultiplier = Mathf.Clamp01(PlayerPrefs.GetFloat(PrefAmbienceVolume, 1f));
     }
 
@@ -388,7 +373,7 @@ public class StoryAmbienceManager : MonoBehaviour
         float dt = Time.unscaledDeltaTime;
         float fadeRate = crossfadeDuration > 0.05f ? (1f / crossfadeDuration) : 10f;
 
-        // Global çarpanlar (Sahne + İç Mekân + Diyalog/Sinematik + Pause)
+        // Global çarpanlar (Sahne + İç Mekân + Diyalog/Sinematik + Pause + Uyku)
         float globalGain = masterAmbienceVolume * userAmbiencePrefMultiplier;
 
         if (isCurrentSceneMuted || EndingManager.isEndingActive)
@@ -398,9 +383,7 @@ public class StoryAmbienceManager : MonoBehaviour
         else
         {
             if (isCurrentSceneIndoor)
-            {
                 globalGain *= indoorVolumeMultiplier;
-            }
 
             bool isDialogueOrCinematic =
                 NPCDialogue.isDialogueActive ||
@@ -408,20 +391,13 @@ public class StoryAmbienceManager : MonoBehaviour
                 FlowerBloomCinematic.isCinematicActive;
 
             if (isDialogueOrCinematic)
-            {
                 globalGain *= dialogueDuckMultiplier;
-            }
 
             if (PauseMenuManager.isPaused)
-            {
                 globalGain *= pauseDuckMultiplier;
-            }
 
-            // Uyurken ortam sesleri tamamen susar (rüya sesi kendi kaynağından çalar)
             if (SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping)
-            {
                 globalGain = 0f;
-            }
         }
 
         // Gün / Gece yumuşak eğri ağırlığı
@@ -430,126 +406,42 @@ public class StoryAmbienceManager : MonoBehaviour
         float nightWeight = 1f - dayWeight;
 
         int stageIdx = Mathf.Clamp(activeStage - 1, 0, 3);
-        float fallbackCutoff = stageFallbackLowPassHz[stageIdx];
-        float fallbackPitch = stageFallbackPitch[stageIdx];
 
-        // --- 1. Rüzgâr Katmanları (Tek klip yedeği destekli) ---
+        // 1. Soğuk rüzgâr (Gün 1 yüksek -> Gün 4 tamamen 0; gece boğuk low-pass)
         float tWindDead = 0f;
-        float tBreezeWarm = 0f;
-        bool singleWindFallback = false;
-
-        bool hasWindDead = windDeadClip != null;
-        bool hasBreezeWarm = breezeWarmClip != null;
-
-        if (hasWindDead && hasBreezeWarm)
+        if (windDeadClip != null)
         {
-            // Stage 1: %100 dead | Stage 2: %75 dead / %25 warm | Stage 3: %25 dead / %75 warm | Stage 4: %0 dead / %100 warm
-            float warmRatio = stageIdx == 0 ? 0f : (stageIdx == 1 ? 0.25f : (stageIdx == 2 ? 0.75f : 1f));
-            tWindDead = (1f - warmRatio) * windLayerVolume;
-            tBreezeWarm = warmRatio * windLayerVolume;
-        }
-        else if (hasWindDead)
-        {
-            tWindDead = windLayerVolume;
-            singleWindFallback = true;
-        }
-        else if (hasBreezeWarm)
-        {
-            tBreezeWarm = windLayerVolume;
-            singleWindFallback = true;
+            float windDayLevel = Mathf.Clamp01(stageWindDeadDay[stageIdx]);
+            float windNightLevel = Mathf.Clamp01(stageWindDeadNight[stageIdx]);
+            tWindDead = Mathf.Lerp(windNightLevel, windDayLevel, dayWeight);
         }
 
-        // --- 2. Gündüz Yaşamı Katmanları ---
-        float tBirdsSparse = 0f;
-        float tBirdsLush = 0f;
-        float tInsects = 0f;
-        bool singleBirdFallback = false;
+        // 2. Kuşlu esinti (Gün 1 kesinlikle 0; yalnızca gündüz)
+        float tBreezeWarm = (activeStage >= 2 && breezeWarmClip != null)
+            ? Mathf.Clamp01(stageBreezeWarmDay[stageIdx]) * dayWeight
+            : 0f;
 
-        bool hasBirdsSparse = birdsSparseClip != null;
-        bool hasBirdsLush = birdsLushClip != null;
+        // 3. Canlı kuş cıvıltısı (Gün 1 kesinlikle 0; yalnızca gündüz)
+        float tBirdsLush = (activeStage >= 2 && birdsLushClip != null)
+            ? Mathf.Clamp01(stageBirdsLushDay[stageIdx]) * dayWeight
+            : 0f;
 
-        if (activeStage == 2)
-        {
-            if (hasBirdsSparse) tBirdsSparse = birdsLayerVolume * dayWeight;
-            else if (hasBirdsLush) { tBirdsLush = birdsLayerVolume * 0.55f * dayWeight; singleBirdFallback = true; }
-        }
-        else if (activeStage >= 3)
-        {
-            float lushBoost = activeStage == 4 ? 1.0f : 0.85f;
-            if (hasBirdsLush) tBirdsLush = birdsLayerVolume * lushBoost * dayWeight;
-            else if (hasBirdsSparse) { tBirdsSparse = birdsLayerVolume * lushBoost * dayWeight; singleBirdFallback = true; }
+        // 4. Gece ambiyansı (Gün 1 kesinlikle 0; Gün 2–4 gece kademeli artar)
+        float tCricketsLush = (activeStage >= 2 && cricketsLushClip != null)
+            ? Mathf.Clamp01(stageNightLife[stageIdx]) * nightLayerVolume * nightWeight
+            : 0f;
 
-            if (insectsMeadowClip != null)
-            {
-                float insectBoost = activeStage == 4 ? 1.0f : 0.70f;
-                tInsects = insectsLayerVolume * insectBoost * dayWeight;
-            }
-        }
-
-        // --- 3. Gece Katmanları ---
-        float tNightDead = 0f;
-        float tCricketsSparse = 0f;
-        float tCricketsLush = 0f;
-        bool singleNightFallback = false;
-
-        bool hasNightDead = nightDeadClip != null;
-        bool hasCricketsSparse = cricketsSparseClip != null;
-        bool hasCricketsLush = cricketsLushClip != null;
-
-        if (activeStage == 1)
-        {
-            if (hasNightDead) tNightDead = nightLayerVolume * nightWeight;
-            else if (hasCricketsSparse) { tCricketsSparse = nightLayerVolume * 0.35f * nightWeight; singleNightFallback = true; }
-        }
-        else if (activeStage == 2)
-        {
-            if (hasCricketsSparse) tCricketsSparse = nightLayerVolume * nightWeight;
-            else if (hasNightDead) { tNightDead = nightLayerVolume * 0.70f * nightWeight; singleNightFallback = true; }
-            else if (hasCricketsLush) { tCricketsLush = nightLayerVolume * 0.50f * nightWeight; singleNightFallback = true; }
-        }
-        else // Stage 3–4
-        {
-            float nightBoost = activeStage == 4 ? 1.0f : 0.85f;
-            if (hasCricketsLush) tCricketsLush = nightLayerVolume * nightBoost * nightWeight;
-            else if (hasCricketsSparse) { tCricketsSparse = nightLayerVolume * nightBoost * nightWeight; singleNightFallback = true; }
-            else if (hasNightDead) { tNightDead = nightLayerVolume * 0.55f * nightWeight; singleNightFallback = true; }
-        }
-
-        // --- 4. Her Katmana Yumuşak Volume, Low-Pass ve Pitch Uygula ---
+        // Filtreler: yalnızca iç mekân low-pass ve soğuk rüzgârın gece boğukluğu (pitch hep 1f)
         float baseCutoff = isCurrentSceneIndoor ? indoorLowPassCutoff : 22000f;
+        float windDeadCutoff = Mathf.Min(baseCutoff, Mathf.Lerp(22000f, windDeadNightLowPassHz, nightWeight));
 
-        UpdateChannel(chWindDead, tWindDead * globalGain,
-            singleWindFallback ? Mathf.Min(baseCutoff, fallbackCutoff) : baseCutoff,
-            singleWindFallback ? fallbackPitch : 1f, fadeRate, dt);
-
-        UpdateChannel(chBreezeWarm, tBreezeWarm * globalGain,
-            singleWindFallback ? Mathf.Min(baseCutoff, fallbackCutoff) : baseCutoff,
-            singleWindFallback ? fallbackPitch : 1f, fadeRate, dt);
-
-        UpdateChannel(chBirdsSparse, tBirdsSparse * globalGain,
-            singleBirdFallback ? Mathf.Min(baseCutoff, fallbackCutoff) : baseCutoff,
-            singleBirdFallback ? fallbackPitch : 1f, fadeRate, dt);
-
-        UpdateChannel(chBirdsLush, tBirdsLush * globalGain,
-            singleBirdFallback ? Mathf.Min(baseCutoff, fallbackCutoff) : baseCutoff,
-            singleBirdFallback ? fallbackPitch : 1f, fadeRate, dt);
-
-        UpdateChannel(chInsectsMeadow, tInsects * globalGain, baseCutoff, 1f, fadeRate, dt);
-
-        UpdateChannel(chNightDead, tNightDead * globalGain,
-            singleNightFallback ? Mathf.Min(baseCutoff, fallbackCutoff) : baseCutoff,
-            singleNightFallback ? fallbackPitch : 1f, fadeRate, dt);
-
-        UpdateChannel(chCricketsSparse, tCricketsSparse * globalGain,
-            singleNightFallback ? Mathf.Min(baseCutoff, fallbackCutoff) : baseCutoff,
-            singleNightFallback ? fallbackPitch : 1f, fadeRate, dt);
-
-        UpdateChannel(chCricketsLush, tCricketsLush * globalGain,
-            singleNightFallback ? Mathf.Min(baseCutoff, fallbackCutoff) : baseCutoff,
-            singleNightFallback ? fallbackPitch : 1f, fadeRate, dt);
+        UpdateChannel(chWindDead, tWindDead * globalGain, windDeadCutoff, fadeRate, dt);
+        UpdateChannel(chBreezeWarm, tBreezeWarm * globalGain, baseCutoff, fadeRate, dt);
+        UpdateChannel(chBirdsLush, tBirdsLush * globalGain, baseCutoff, fadeRate, dt);
+        UpdateChannel(chCricketsLush, tCricketsLush * globalGain, baseCutoff, fadeRate, dt);
     }
 
-    void UpdateChannel(AmbienceChannel ch, float targetVol, float targetCutoff, float targetPitch, float fadeRate, float dt)
+    void UpdateChannel(AmbienceChannel ch, float targetVol, float targetCutoff, float fadeRate, float dt)
     {
         if (ch == null || ch.source == null) return;
 
@@ -562,13 +454,12 @@ public class StoryAmbienceManager : MonoBehaviour
 
         ch.currentVolume = Mathf.MoveTowards(ch.currentVolume, Mathf.Clamp01(targetVol), fadeRate * dt);
         ch.source.volume = ch.currentVolume;
+        ch.source.pitch = 1f;
 
         if (ch.currentVolume > 0.0005f)
         {
             if (!ch.source.isPlaying)
-            {
                 ch.source.Play();
-            }
         }
         else if (ch.source.isPlaying && targetVol <= 0.0001f)
         {
@@ -581,8 +472,5 @@ public class StoryAmbienceManager : MonoBehaviour
             ch.currentCutoff = Mathf.Lerp(ch.currentCutoff, Mathf.Clamp(targetCutoff, 200f, 22000f), lerpT);
             ch.lowPass.cutoffFrequency = ch.currentCutoff;
         }
-
-        ch.currentPitch = Mathf.MoveTowards(ch.currentPitch, Mathf.Clamp(targetPitch, 0.5f, 1.5f), 0.35f * dt);
-        ch.source.pitch = ch.currentPitch;
     }
 }
