@@ -21,12 +21,44 @@ public class DeliveryNPC : MonoBehaviour
     [TextArea(2, 4)] public string alreadyDoneText = "<b>Anne:</b>\n\n— Balkabakları için tekrar çok teşekkür ederim... Kokusu bile kızımın yüzünü güldürecek.";
 
     private Transform playerTransform;
+    private Animator animator;
+    private bool hasIsTalkingParam = false;
+    private int isTalkingParamHash;
     private bool isPlayerNear = false;
     private bool isShowingPrompt = false;
 
     void Start()
     {
         EnsurePlayerReference();
+        CacheAnimator();
+    }
+
+    void CacheAnimator()
+    {
+        animator = GetComponentInChildren<Animator>();
+        hasIsTalkingParam = false;
+        if (animator == null || animator.runtimeAnimatorController == null) return;
+
+        animator.applyRootMotion = false;
+        AnimatorControllerParameter[] parameters = animator.parameters;
+        for (int i = 0; i < parameters.Length; i++)
+        {
+            if (parameters[i].name == "IsTalking" && parameters[i].type == AnimatorControllerParameterType.Bool)
+            {
+                hasIsTalkingParam = true;
+                isTalkingParamHash = Animator.StringToHash("IsTalking");
+                break;
+            }
+        }
+    }
+
+    void SetTalking(bool talking)
+    {
+        if (animator == null) CacheAnimator();
+        if (animator != null && hasIsTalkingParam)
+        {
+            animator.SetBool(isTalkingParamHash, talking);
+        }
     }
 
     void OnDisable()
@@ -169,6 +201,7 @@ public class DeliveryNPC : MonoBehaviour
 
     void StartLines(string[] lines)
     {
-        CozyDialogueUI.Show(lines);
+        SetTalking(true);
+        CozyDialogueUI.Show(lines, onComplete: () => SetTalking(false));
     }
 }

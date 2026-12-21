@@ -44,17 +44,49 @@ public class MotherHouseNPC : MonoBehaviour
     };
 
     private Transform playerTransform;
+    private Animator animator;
+    private bool hasIsTalkingParam = false;
+    private int isTalkingParamHash;
     private bool isPlayerNear = false;
     private bool isShowingPrompt = false;
 
     void Start()
     {
         EnsurePlayerReference();
+        CacheAnimator();
 
         // 4. günde kız iyileştiği için yataktaki hasta halini gizle
         if (sickGirlInBed != null && GameManager.Instance != null && GameManager.Instance.currentDay >= 4)
         {
             sickGirlInBed.SetActive(false);
+        }
+    }
+
+    void CacheAnimator()
+    {
+        animator = GetComponentInChildren<Animator>();
+        hasIsTalkingParam = false;
+        if (animator == null || animator.runtimeAnimatorController == null) return;
+
+        animator.applyRootMotion = false;
+        AnimatorControllerParameter[] parameters = animator.parameters;
+        for (int i = 0; i < parameters.Length; i++)
+        {
+            if (parameters[i].name == "IsTalking" && parameters[i].type == AnimatorControllerParameterType.Bool)
+            {
+                hasIsTalkingParam = true;
+                isTalkingParamHash = Animator.StringToHash("IsTalking");
+                break;
+            }
+        }
+    }
+
+    void SetTalking(bool talking)
+    {
+        if (animator == null) CacheAnimator();
+        if (animator != null && hasIsTalkingParam)
+        {
+            animator.SetBool(isTalkingParamHash, talking);
         }
     }
 
@@ -183,8 +215,10 @@ public class MotherHouseNPC : MonoBehaviour
             chosenLines = worriedLines;
         }
 
+        SetTalking(true);
         CozyDialogueUI.Show(chosenLines, onComplete: () =>
         {
+            SetTalking(false);
             if (deliveringNow && GameManager.Instance != null)
             {
                 if (GameManager.Instance.UseCrop(CropType.Pumpkin, requiredPumpkins))
