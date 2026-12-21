@@ -15,12 +15,27 @@ public class SoilTile : MonoBehaviour
     public Color wetColor = new Color(0.30f, 0.16f, 0.08f);      // Sulanmış toprak
     public Color highlightColor = new Color(0.75f, 0.55f, 0.35f);// Mouse üzerindeyken
 
+    [Header("Tarla Zemin Görselleri (Field 1 / Field 2)")]
+    public GameObject untilledVisual;
+    public GameObject tilledVisual;
+    public Transform cropSpawnPoint;
+    public Color wetTintMultiplier = new Color(0.52f, 0.47f, 0.42f, 1f);
+    [Range(0f, 1f)] public float wetSmoothness = 0.58f;
+    public float hoverBrightnessMultiplier = 1.18f;
+
     [Header("Opsiyonel Vuruş / Etki Partikülleri")]
     public ParticleSystem plowParticles;
     public ParticleSystem plantParticles;
     public ParticleSystem waterParticles;
 
     private Renderer tileRenderer;
+    private Renderer[] untilledRenderers;
+    private Renderer[] tilledRenderers;
+    private MaterialPropertyBlock soilPropBlock;
+
+    private static readonly int BaseColorPropId = Shader.PropertyToID("_BaseColor");
+    private static readonly int LegacyColorPropId = Shader.PropertyToID("_Color");
+    private static readonly int SmoothnessPropId = Shader.PropertyToID("_Smoothness");
 
     private bool isPlowed = false;
     private bool isPlanted = false;
@@ -67,12 +82,76 @@ public class SoilTile : MonoBehaviour
     void Start()
     {
         tileRenderer = GetComponent<Renderer>();
+        CacheSoilVisualRenderers();
+
+        // Tarla karesi oyuncunun yürüyüşünü engellememeli; etkileşim raycast/trigger ile çalışır
+        Collider[] ownCols = GetComponents<Collider>();
+        for (int i = 0; i < ownCols.Length; i++)
+        {
+            if (ownCols[i] != null && !(ownCols[i] is MeshCollider mc && !mc.convex))
+                ownCols[i].isTrigger = true;
+        }
+
+        // Görsel alt objelerde (Field 1 / Field 2) yanlışlıkla collider kalmışsa devre dışı bırak
+        DisableCollidersOnVisual(untilledVisual);
+        DisableCollidersOnVisual(tilledVisual);
 
         EnsurePlayerReference();
 
         LoadStateFromGameManager();
         UpdatePlantVisual();
-        UpdateColor();
+        RefreshVisuals();
+    }
+
+    void CacheSoilVisualRenderers()
+    {
+        if (soilPropBlock == null)
+            soilPropBlock = new MaterialPropertyBlock();
+
+        if (untilledVisual != null && (untilledRenderers == null || untilledRenderers.Length == 0))
+            untilledRenderers = untilledVisual.GetComponentsInChildren<Renderer>(true);
+
+        if (tilledVisual != null && (tilledRenderers == null || tilledRenderers.Length == 0))
+            tilledRenderers = tilledVisual.GetComponentsInChildren<Renderer>(true);
+    }
+
+    bool HasFieldMeshVisuals()
+    {
+        return untilledVisual != null || tilledVisual != null;
+    }
+
+    Vector3 GetCropBasePosition(float fallbackYOffset)
+    {
+        if (cropSpawnPoint != null)
+            return cropSpawnPoint.position;
+        return transform.position + new Vector3(0f, fallbackYOffset, 0f);
+    }
+
+    static void SnapVisualBottomToY(GameObject visualObj, float targetBottomY, float sinkOffset = 0.004f)
+    {
+        if (visualObj == null) return;
+        Renderer[] rends = visualObj.GetComponentsInChildren<Renderer>(true);
+        if (rends == null || rends.Length == 0) return;
+
+        bool hasBounds = false;
+        Bounds combined = default;
+        for (int i = 0; i < rends.Length; i++)
+        {
+            if (rends[i] == null) continue;
+            if (!hasBounds)
+            {
+                combined = rends[i].bounds;
+                hasBounds = true;
+            }
+            else
+            {
+                combined.Encapsulate(rends[i].bounds);
+            }
+        }
+
+        if (!hasBounds) return;
+        float deltaY = (targetBottomY - sinkOffset) - combined.min.y;
+        visualObj.transform.position += new Vector3(0f, deltaY, 0f);
     }
 
     public string GetTileKey()
@@ -166,9 +245,15 @@ public class SoilTile : MonoBehaviour
                 if (customCropModel != null)
                     Destroy(customCropModel);
 
-                Vector3 spawnPos = transform.position + visual.modelOffset;
+                Vector3 spawnPos = cropSpawnPoint != null
+                    ? cropSpawnPoint.position + new Vector3(visual.modelOffset.x, 0f, visual.modelOffset.z)
+                    : transform.position + visual.modelOffset;
                 customCropModel = Instantiate(desiredCustomPrefab, spawnPos, Quaternion.identity);
                 customCropModel.transform.localScale = visual.modelScale == Vector3.zero ? Vector3.one : visual.modelScale;
+                if (cropSpawnPoint != null)
+                {
+                    SnapVisualBottomToY(customCropModel, cropSpawnPoint.position.y);
+                }
                 customCropModel.transform.SetParent(transform, true);
                 DisableCollidersOnVisual(customCropModel);
                 activeCustomPrefab = desiredCustomPrefab;
@@ -213,7 +298,7 @@ public class SoilTile : MonoBehaviour
 
         if (currentPlant == null)
         {
-            Vector3 spawnPosition = transform.position + new Vector3(0f, 0.2f, 0f);
+            Vector3 spawnPosition = GetCropBasePosition(0.2f);
             if (plantPrefab != null)
             {
                 currentPlant = Instantiate(plantPrefab, spawnPosition, Quaternion.identity);
@@ -256,7 +341,7 @@ public class SoilTile : MonoBehaviour
         Color leafColor = new Color(0.34f, 0.58f, 0.22f);
 
         GameObject root = new GameObject("Sprout_" + crop);
-        root.transform.position = transform.position + new Vector3(0f, 0.05f, 0f);
+        root.transform.position = GetCropBasePosition(0.05f);
         root.transform.SetParent(transform, true);
 
         AddSproutPart(root.transform, PrimitiveType.Sphere, new Vector3(0f, 0.06f, 0f), Vector3.zero, new Vector3(0.42f, 0.2f, 0.42f), cropColor);
@@ -541,6 +626,7 @@ public class SoilTile : MonoBehaviour
 
         UpdatePlantVisual();
         SaveStateToGameManager();
+        RefreshVisuals();
         FarmAudioManager.EnsureInstance().PlaySeed();
         PlayOptionalParticles(plantParticles);
 
@@ -749,8 +835,29 @@ public class SoilTile : MonoBehaviour
         }
     }
 
-    void UpdateColor()
+    public void RefreshVisuals()
     {
+        if (HasFieldMeshVisuals())
+        {
+            CacheSoilVisualRenderers();
+
+            if (tileRenderer != null && tileRenderer.enabled)
+                tileRenderer.enabled = false;
+
+            bool showTilled = isPlowed || isPlanted;
+
+            if (untilledVisual != null && untilledVisual.activeSelf == showTilled)
+                untilledVisual.SetActive(!showTilled);
+
+            if (tilledVisual != null && tilledVisual.activeSelf != showTilled)
+                tilledVisual.SetActive(showTilled);
+
+            Renderer[] activeRenderers = showTilled ? tilledRenderers : untilledRenderers;
+            bool applyWet = showTilled && isWatered;
+            ApplySoilPropertyBlock(activeRenderers, applyWet, isHovered);
+            return;
+        }
+
         if (tileRenderer == null) return;
 
         if (isHovered)
@@ -769,5 +876,87 @@ public class SoilTile : MonoBehaviour
         {
             tileRenderer.material.color = dryColor;
         }
+    }
+
+    void ApplySoilPropertyBlock(Renderer[] renderers, bool wet, bool hovered)
+    {
+        if (renderers == null || renderers.Length == 0) return;
+        if (soilPropBlock == null) soilPropBlock = new MaterialPropertyBlock();
+
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            Renderer r = renderers[i];
+            if (r == null) continue;
+
+            Material sharedMat = r.sharedMaterial;
+            Color baseColor = Color.white;
+            bool hasBaseColor = false;
+            bool hasLegacyColor = false;
+            float baseSmoothness = 0.25f;
+            bool hasSmoothness = false;
+
+            if (sharedMat != null)
+            {
+                if (sharedMat.HasProperty(BaseColorPropId))
+                {
+                    baseColor = sharedMat.GetColor(BaseColorPropId);
+                    hasBaseColor = true;
+                }
+                else if (sharedMat.HasProperty(LegacyColorPropId))
+                {
+                    baseColor = sharedMat.GetColor(LegacyColorPropId);
+                    hasLegacyColor = true;
+                }
+
+                if (sharedMat.HasProperty(SmoothnessPropId))
+                {
+                    baseSmoothness = sharedMat.GetFloat(SmoothnessPropId);
+                    hasSmoothness = true;
+                }
+            }
+
+            Color finalColor = baseColor;
+            if (wet)
+            {
+                finalColor = new Color(
+                    baseColor.r * wetTintMultiplier.r,
+                    baseColor.g * wetTintMultiplier.g,
+                    baseColor.b * wetTintMultiplier.b,
+                    baseColor.a
+                );
+            }
+
+            if (hovered)
+            {
+                finalColor = new Color(
+                    Mathf.Clamp01(finalColor.r * hoverBrightnessMultiplier),
+                    Mathf.Clamp01(finalColor.g * hoverBrightnessMultiplier),
+                    Mathf.Clamp01(finalColor.b * hoverBrightnessMultiplier),
+                    finalColor.a
+                );
+            }
+
+            r.GetPropertyBlock(soilPropBlock);
+            if (!wet && !hovered)
+            {
+                soilPropBlock.Clear();
+            }
+            else
+            {
+                if (hasBaseColor)
+                    soilPropBlock.SetColor(BaseColorPropId, finalColor);
+                else if (hasLegacyColor)
+                    soilPropBlock.SetColor(LegacyColorPropId, finalColor);
+
+                if (hasSmoothness)
+                    soilPropBlock.SetFloat(SmoothnessPropId, wet ? wetSmoothness : baseSmoothness);
+            }
+            r.SetPropertyBlock(soilPropBlock);
+        }
+    }
+
+    void UpdateColor()
+    {
+        RefreshVisuals();
     }
 }

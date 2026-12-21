@@ -365,6 +365,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CharacterMovement
   speed: 5
+  stepHeight: 0.15
+  collisionSkin: 0.03
 --- !u!114 &896132418502096924
 MonoBehaviour:
   m_ObjectHideFlags: 0

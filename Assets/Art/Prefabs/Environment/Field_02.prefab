@@ -107,7 +107,7 @@ BoxCollider:
     serializedVersion: 2
     m_Bits: 0
   m_LayerOverridePriority: 0
-  m_IsTrigger: 0
+  m_IsTrigger: 1
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
@@ -126,8 +126,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SoilTile
   plantPrefab: {fileID: 5297591409998367834, guid: 5034ddd700159f947a8bd693afddad3e, type: 3}
+  plantedCrop: 0
   unplowedColor: {r: 0.45, g: 0.38, b: 0.28, a: 1}
   dryColor: {r: 0.55, g: 0.32, b: 0.16, a: 1}
   wetColor: {r: 0.3, g: 0.16, b: 0.08, a: 1}
   highlightColor: {r: 0.75, g: 0.55, b: 0.35, a: 1}
+  plowParticles: {fileID: 0}
+  plantParticles: {fileID: 0}
+  waterParticles: {fileID: 0}
   interactDistance: 3.5

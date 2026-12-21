@@ -988,7 +988,7 @@ public class PlayerToolController : MonoBehaviour
         }
 
         Ray ray = mainCam.ScreenPointToRay(Input.mousePosition);
-        if (Physics.Raycast(ray, out RaycastHit hit, 100f))
+        if (Physics.Raycast(ray, out RaycastHit hit, 100f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide))
         {
             SoilTile tile = hit.collider.GetComponentInParent<SoilTile>();
             if (tile != null)
@@ -1005,7 +1005,7 @@ public class PlayerToolController : MonoBehaviour
             }
 
             // Üstteki başka bir collider'ın arkasında SoilTile veya ClearableWeed varsa ikincil tarama ile yakala
-            RaycastHit[] allHits = Physics.RaycastAll(ray, 100f);
+            RaycastHit[] allHits = Physics.RaycastAll(ray, 100f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
             for (int i = 0; i < allHits.Length; i++)
             {
                 SoilTile fallbackTile = allHits[i].collider.GetComponentInParent<SoilTile>();
