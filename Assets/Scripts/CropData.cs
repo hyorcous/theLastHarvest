@@ -53,6 +53,18 @@ public static class CropUtility
         }
     }
 
+    // Tarladaki filizlerin rengi: türler bir bakışta ayırt edilsin diye birbirinden uzak tonlar
+    public static Color GetSeedColor(CropType type)
+    {
+        switch (type)
+        {
+            case CropType.Pumpkin: return new Color(0.93f, 0.40f, 0.10f, 1f); // Koyu turuncu
+            case CropType.Wheat: return new Color(1.00f, 0.90f, 0.52f, 1f);   // Açık buğday sarısı
+            case CropType.Corn: return new Color(0.52f, 0.80f, 0.22f, 1f);    // Taze yeşil
+            default: return Color.white;
+        }
+    }
+
     public static CropVisualData CreateDefaultVisual(CropType type)
     {
         return new CropVisualData

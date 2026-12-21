@@ -123,6 +123,9 @@ public class SoilTile : MonoBehaviour
         }
     }
 
+    private bool currentPlantIsSprout = false;
+    private CropType sproutCropType = CropType.None;
+
     void UpdatePlantVisual()
     {
         if (!isPlanted)
@@ -181,6 +184,33 @@ public class SoilTile : MonoBehaviour
             activeCustomPrefab = null;
         }
 
+        // Filiz evresinde her ekin kendi renginde görünsün (tohumlar birbirine karışmasın)
+        if (!isMature)
+        {
+            if (currentPlant != null && (!currentPlantIsSprout || sproutCropType != plantedCrop))
+            {
+                Destroy(currentPlant);
+                currentPlant = null;
+            }
+
+            if (currentPlant == null)
+            {
+                currentPlant = BuildColoredSprout(plantedCrop, visual);
+                currentPlantIsSprout = true;
+                sproutCropType = plantedCrop;
+            }
+
+            currentPlant.SetActive(true);
+            return;
+        }
+
+        if (currentPlant != null && currentPlantIsSprout)
+        {
+            Destroy(currentPlant);
+            currentPlant = null;
+        }
+        currentPlantIsSprout = false;
+
         if (currentPlant == null)
         {
             Vector3 spawnPosition = transform.position + new Vector3(0f, 0.2f, 0f);
@@ -216,6 +246,42 @@ public class SoilTile : MonoBehaviour
                     if (r != null) r.material.color = matureColor;
                 }
             }
+        }
+    }
+
+    // Basit filiz: ekin renginde tohum tümseği + yeşil sap ve iki yaprak
+    GameObject BuildColoredSprout(CropType crop, CropVisualData visual)
+    {
+        Color cropColor = CropUtility.GetSeedColor(crop);
+        Color leafColor = new Color(0.34f, 0.58f, 0.22f);
+
+        GameObject root = new GameObject("Sprout_" + crop);
+        root.transform.position = transform.position + new Vector3(0f, 0.05f, 0f);
+        root.transform.SetParent(transform, true);
+
+        AddSproutPart(root.transform, PrimitiveType.Sphere, new Vector3(0f, 0.06f, 0f), Vector3.zero, new Vector3(0.42f, 0.2f, 0.42f), cropColor);
+        AddSproutPart(root.transform, PrimitiveType.Cylinder, new Vector3(0f, 0.2f, 0f), Vector3.zero, new Vector3(0.05f, 0.13f, 0.05f), leafColor);
+        AddSproutPart(root.transform, PrimitiveType.Sphere, new Vector3(0.09f, 0.33f, 0f), new Vector3(0f, 0f, -35f), new Vector3(0.2f, 0.06f, 0.11f), leafColor);
+        AddSproutPart(root.transform, PrimitiveType.Sphere, new Vector3(-0.09f, 0.33f, 0f), new Vector3(0f, 0f, 35f), new Vector3(0.2f, 0.06f, 0.11f), leafColor);
+
+        DisableCollidersOnVisual(root);
+        return root;
+    }
+
+    static void AddSproutPart(Transform parent, PrimitiveType type, Vector3 localPos, Vector3 localEuler, Vector3 localScale, Color color)
+    {
+        GameObject part = GameObject.CreatePrimitive(type);
+        Collider col = part.GetComponent<Collider>();
+        if (col != null) Destroy(col);
+        part.transform.SetParent(parent, false);
+        part.transform.localPosition = localPos;
+        part.transform.localEulerAngles = localEuler;
+        part.transform.localScale = localScale;
+        Renderer r = part.GetComponent<Renderer>();
+        if (r != null)
+        {
+            r.material.color = color;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
     }
 

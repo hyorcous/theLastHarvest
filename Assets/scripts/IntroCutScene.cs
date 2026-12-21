@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
@@ -14,8 +15,22 @@ public class IntroCutscene : MonoBehaviour
 
     public string nextSceneName = "IslandScene";
 
+    [Header("Geçiş Efektleri")]
+    [Tooltip("Kareler arası yumuşak geçiş süresi (sn)")]
+    public float panelCrossfadeSeconds = 0.7f;
+    [Tooltip("Altyazının belirme süresi (sn)")]
+    public float subtitleFadeSeconds = 0.5f;
+    [Tooltip("Sahne açılırken siyahtan aydınlanma süresi (sn)")]
+    public float openingFadeSeconds = 1.2f;
+
     private int currentIndex = 0;
     private bool isTransitioning = false;
+
+    private Image crossfadeImage;
+    private CanvasGroup subtitleGroup;
+    private Color panelBaseColor = Color.white;
+    private Coroutine crossfadeRoutine;
+    private Coroutine subtitleRoutine;
 
     void Start()
     {
@@ -28,7 +43,82 @@ public class IntroCutscene : MonoBehaviour
 
         if (subtitleText != null) subtitleText.font = TMP_FontAsset.CreateFontAsset(CozyMenuTheme.Font);
         CreateControlsHint();
+        SetupFadeHelpers();
         ShowPanel(0);
+        if (panelImage != null) StartCoroutine(OpeningFade());
+    }
+
+    // Önceki kareyi tutan üst görsel (çapraz geçiş) ve altyazı kutusu için CanvasGroup
+    void SetupFadeHelpers()
+    {
+        if (panelImage != null)
+        {
+            panelBaseColor = panelImage.color;
+
+            GameObject fadeObj = new GameObject("PanelCrossfade", typeof(RectTransform));
+            RectTransform fadeRect = (RectTransform)fadeObj.transform;
+            fadeRect.SetParent(panelImage.transform, false);
+            fadeRect.SetAsFirstSibling(); // altyazı kutusu gibi diğer çocukların arkasında kalsın
+            fadeRect.anchorMin = Vector2.zero;
+            fadeRect.anchorMax = Vector2.one;
+            fadeRect.offsetMin = Vector2.zero;
+            fadeRect.offsetMax = Vector2.zero;
+
+            crossfadeImage = fadeObj.AddComponent<Image>();
+            crossfadeImage.preserveAspect = panelImage.preserveAspect;
+            crossfadeImage.raycastTarget = false;
+            crossfadeImage.enabled = false;
+        }
+
+        if (subtitleText != null)
+        {
+            Transform subtitleBox = subtitleText.transform.parent;
+            GameObject target = (subtitleBox != null && subtitleBox != transform) ? subtitleBox.gameObject : subtitleText.gameObject;
+            subtitleGroup = target.GetComponent<CanvasGroup>();
+            if (subtitleGroup == null) subtitleGroup = target.AddComponent<CanvasGroup>();
+            subtitleGroup.blocksRaycasts = false;
+        }
+    }
+
+    IEnumerator OpeningFade()
+    {
+        float duration = Mathf.Max(0.01f, openingFadeSeconds);
+        for (float t = 0f; t < duration; t += Time.unscaledDeltaTime)
+        {
+            float k = Mathf.SmoothStep(0f, 1f, t / duration);
+            panelImage.color = Color.Lerp(Color.black, panelBaseColor, k);
+            yield return null;
+        }
+        panelImage.color = panelBaseColor;
+    }
+
+    IEnumerator CrossfadeFrom(Sprite previous)
+    {
+        crossfadeImage.sprite = previous;
+        crossfadeImage.enabled = true;
+        float duration = Mathf.Max(0.01f, panelCrossfadeSeconds);
+        for (float t = 0f; t < duration; t += Time.unscaledDeltaTime)
+        {
+            float k = Mathf.SmoothStep(0f, 1f, t / duration);
+            crossfadeImage.color = new Color(1f, 1f, 1f, 1f - k);
+            yield return null;
+        }
+        crossfadeImage.enabled = false;
+        crossfadeRoutine = null;
+    }
+
+    IEnumerator FadeInSubtitle(float delay)
+    {
+        subtitleGroup.alpha = 0f;
+        for (float t = 0f; t < delay; t += Time.unscaledDeltaTime) yield return null;
+        float duration = Mathf.Max(0.01f, subtitleFadeSeconds);
+        for (float t = 0f; t < duration; t += Time.unscaledDeltaTime)
+        {
+            subtitleGroup.alpha = Mathf.SmoothStep(0f, 1f, t / duration);
+            yield return null;
+        }
+        subtitleGroup.alpha = 1f;
+        subtitleRoutine = null;
     }
 
     void Update()
@@ -143,7 +233,14 @@ public class IntroCutscene : MonoBehaviour
     {
         if (panelImage != null && index < storyPanels.Length)
         {
+            Sprite previous = panelImage.sprite;
             panelImage.sprite = storyPanels[index];
+
+            if (crossfadeImage != null && previous != null && previous != panelImage.sprite && index > 0)
+            {
+                if (crossfadeRoutine != null) StopCoroutine(crossfadeRoutine);
+                crossfadeRoutine = StartCoroutine(CrossfadeFrom(previous));
+            }
         }
 
         if (subtitleText != null)
@@ -160,6 +257,13 @@ public class IntroCutscene : MonoBehaviour
             Transform subtitleBox = subtitleText.transform.parent;
             if (subtitleBox != null && subtitleBox != transform)
                 subtitleBox.gameObject.SetActive(!string.IsNullOrWhiteSpace(subtitleText.text));
+
+            if (subtitleGroup != null && subtitleGroup.gameObject.activeInHierarchy)
+            {
+                if (subtitleRoutine != null) StopCoroutine(subtitleRoutine);
+                float delay = index == 0 ? openingFadeSeconds * 0.6f : panelCrossfadeSeconds * 0.35f;
+                subtitleRoutine = StartCoroutine(FadeInSubtitle(delay));
+            }
         }
     }
 

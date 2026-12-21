@@ -373,24 +373,24 @@ MonoBehaviour:
   scytheVisual: {fileID: 919132149155446097, guid: 6a1a2af73e5a10b4d8939d036f0e032b, type: 3}
   holsterScytheOnBackWhenUnequipped: 1
   hoeHandOffset:
-    position: {x: 0.02, y: 0.04, z: 0.02}
-    rotation: {x: 0, y: 90, z: 0}
+    position: {x: 0, y: 0.06, z: 0.22}
+    rotation: {x: 90, y: 0, z: 0}
     scale: {x: 0.55, y: 0.55, z: 0.55}
   seedHandOffset:
     position: {x: 0.04, y: -0.06, z: 0.04}
     rotation: {x: 0, y: 0, z: 0}
     scale: {x: 0.35, y: 0.35, z: 0.35}
   wateringCanHandOffset:
-    position: {x: 0.04, y: -0.14, z: 0.08}
-    rotation: {x: 0, y: 90, z: 0}
+    position: {x: 0, y: 0.24, z: 0.15}
+    rotation: {x: 180, y: 0, z: 0}
     scale: {x: 0.55, y: 0.55, z: 0.55}
   scytheHandOffset:
-    position: {x: 0.02, y: 0.04, z: 0.02}
-    rotation: {x: 0, y: 0, z: 0}
+    position: {x: 0, y: 0.06, z: 0.05}
+    rotation: {x: 90, y: 0, z: 180}
     scale: {x: 1.35, y: 1.35, z: 1.35}
   scytheBackOffset:
-    position: {x: 0, y: 0.05, z: -0.18}
-    rotation: {x: 0, y: 180, z: 32}
+    position: {x: 0, y: -0.05, z: -0.2}
+    rotation: {x: 0, y: 180, z: 8}
     scale: {x: 1.35, y: 1.35, z: 1.35}
   targetAnimator: {fileID: 9159329664244198823}
   scytheMaterialOverride: {fileID: 2100000, guid: 0dbb73d7c9e7ca348b4a68b7a3d15368, type: 2}

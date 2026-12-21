@@ -551,7 +551,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WellInteractable
   interactRange: 3
-  holdDuration: 1.5
+  holdDuration: 3
   verticalTolerance: 3.5
   refillClip: {fileID: 0}
   refillVolume: 0.9

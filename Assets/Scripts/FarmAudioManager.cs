@@ -10,6 +10,8 @@ public class FarmAudioManager : MonoBehaviour
     public AudioClip[] seedClips;
     public AudioClip[] waterClips;
     public AudioClip[] harvestClips;
+    [Tooltip("Çapa sesi diğer efektlere göre yüksek kaldığı için ayrı çarpan.")]
+    [Range(0f, 1f)] public float hoeVolume = 0.4f;
 
     [Header("Temizlik ve Tamir Sesleri")]
     public AudioClip[] weedClearClips;
@@ -144,7 +146,7 @@ public class FarmAudioManager : MonoBehaviour
         return false;
     }
 
-    public void PlayHoe() => PlayRandomClip(hoeClips);
+    public void PlayHoe() => PlayRandomClip(hoeClips, hoeVolume);
     public void PlaySeed() => PlayRandomClip(seedClips);
     public void PlayWater() => PlayRandomClip(waterClips);
     public void PlayHarvest() => PlayRandomClip(harvestClips);
@@ -222,7 +224,7 @@ public class FarmAudioManager : MonoBehaviour
         }
     }
 
-    void PlayRandomClip(AudioClip[] clips)
+    void PlayRandomClip(AudioClip[] clips, float volumeScale = 1f)
     {
         if (sfxSource == null || clips == null || clips.Length == 0) return;
 
@@ -254,6 +256,6 @@ public class FarmAudioManager : MonoBehaviour
         if (chosen == null) return;
 
         sfxSource.pitch = Random.Range(minPitch, maxPitch);
-        sfxSource.PlayOneShot(chosen, sfxVolume);
+        sfxSource.PlayOneShot(chosen, sfxVolume * volumeScale);
     }
 }

@@ -46,6 +46,8 @@ public class CozyHUDManager : MonoBehaviour
     private Text dayValueText;
     private Image cropRingFill;
     private Text cropValueText;
+    private Image cropGaugeIcon;
+    private Text cropGaugeLabel;
     private Image waterTrackRing;
     private Image waterRingFill;
     private Text waterValueText;
@@ -687,7 +689,15 @@ public class CozyHUDManager : MonoBehaviour
 
         CreateCircularGauge(rect, "ClockGauge", new Vector2(0f, 0f), gaugeSize, clockIcon, "Saat", new Color(1f, 0.80f, 0.35f, 0.96f), out clockRingFill, out clockValueText);
         CreateCircularGauge(rect, "DayGauge", new Vector2(spacing, 0f), gaugeSize, dayIcon, "Gün", DayRingColor, out dayRingFill, out dayValueText);
-        CreateCircularGauge(rect, "CropGauge", new Vector2(spacing * 2f, 0f), gaugeSize, cropGoalIcon, "Ekin", CropRingColor, out cropRingFill, out cropValueText);
+        CreateCircularGauge(rect, "CropGauge", new Vector2(spacing * 2f, 0f), gaugeSize, cropGoalIcon != null ? cropGoalIcon : seedIcon, "Hasat", CropRingColor, out cropRingFill, out cropValueText);
+        if (cropRingFill != null && cropRingFill.transform.parent != null)
+        {
+            Transform gaugeTr = cropRingFill.transform.parent;
+            Transform iconTr = gaugeTr.Find("Icon");
+            if (iconTr != null) cropGaugeIcon = iconTr.GetComponent<Image>();
+            Transform labelTr = gaugeTr.Find("SubLabel");
+            if (labelTr != null) cropGaugeLabel = labelTr.GetComponent<Text>();
+        }
 
         CreateCircularGauge(rect, "WaterGauge", new Vector2(spacing * 3f, 0f), gaugeSize, waterIcon, "Su", WaterRingColor, out waterRingFill, out waterValueText);
         if (waterRingFill != null && waterRingFill.transform.parent != null)
@@ -1546,42 +1556,46 @@ public class CozyHUDManager : MonoBehaviour
             dayValueText.text = $"G{currentDay}";
         }
 
-        // Halka 3: Hasat / O günkü hedef
-        int displayCount = 0;
-        float fillRatio = 0f;
-
-        if (gm != null)
+        // Halka 3: O günün hasat hedefi (ekin ikonu + "2/3"); hedef yoksa toplam hasat
+        if (gm != null && gm.TryGetCropGoal(out CropType goalCrop, out int goalRequired))
         {
-            if (currentDay == 2 && !gm.hasDeliveredPumpkins)
+            int have = gm.GetCropCount(goalCrop);
+            Color goalColor = CropUtility.GetDefaultMatureColor(goalCrop);
+            if (cropRingFill != null)
             {
-                displayCount = gm.GetCropCount(CropType.Pumpkin);
-                fillRatio = Mathf.Clamp01(displayCount / 3f);
+                cropRingFill.fillAmount = Mathf.Clamp01((float)have / goalRequired);
+                cropRingFill.color = have >= goalRequired ? CropRingColor : goalColor;
             }
-            else if (currentDay == 3 && !gm.hasResolvedFlourArgument)
+            if (cropValueText != null)
             {
-                displayCount = gm.GetCropCount(CropType.Wheat);
-                fillRatio = Mathf.Clamp01(displayCount / 3f);
+                cropValueText.fontSize = 18;
+                cropValueText.text = $"{Mathf.Min(have, goalRequired)}/{goalRequired}";
             }
-            else if (currentDay == 4 && !gm.hasStartedCarnival)
+            if (cropGaugeLabel != null) cropGaugeLabel.text = gm.GetCropDisplayName(goalCrop);
+            if (cropGaugeIcon != null)
             {
-                displayCount = gm.GetCropCount(CropType.Corn);
-                fillRatio = Mathf.Clamp01(displayCount / 3f);
-            }
-            else
-            {
-                displayCount = gm.harvestedCrops;
-                fillRatio = Mathf.Clamp01(displayCount / 3f);
+                Sprite icon = GetCropIcon(goalCrop);
+                if (icon != null) cropGaugeIcon.sprite = icon;
             }
         }
-
-        if (cropRingFill != null)
+        else
         {
-            cropRingFill.fillAmount = fillRatio;
-            cropRingFill.color = CropRingColor;
-        }
-        if (cropValueText != null)
-        {
-            cropValueText.text = displayCount.ToString();
+            if (cropRingFill != null)
+            {
+                cropRingFill.fillAmount = 0f;
+                cropRingFill.color = CropRingColor;
+            }
+            if (cropValueText != null)
+            {
+                cropValueText.fontSize = 20;
+                cropValueText.text = (gm != null ? gm.harvestedCrops : 0).ToString();
+            }
+            if (cropGaugeLabel != null) cropGaugeLabel.text = "Hasat";
+            if (cropGaugeIcon != null)
+            {
+                Sprite icon = cropGoalIcon != null ? cropGoalIcon : seedIcon;
+                if (icon != null) cropGaugeIcon.sprite = icon;
+            }
         }
 
         // Halka 4: Su seviyesi (yumuşak Radial360 dolum + 0'da uyarı tonu)

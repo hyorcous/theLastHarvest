@@ -17,7 +17,9 @@ public class PlayerToolController : MonoBehaviour
     private const float DefaultTargetHeightOffset = 1.2f;
     private const float DefaultFieldOfView = 40f;
     private const float DefaultYaw = 0f;
-    private const float DefaultPitch = 35f;
+    private const float DefaultPitch = 22f; // Playtest: biraz daha alçaktan, ufka yakın bakış
+    private const float MinPitch = 8f;
+    private const float MaxPitch = 60f;
 
     private static bool hasReferenceProfile = false;
     private static float sharedCameraDistance = DefaultCameraDistance;
@@ -463,6 +465,14 @@ public class PlayerToolController : MonoBehaviour
         if (hasSpeedParam) playerAnimator.SetFloat(speedParamHash, 0f);
     }
 
+    // Kuyu gibi dış etkileşimler aynı "Pull" animasyonunu kendi hızında oynatabilsin
+    public void SetPullAnimationSpeed(float multiplier)
+    {
+        if (playerAnimator == null || playerAnimator.runtimeAnimatorController == null)
+            CachePlayerAnimator();
+        SetPullSpeedMultiplier(multiplier);
+    }
+
     void SetPullSpeedMultiplier(float multiplier)
     {
         if (playerAnimator == null || playerAnimator.runtimeAnimatorController == null) return;
@@ -904,7 +914,7 @@ public class PlayerToolController : MonoBehaviour
         {
             yaw += Input.GetAxis("Mouse X") * mouseSensitivity;
             pitch -= Input.GetAxis("Mouse Y") * mouseSensitivity;
-            pitch = Mathf.Clamp(pitch, 15f, 65f);
+            pitch = Mathf.Clamp(pitch, MinPitch, MaxPitch);
 
             sharedYaw = yaw;
             sharedPitch = pitch;
@@ -1272,6 +1282,13 @@ public class PlayerToolController : MonoBehaviour
             GameManager.Instance.AddCrop(cropType, 1);
             harvestedCrops = GameManager.Instance.harvestedCrops;
             cropName = GameManager.Instance.GetCropDisplayName(cropType);
+            int seedBack = GameManager.Instance.seedsPerHarvest;
+            if (seedBack > 0)
+            {
+                GameManager.Instance.AddSeeds(cropType, seedBack);
+                ShowNotification($"+1 {cropName} Hasat Edildi!  (+{seedBack} tohum)");
+                return;
+            }
         }
         else
         {

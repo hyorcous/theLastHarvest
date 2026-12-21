@@ -4,7 +4,9 @@ public class WellInteractable : MonoBehaviour
 {
     [Header("Kuyu Basılı Tutma & Etkileşim Ayarları")]
     public float interactRange = 3f;
-    public float holdDuration = 1.5f;
+    public float holdDuration = 3f;
+    [Tooltip("Kuyudan su çekerken 'Pull' animasyonunun hız çarpanı (Pull durumu 5.5x hızda; 0.3 ≈ sakin kova çekme).")]
+    [Range(0.1f, 1f)] public float pullAnimationSpeed = 0.3f;
     public float verticalTolerance = 3.5f;
 
     [Header("Opsiyonel Ses & Efekt")]
@@ -131,6 +133,7 @@ public class WellInteractable : MonoBehaviour
     {
         if (PlayerToolController.Instance != null)
         {
+            PlayerToolController.Instance.SetPullAnimationSpeed(pulling ? pullAnimationSpeed : 1f);
             PlayerToolController.Instance.SetPullingAnimation(pulling);
         }
 

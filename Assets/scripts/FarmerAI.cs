@@ -23,6 +23,10 @@ public class FarmerAI : MonoBehaviour
     public Transform wanderCenter;
     public float wanderRadius = 9f;
     public float walkSpeed = 1.6f;
+    [Tooltip("Yürüme animasyonunun 1x hızda, ölçek 1 iken ayak kaydırmadan karşıladığı hız (m/sn). Mixamo yürüyüşü ≈ 0.78 (ölçüldü).")]
+    public float walkAnimSpeedAtScale1 = 0.78f;
+    [Tooltip("Animasyon en fazla bu kadar hızlandırılır; yürüme hızı da buna göre sınırlanır (ayaklar kaymasın).")]
+    public float maxWalkAnimSpeedup = 1.3f;
     public float minWaitTime = 3f;
     public float maxWaitTime = 7f;
     public float turnSpeed = 6f;
@@ -109,11 +113,23 @@ public class FarmerAI : MonoBehaviour
         }
     }
 
+    float NaturalWalkSpeed()
+    {
+        float scale = animator != null ? Mathf.Abs(animator.transform.lossyScale.y) : 1f;
+        return Mathf.Max(0.1f, walkAnimSpeedAtScale1 * Mathf.Max(0.1f, scale));
+    }
+
+    // Ayak kaymasını önlemek için yürüme hızı animasyonun taşıyabileceğiyle sınırlı
+    float EffectiveWalkSpeed()
+    {
+        return Mathf.Max(0.1f, Mathf.Min(walkSpeed, NaturalWalkSpeed() * maxWalkAnimSpeedup));
+    }
+
     void ConfigureAgentDefaults()
     {
         if (agent == null) return;
 
-        agent.speed = Mathf.Max(0.1f, walkSpeed);
+        agent.speed = EffectiveWalkSpeed();
         agent.angularSpeed = Mathf.Max(120f, turnSpeed * 45f);
         agent.stoppingDistance = Mathf.Max(agent.stoppingDistance, 0.3f);
     }
@@ -365,7 +381,7 @@ public class FarmerAI : MonoBehaviour
             return;
         }
 
-        agent.speed = Mathf.Max(0.1f, walkSpeed);
+        agent.speed = EffectiveWalkSpeed();
         travelTimer += Time.deltaTime;
 
         float velocitySqr = agent.velocity.sqrMagnitude;
@@ -533,5 +549,8 @@ public class FarmerAI : MonoBehaviour
 
         if (hasSpeedParam)
             animator.SetFloat(speedParamHash, speed);
+
+        // Adım temposunu gerçek hıza eşitle (yerde kayma olmasın); konuşma/bekleme normal hızda
+        animator.speed = isWalking && !isTalking ? Mathf.Clamp(speed / NaturalWalkSpeed(), 0.6f, maxWalkAnimSpeedup) : 1f;
     }
 }
