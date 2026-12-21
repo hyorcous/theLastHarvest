@@ -130,6 +130,7 @@ public class GameManager : MonoBehaviour
             InitializeInventory(false);
             FarmAudioManager.EnsureInstance();
             WorldProgressionManager.EnsureInstance();
+            StoryAmbienceManager.EnsureInstance();
 
             SceneManager.sceneLoaded -= OnSceneLoaded;
             SceneManager.sceneLoaded += OnSceneLoaded;

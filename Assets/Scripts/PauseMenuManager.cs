@@ -6,6 +6,7 @@ public class PauseMenuManager : MonoBehaviour
 {
     public static PauseMenuManager Instance { get; private set; }
     public static bool isPaused { get; set; } = false;
+    public static event System.Action<float> OnMasterVolumeChanged;
 
     public const string PrefMasterVolume = "Settings_MasterVolume";
     public const string PrefMouseSensitivity = "Settings_MouseSensitivity";
@@ -54,6 +55,7 @@ public class PauseMenuManager : MonoBehaviour
     {
         Instance = null;
         isPaused = false;
+        OnMasterVolumeChanged = null;
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -144,6 +146,7 @@ public class PauseMenuManager : MonoBehaviour
         AudioListener.volume = masterVolume;
         Screen.fullScreen = isFullscreen;
         PlayerToolController.SetSharedMouseSensitivity(mouseSensitivity);
+        OnMasterVolumeChanged?.Invoke(masterVolume);
     }
 
     bool CanOpenPauseMenu()
@@ -482,6 +485,7 @@ public class PauseMenuManager : MonoBehaviour
         masterVolume = Mathf.Clamp01(value);
         AudioListener.volume = masterVolume;
         PlayerPrefs.SetFloat(PrefMasterVolume, masterVolume);
+        OnMasterVolumeChanged?.Invoke(masterVolume);
         RefreshSettingsTexts();
     }
 

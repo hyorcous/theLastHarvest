@@ -17,6 +17,9 @@ public class RepairableObject : MonoBehaviour
     public float interactRange = 3.0f;
 
     private Transform playerTransform;
+    private Collider[] cachedColliders;
+    private Bounds cachedFallbackBounds;
+    private bool hasFallbackBounds = false;
     private bool isRepaired = false;
     private float holdTimer = 0f;
     private bool isShowingPrompt = false;
@@ -37,6 +40,7 @@ public class RepairableObject : MonoBehaviour
     void Start()
     {
         EnsurePlayerReference();
+        CacheInteractionBounds();
 
         if (repairedVisual != null)
         {
@@ -45,6 +49,56 @@ public class RepairableObject : MonoBehaviour
 
         isRepaired = GameManager.Instance != null && GameManager.Instance.IsObjectRepaired(GetResolvedID());
         ApplyVisualState(isRepaired);
+    }
+
+    void CacheInteractionBounds()
+    {
+        cachedColliders = GetComponentsInChildren<Collider>(true);
+        hasFallbackBounds = false;
+
+        Renderer[] rends = GetComponentsInChildren<Renderer>(true);
+        for (int i = 0; i < rends.Length; i++)
+        {
+            if (rends[i] == null) continue;
+            if (!hasFallbackBounds)
+            {
+                cachedFallbackBounds = rends[i].bounds;
+                hasFallbackBounds = true;
+            }
+            else
+            {
+                cachedFallbackBounds.Encapsulate(rends[i].bounds);
+            }
+        }
+    }
+
+    float GetDistanceToPlayer(Vector3 playerPos)
+    {
+        float bestDist = float.MaxValue;
+
+        if (cachedColliders != null && cachedColliders.Length > 0)
+        {
+            for (int i = 0; i < cachedColliders.Length; i++)
+            {
+                Collider col = cachedColliders[i];
+                if (col == null || !col.enabled || !col.gameObject.activeInHierarchy) continue;
+
+                Vector3 closest = col.bounds.ClosestPoint(playerPos);
+                float d = Vector3.Distance(closest, playerPos);
+                if (d < bestDist) bestDist = d;
+            }
+        }
+
+        if (bestDist < float.MaxValue)
+            return bestDist;
+
+        if (hasFallbackBounds)
+        {
+            Vector3 closest = cachedFallbackBounds.ClosestPoint(playerPos);
+            return Vector3.Distance(closest, playerPos);
+        }
+
+        return Vector3.Distance(transform.position, playerPos);
     }
 
     void OnDisable()
@@ -79,7 +133,11 @@ public class RepairableObject : MonoBehaviour
         bool isSleeping = SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping;
         return PauseMenuManager.isPaused ||
                NPCDialogue.isDialogueActive ||
+               CozyDialogueUI.IsOpen ||
                PlayerToolController.isInventoryOpen ||
+               FlowerBloomCinematic.isCinematicActive ||
+               EndingManager.isEndingActive ||
+               SceneFader.IsFading ||
                isSleeping ||
                Time.timeScale <= 0f;
     }
@@ -115,7 +173,7 @@ public class RepairableObject : MonoBehaviour
             return;
         }
 
-        float dist = Vector3.Distance(transform.position, playerTransform.position);
+        float dist = GetDistanceToPlayer(playerTransform.position);
         if (dist > interactRange)
         {
             holdTimer = 0f;
