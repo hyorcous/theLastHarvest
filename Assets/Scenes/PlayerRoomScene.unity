@@ -751,10 +751,25 @@ MonoBehaviour:
   plantTrigger: Plant
   waterTrigger: Water
   pullBool: IsPulling
+  pullSpeedParam: PullSpeed
   pullCompleteTrigger: HarvestPull
+  cutWeedTrigger: CutWeed
   fallbackPickupTrigger: Pickup
   farmTurnSpeed: 14
+  hoeTiming:
+    actionDuration: 1.7436
+    impactNormalizedTime: 0.45
+  plantTiming:
+    actionDuration: 5.3333
+    impactNormalizedTime: 0.45
+  waterTiming:
+    actionDuration: 4.1481
+    impactNormalizedTime: 0.45
+  scytheTiming:
+    actionDuration: 3.8519
+    impactNormalizedTime: 0.42
   harvestPullDuration: 0.85
+  pullBaseDuration: 0.85
 --- !u!1 &1872632497
 GameObject:
   m_ObjectHideFlags: 0
