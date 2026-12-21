@@ -427,7 +427,7 @@ public class PauseMenuManager : MonoBehaviour
         AddControlRow(panel, 0, 4, "Tohum değiştir", "Q");
 
         AddControlRow(panel, 1, 0, "Konuş, kullan\n(kuyu ve tamirde basılı tut)", "E");
-        AddControlRow(panel, 1, 1, "Envanter", "I", "Tab");
+        AddControlRow(panel, 1, 1, "Envanter  /  Görev günlüğü", "I", "J");
         AddControlRow(panel, 1, 2, "Görevi göster / gizle", "H");
         AddControlRow(panel, 1, 3, "Konuşmayı ilerlet", "Boşluk");
         AddControlRow(panel, 1, 4, "Duraklat / geri dön", "Esc");

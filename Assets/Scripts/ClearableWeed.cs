@@ -36,6 +36,7 @@ public class ClearableWeed : MonoBehaviour
     void Start()
     {
         EnsurePlayerReference();
+        QuestJournal.RegisterWeed(GetResolvedID());
 
         if (GameManager.Instance != null && GameManager.Instance.IsWeedCleared(GetResolvedID()))
         {

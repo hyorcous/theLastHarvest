@@ -1783,7 +1783,16 @@ public class CozyHUDManager : MonoBehaviour
             : "Çiftlikle ilgilen ve kasabayı keşfet.";
 
         string singleLine = obj.Replace("\r\n", " — ").Replace("\n", " — ");
-        objectiveText.text = $"•  {singleLine}   [H]";
+
+        // Aktif yan görevler ana görevin altında kısa satırlar olarak
+        string sideLines = "";
+        foreach (QuestJournal.SideQuest q in QuestJournal.GetSideQuests())
+        {
+            if (!q.unlocked || q.done) continue;
+            sideLines += $"\n<size=18><color=#E6DDCBF2>    ·  {q.shortTitle}  {q.progress}/{q.target}</color></size>";
+        }
+        string hint = sideLines.Length > 0 ? "   [H]  ·  Günlük [J]" : "   [H]";
+        objectiveText.text = $"•  {singleLine}{hint}{sideLines}";
 
         // Görev değişince veya sayaç ilerleyince satır kısa süre altın renginde parlar
         if (lastObjective != singleLine)
@@ -1795,7 +1804,8 @@ public class CozyHUDManager : MonoBehaviour
         objectiveText.color = Color.Lerp(ObjectiveTextColor, CozyMenuTheme.AccentColor, objectiveFlash);
         objectiveRoot.transform.localScale = Vector3.one * (1f + 0.08f * objectiveFlash * objectiveFlash);
 
-        ((RectTransform)objectiveRoot.transform).sizeDelta = new Vector2(objectiveText.preferredWidth + 32f, 42f);
+        float height = Mathf.Max(42f, objectiveText.preferredHeight + 16f);
+        ((RectTransform)objectiveRoot.transform).sizeDelta = new Vector2(objectiveText.preferredWidth + 32f, height);
     }
 
     void UpdateNotificationFade()

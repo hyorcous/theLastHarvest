@@ -42,7 +42,7 @@ public class InventoryUI : MonoBehaviour
 
     void LateUpdate()
     {
-        bool visible = PlayerToolController.isInventoryOpen && !PauseMenuManager.isPaused && !NPCDialogue.isDialogueActive;
+        bool visible = PlayerToolController.isInventoryOpen && !QuestJournalUI.ShowJournal && !PauseMenuManager.isPaused && !NPCDialogue.isDialogueActive;
         if (visible) Refresh();
         CozyMenuTheme.UpdateScreen(screen, visible);
     }

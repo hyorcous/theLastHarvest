@@ -877,11 +877,31 @@ public class PlayerToolController : MonoBehaviour
             return;
         }
 
-        // [I] veya [Tab] ile Envanter panelini aç/kapa
+        // [J] ile Görev Günlüğünü aç/kapa (envanterle aynı menü durumunu paylaşır)
+        if (Input.GetKeyDown(KeyCode.J))
+        {
+            CancelActiveFarmAction();
+            CancelHarvestPull();
+            QuestJournalUI.Toggle();
+            if (isInventoryOpen)
+            {
+                Cursor.visible = true;
+                Cursor.lockState = CursorLockMode.None;
+            }
+            return;
+        }
+
+        // [I] veya [Tab] ile Envanter panelini aç/kapa (günlük açıksa envantere geç)
         if (Input.GetKeyDown(KeyCode.I) || Input.GetKeyDown(KeyCode.Tab))
         {
             CancelActiveFarmAction();
             CancelHarvestPull();
+            if (isInventoryOpen && QuestJournalUI.ShowJournal)
+            {
+                QuestJournalUI.ShowJournal = false;
+                return;
+            }
+            QuestJournalUI.ShowJournal = false;
             isInventoryOpen = !isInventoryOpen;
             if (isInventoryOpen)
             {

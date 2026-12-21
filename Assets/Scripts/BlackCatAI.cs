@@ -179,6 +179,10 @@ public class BlackCatAI : MonoBehaviour
 
     void HandleInspectStarted()
     {
+        // Yan görev: kediyle arkadaşlık (günde bir kez ilerler, satırlar dostluğa göre değişir)
+        string[] lines = QuestJournal.OnCatPetted();
+        if (lines != null && inspectable != null) inspectable.inspectLines = lines;
+
         EnsurePlayerReference();
         StopAgentCleanly();
 
