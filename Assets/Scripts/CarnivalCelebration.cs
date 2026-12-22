@@ -4,7 +4,7 @@ using UnityEngine.AI;
 using UnityEngine.SceneManagement;
 
 // Mısırlar teslim edilince (hasStartedCarnival) karnaval alanında kutlama başlar:
-// konfeti, ampul dizileri, sıcak ışıklar ve kasabalıların alanda toplanması.
+// müzik, konfeti, ampul dizileri, sıcak ışıklar ve kasabalıların alanda toplanması.
 // Sahne dosyalarına dokunmaz; kayıttan dönünce de doğru hâliyle kurulur.
 public class CarnivalCelebration : MonoBehaviour
 {
@@ -40,7 +40,8 @@ public class CarnivalCelebration : MonoBehaviour
     private readonly List<ParticleSystem> cannons = new List<ParticleSystem>();
     private readonly List<Light> lights = new List<Light>();
     private readonly List<Guest> guests = new List<Guest>();
-    private float nextBurst;
+    private CarnivalMusic music;
+    private int lastPhrase = -1;
     private bool firstCheck = true;
 
     // NavMeshAgent'ı olmayan kasabalıları (fırıncı ve komşusu) alana yürütür
@@ -84,7 +85,11 @@ public class CarnivalCelebration : MonoBehaviour
             IsActive = active;
             // İlk karede zaten başlamışsa kayıttan dönülmüştür: herkes yerinde olsun
             if (active) Begin(instant: firstCheck);
-            else if (visuals != null) visuals.gameObject.SetActive(false);
+            else
+            {
+                if (visuals != null) visuals.gameObject.SetActive(false);
+                if (music != null) music.End();
+            }
         }
         firstCheck = false;
         if (!active) return;
@@ -92,10 +97,13 @@ public class CarnivalCelebration : MonoBehaviour
         UpdateLights(gm.timeOfDay);
         UpdateGuests();
 
-        if (Time.time >= nextBurst)
+        // Konfeti müziğin 4 ölçülük bölümlerinin başında patlar (müzik yoksa aynı aralıkla)
+        float beatTime = music.LoopTime >= 0f ? music.LoopTime : Time.time;
+        int phrase = Mathf.FloorToInt(beatTime / CarnivalMusic.PhraseSeconds);
+        if (phrase != lastPhrase)
         {
-            nextBurst = Time.time + Random.Range(7f, 11f);
-            foreach (ParticleSystem cannon in cannons) cannon.Emit(22);
+            if (lastPhrase >= 0) foreach (ParticleSystem cannon in cannons) cannon.Emit(35);
+            lastPhrase = phrase;
         }
     }
 
@@ -108,7 +116,10 @@ public class CarnivalCelebration : MonoBehaviour
         {
             foreach (ParticleSystem cannon in cannons) cannon.Emit(110);
         }
-        nextBurst = Time.time + 2.5f;
+
+        if (music == null) music = gameObject.AddComponent<CarnivalMusic>();
+        lastPhrase = -1; // ilk bölüm zaten açılış patlamasıyla başlıyor
+        music.Begin(Center);
 
         GatherVillagers(instant);
     }
