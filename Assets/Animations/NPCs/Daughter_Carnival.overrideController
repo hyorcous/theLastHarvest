@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!221 &22100000
+AnimatorOverrideController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Daughter_Carnival
+  m_Controller: {fileID: 9100000, guid: 619ae42cf2563e7429fe8e930a5649f6, type: 2}
+  m_Clips:
+  - m_OriginalClip: {fileID: -203655887218126122, guid: 33e5577ad33d48f42b2210575a6e73b0, type: 3}
+    m_OverrideClip: {fileID: 0}
+  - m_OriginalClip: {fileID: -203655887218126122, guid: 3950db3a8275bf64fb72a9223d5614f8, type: 3}
+    m_OverrideClip: {fileID: 0}
+  - m_OriginalClip: {fileID: -203655887218126122, guid: 39f8b710aead6b443bdbc8b8448bf9b4, type: 3}
+    m_OverrideClip: {fileID: -203655887218126122, guid: 63e2bd0276ee9bc469d7292b69f1ad2b, type: 3}
+  - m_OriginalClip: {fileID: -203655887218126122, guid: 90c3de42490407d4f8cd44fc54328d58, type: 3}
+    m_OverrideClip: {fileID: 0}

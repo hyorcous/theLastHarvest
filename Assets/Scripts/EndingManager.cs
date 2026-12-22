@@ -65,6 +65,7 @@ public class EndingManager : MonoBehaviour
     private GameObject returnButtonObj;
     private CanvasGroup returnButtonGroup;
 
+    private CurtainCall curtainCall;
     private Coroutine activeEndingCoroutine;
     private bool isReturningToMenu = false;
 
@@ -189,6 +190,8 @@ public class EndingManager : MonoBehaviour
         returnButtonGroup.interactable = false;
         returnButtonGroup.blocksRaycasts = false;
 
+        if (skipHintText != null) skipHintText.gameObject.SetActive(false);
+
         // 1. Ekranı sıcak koyu siyaha karart
         float safeFadeIn = Mathf.Max(0.2f, fadeToBlackDuration);
         float elapsed = 0f;
@@ -203,7 +206,30 @@ public class EndingManager : MonoBehaviour
 
         yield return WaitUnscaled(0.35f);
 
-        // 2. Kapanış Metinleri (Fade-In / Hold / Fade-Out, Space veya Sol Tık ile geçilebilir)
+        // 2. Karnaval biter bitmez karakterlerin selamlaması
+        curtainCall = CurtainCall.Begin(endingRoot.transform);
+        returnButtonObj.SetActive(true);
+        returnButtonGroup.alpha = 1f;
+        returnButtonGroup.interactable = true;
+        returnButtonGroup.blocksRaycasts = true;
+        returnButtonObj.transform.SetAsLastSibling();
+        if (skipHintText != null)
+        {
+            skipHintText.text = "[Boşluk] Geç";
+            skipHintText.gameObject.SetActive(true);
+            skipHintText.transform.SetAsLastSibling();
+        }
+        while (!curtainCall.IsDone)
+        {
+            if (isReturningToMenu) yield break;
+            if (Input.GetKeyDown(KeyCode.Space)) curtainCall.Skip();
+            yield return null;
+        }
+        yield return curtainCall.FadeOut(0.8f);
+        Destroy(curtainCall.gameObject);
+        curtainCall = null;
+
+        // 3. Kapanış Metinleri (Fade-In / Hold / Fade-Out, Space veya Sol Tık ile geçilebilir)
         if (endingLines != null && endingLines.Length > 0)
         {
             if (skipHintText != null)
@@ -270,7 +296,7 @@ public class EndingManager : MonoBehaviour
 
         if (isReturningToMenu) yield break;
 
-        // 3. Jenerik Akışı (THE LAST HARVEST + Credit Lines yukarı kayar)
+        // 4. Jenerik Akışı (THE LAST HARVEST + Credit Lines yukarı kayar)
         PrepareCreditsContent();
         creditsContainer.SetActive(true);
         creditsGroup.alpha = 1f;
@@ -280,12 +306,6 @@ public class EndingManager : MonoBehaviour
             skipHintText.text = "[Boşluk Basılı Tut] Hızlandır";
             skipHintText.gameObject.SetActive(true);
         }
-
-        // Sağ altta "Ana Menüye Dön" butonunu yumuşakça göster
-        returnButtonObj.SetActive(true);
-        returnButtonGroup.alpha = 0f;
-        returnButtonGroup.interactable = true;
-        returnButtonGroup.blocksRaycasts = true;
 
         float viewportHeight = 1080f;
         Canvas.ForceUpdateCanvases();
@@ -297,16 +317,9 @@ public class EndingManager : MonoBehaviour
         float currentY = startY;
         creditsScrollRect.anchoredPosition = new Vector2(0f, currentY);
 
-        float buttonFadeElapsed = 0f;
         while (currentY < endY)
         {
             if (isReturningToMenu) yield break;
-
-            if (buttonFadeElapsed < 1.2f)
-            {
-                buttonFadeElapsed += Time.unscaledDeltaTime;
-                returnButtonGroup.alpha = Mathf.Clamp01(buttonFadeElapsed / 1.2f);
-            }
 
             float speedMult = Input.GetKey(KeyCode.Space) ? Mathf.Max(1f, creditsFastMultiplier) : 1f;
             currentY += Time.unscaledDeltaTime * Mathf.Max(20f, creditsScrollSpeed) * speedMult;
@@ -316,7 +329,7 @@ public class EndingManager : MonoBehaviour
 
         yield return WaitUnscaled(0.8f);
 
-        // 4. Jenerik bitiminde Ana Menüye temiz dönüş
+        // 5. Jenerik bitiminde Ana Menüye temiz dönüş
         ReturnToMainMenu();
     }
 
@@ -368,6 +381,12 @@ public class EndingManager : MonoBehaviour
 
     void HideAllInactive()
     {
+        if (curtainCall != null)
+        {
+            Destroy(curtainCall.gameObject);
+            curtainCall = null;
+        }
+
         if (rootCanvasGroup != null)
         {
             rootCanvasGroup.alpha = 0f;
