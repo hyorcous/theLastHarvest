@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -5,15 +6,39 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public class IslandNightLightingController : MonoBehaviour
 {
+    private class ManagedStandaloneLamp
+    {
+        public Light light;
+        public float originalIntensity;
+        public float currentIntensity;
+        public bool initialized;
+        public readonly List<EmissiveTarget> emissiveTargets = new List<EmissiveTarget>();
+    }
+
+    private struct EmissiveTarget
+    {
+        public Renderer renderer;
+        public Color originalEmissionColor;
+    }
+
     public static IslandNightLightingController Instance { get; private set; }
 
     private static readonly List<NightLightNode> registeredNodes = new List<NightLightNode>();
+    private static readonly int EmissionColorPropId = Shader.PropertyToID("_EmissionColor");
 
     [Header("Gün / Gece Açılma-Kapanma Saatleri (0..24)")]
     [Range(0f, 24f)] public float duskStartHour = 18.0f;  // 18:00 yanmaya başlar
     [Range(0f, 24f)] public float duskFullHour = 20.0f;   // 20:00 tam parlaklık
-    [Range(0f, 24f)] public float dawnStartHour = 5.5f;   // 05:30 sönmeye başlar
-    [Range(0f, 24f)] public float dawnOffHour = 7.5f;     // 07:30 tamamen kapalı
+    [Range(0f, 24f)] public float dawnStartHour = 5.0f;   // 05:00 sönmeye başlar
+    [Range(0f, 24f)] public float dawnOffHour = 6.0f;     // 06:00 tamamen kapalı
+
+    [Header("Kesin Gündüz Kapalı Aralığı & Yumuşak Geçiş")]
+    [Tooltip("Açıkken gündoğumu-günbatımı aralığında (06:00-18:00) tüm yapay lambalar kesin olarak kapalı kalır (sahnedeki eski 07:30 ayarını geçersiz kılar).")]
+    [SerializeField] private bool enforceStrictDaytimeCutoff = true;
+    [Range(0f, 12f)] [SerializeField] private float strictDayStartHour = 6.0f;
+    [Range(12f, 24f)] [SerializeField] private float strictDayEndHour = 18.0f;
+    [Tooltip("Akşam/gece geçişinde lambaların hedef şiddete yumuşak çıkış hızı (Mathf.Lerp).")]
+    [Min(0.1f)] [SerializeField] private float transitionLerpSpeed = 2.5f;
 
     [Header("Hikâye İlerleme Uyumu")]
     public bool useStoryDayProgression = true;
@@ -26,6 +51,14 @@ public class IslandNightLightingController : MonoBehaviour
     [SerializeField] private float currentNightFactor = 0f;
     [SerializeField] private int currentActiveDay = 1;
     [SerializeField] private int managedNodeCount = 0;
+    [SerializeField] private int managedStandaloneLampCount = 0;
+    [SerializeField] private int disabledModelLessLightCount = 0;
+
+    private readonly List<ManagedStandaloneLamp> standaloneLamps = new List<ManagedStandaloneLamp>();
+    private readonly List<Light> modelLessLights = new List<Light>();
+    private readonly Dictionary<Light, float> cachedOriginalIntensities = new Dictionary<Light, float>();
+    private MaterialPropertyBlock sharedPropBlock;
+    private bool hasInitializedFactor = false;
 
     public float CurrentNightFactor => currentNightFactor;
 
@@ -48,15 +81,147 @@ public class IslandNightLightingController : MonoBehaviour
             registeredNodes.Remove(node);
     }
 
+    public static bool IsProceduralGlowProxy(Renderer r)
+    {
+        if (r == null) return false;
+
+        string n = r.gameObject.name;
+        if (n.IndexOf("LanternGlow", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            n.IndexOf("BulbGlow", StringComparison.OrdinalIgnoreCase) >= 0)
+        {
+            return true;
+        }
+
+        Material mat = r.sharedMaterial;
+        if (mat != null && mat.name.IndexOf("M_NightLanternGlow", StringComparison.OrdinalIgnoreCase) >= 0)
+        {
+            MeshFilter mf = r.GetComponent<MeshFilter>();
+            if (mf != null && mf.sharedMesh != null && mf.sharedMesh.name == "Sphere")
+                return true;
+        }
+
+        return false;
+    }
+
+    public static bool IsLampNamedTransform(Transform t)
+    {
+        if (t == null) return false;
+        string n = t.name;
+        return n.IndexOf("lamp", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               n.IndexOf("lamba", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               n.IndexOf("lantern", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               n.IndexOf("fener", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               n.IndexOf("bulb", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               n.IndexOf("torch", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               n.IndexOf("candle", StringComparison.OrdinalIgnoreCase) >= 0;
+    }
+
+    static bool IsRealModelRenderer(Renderer r, bool requireActiveInHierarchy)
+    {
+        if (r == null || !r.enabled)
+            return false;
+
+        if (requireActiveInHierarchy)
+        {
+            if (!r.gameObject.activeInHierarchy)
+                return false;
+        }
+        else if (!r.gameObject.activeSelf)
+        {
+            return false;
+        }
+
+        if (!(r is MeshRenderer) && !(r is SkinnedMeshRenderer))
+            return false;
+
+        if (IsProceduralGlowProxy(r))
+            return false;
+
+        return true;
+    }
+
+    static bool HasRealModelOnOrDirectChildren(Transform root, bool requireActiveInHierarchy, Transform excludeChild = null)
+    {
+        if (root == null) return false;
+
+        Renderer rootRenderer = root.GetComponent<Renderer>();
+        if (IsRealModelRenderer(rootRenderer, requireActiveInHierarchy))
+            return true;
+
+        // Devasa sahne klasörlerinde (ör. "--- Lighting") ilgisiz kardeşleri yanlışlıkla model sayma
+        if (root.childCount > 16)
+            return false;
+
+        for (int i = 0; i < root.childCount; i++)
+        {
+            Transform child = root.GetChild(i);
+            if (child == null || child == excludeChild) continue;
+
+            Renderer childRenderer = child.GetComponent<Renderer>();
+            if (IsRealModelRenderer(childRenderer, requireActiveInHierarchy))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Bir Point/Spot ışığın aynı objede, alt objelerinde, üst objesinde veya kardeş objelerinde
+    /// gerçek bir fiziksel model (MeshRenderer / SkinnedMeshRenderer) bulunup bulunmadığını kontrol eder.
+    /// Havada tek başına duran veya yalnızca prosedürel glow küresi taşıyan ışıklar false döner.
+    /// </summary>
+    public static bool HasAttachedPhysicalModel(Light light, NightLightNode owningNode = null)
+    {
+        if (light == null || light.type == LightType.Directional)
+            return false;
+
+        Transform lightTransform = light.transform;
+        bool requireActiveInHierarchy = light.gameObject.activeInHierarchy;
+
+        // 1. Aynı obje üzerinde gerçek bir model var mı?
+        if (IsRealModelRenderer(lightTransform.GetComponent<Renderer>(), requireActiveInHierarchy))
+            return true;
+
+        // 2. Işığın kendi alt objelerinde gerçek bir model var mı?
+        Renderer[] ownChildren = lightTransform.GetComponentsInChildren<Renderer>(!requireActiveInHierarchy);
+        for (int i = 0; i < ownChildren.Length; i++)
+        {
+            if (IsRealModelRenderer(ownChildren[i], requireActiveInHierarchy))
+                return true;
+        }
+
+        // 3. Üst obje veya kardeş objelerde gerçek bir model var mı?
+        Transform parent = lightTransform.parent;
+        if (parent != null)
+        {
+            if (HasRealModelOnOrDirectChildren(parent, requireActiveInHierarchy, lightTransform))
+                return true;
+
+            // 4. Lamp.prefab gibi "Lamp -> NightLightRig (NightLightNode) -> StreetPointLight" 2 seviyeli hiyerarşi
+            bool parentIsLightRig = owningNode != null
+                ? (parent == owningNode.transform)
+                : (parent.GetComponent<NightLightNode>() != null);
+
+            if (parentIsLightRig && parent.parent != null)
+            {
+                if (HasRealModelOnOrDirectChildren(parent.parent, requireActiveInHierarchy, parent))
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
     void OnEnable()
     {
         Instance = this;
+        hasInitializedFactor = false;
         RefreshNodeList();
 
         WorldProgressionManager.OnDayAtmosphereApplied -= HandleDayApplied;
         WorldProgressionManager.OnDayAtmosphereApplied += HandleDayApplied;
 
-        ApplyAllNow();
+        ApplyAllNow(snapImmediate: true);
     }
 
     void OnDisable()
@@ -70,11 +235,14 @@ public class IslandNightLightingController : MonoBehaviour
         editorPreviewNight = Mathf.Clamp01(editorPreviewNight);
         duskFullHour = Mathf.Max(duskStartHour + 0.1f, duskFullHour);
         dawnOffHour = Mathf.Max(dawnStartHour + 0.1f, dawnOffHour);
+        strictDayStartHour = Mathf.Clamp(strictDayStartHour, 0f, 12f);
+        strictDayEndHour = Mathf.Clamp(strictDayEndHour, 12f, 24f);
+        transitionLerpSpeed = Mathf.Max(0.1f, transitionLerpSpeed);
 
         if (!Application.isPlaying && gameObject.scene.IsValid() && gameObject.scene.isLoaded)
         {
             RefreshNodeList();
-            ApplyAllNow();
+            ApplyAllNow(snapImmediate: true);
 #if UNITY_EDITOR
             UnityEditor.SceneView.RepaintAll();
 #endif
@@ -84,7 +252,8 @@ public class IslandNightLightingController : MonoBehaviour
     void HandleDayApplied(int day)
     {
         currentActiveDay = Mathf.Clamp(day, 1, 4);
-        ApplyAllNow();
+        RefreshNodeList();
+        ApplyAllNow(snapImmediate: true);
 #if UNITY_EDITOR
         if (!Application.isPlaying)
             UnityEditor.SceneView.RepaintAll();
@@ -93,33 +262,114 @@ public class IslandNightLightingController : MonoBehaviour
 
     void Update()
     {
-        ApplyAllNow();
+        if (!Application.isPlaying)
+            return;
+
+        ApplyAllNow(snapImmediate: false);
     }
 
     public void RefreshNodeList()
     {
         registeredNodes.Clear();
-        NightLightNode[] found = FindObjectsByType<NightLightNode>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-        for (int i = 0; i < found.Length; i++)
+        standaloneLamps.Clear();
+        modelLessLights.Clear();
+
+        HashSet<Light> nodeOwnedLights = new HashSet<Light>();
+        int validNodes = 0;
+        int modelLessCount = 0;
+
+        NightLightNode[] foundNodes = FindObjectsByType<NightLightNode>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        for (int i = 0; i < foundNodes.Length; i++)
         {
-            if (found[i] != null && found[i].gameObject.scene == gameObject.scene)
-                registeredNodes.Add(found[i]);
+            NightLightNode node = foundNodes[i];
+            if (node == null || node.gameObject.scene != gameObject.scene) continue;
+
+            node.EnsureReferences();
+            registeredNodes.Add(node);
+
+            if (node.targetLight != null && node.targetLight.type != LightType.Directional)
+            {
+                nodeOwnedLights.Add(node.targetLight);
+            }
+
+            if (node.HasValidPhysicalModel())
+                validNodes++;
+            else
+                modelLessCount++;
         }
-        managedNodeCount = registeredNodes.Count;
+
+        // NightLightNode bileşeni olmayan tüm Point / Spot ışıkları da tarayıp model kontrolünden geçir
+        Light[] sceneLights = FindObjectsByType<Light>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        for (int i = 0; i < sceneLights.Length; i++)
+        {
+            Light l = sceneLights[i];
+            if (l == null || l.gameObject.scene != gameObject.scene) continue;
+            if (l.type == LightType.Directional) continue;
+            if (l.type != LightType.Point && l.type != LightType.Spot) continue;
+            if (nodeOwnedLights.Contains(l)) continue;
+
+            if (!HasAttachedPhysicalModel(l, null))
+            {
+                modelLessLights.Add(l);
+                modelLessCount++;
+                continue;
+            }
+
+            if (!cachedOriginalIntensities.TryGetValue(l, out float origIntensity))
+            {
+                origIntensity = l.intensity;
+                cachedOriginalIntensities[l] = origIntensity;
+            }
+
+            ManagedStandaloneLamp entry = new ManagedStandaloneLamp
+            {
+                light = l,
+                originalIntensity = origIntensity,
+                currentIntensity = 0f,
+                initialized = false
+            };
+            CollectStandaloneEmissives(l, entry.emissiveTargets);
+            standaloneLamps.Add(entry);
+        }
+
+        managedNodeCount = validNodes;
+        managedStandaloneLampCount = standaloneLamps.Count;
+        disabledModelLessLightCount = modelLessCount;
     }
 
-    public void ApplyAllNow()
+    public void ApplyNodeNow(NightLightNode node, bool snapImmediate = false)
+    {
+        if (node == null || node.gameObject.scene != gameObject.scene) return;
+        float t = Application.isPlaying ? Time.time : 0f;
+        float dt = Application.isPlaying ? Mathf.Min(Time.deltaTime, 0.05f) : 0f;
+        node.ApplyNightFactor(currentNightFactor, currentActiveDay, useStoryDayProgression, t, dt, snapImmediate);
+    }
+
+    public void ApplyAllNow(bool snapImmediate = false)
     {
         currentActiveDay = ResolveActiveDay();
-        currentNightFactor = Application.isPlaying
+        float targetFactor = Application.isPlaying
             ? EvaluateNightFactorForHour(ResolveCurrentHour())
             : Mathf.Clamp01(editorPreviewNight);
 
-        if (registeredNodes.Count == 0)
-            RefreshNodeList();
+        float dt = Application.isPlaying ? Mathf.Min(Time.deltaTime, 0.05f) : 0f;
+
+        if (snapImmediate || !Application.isPlaying || !hasInitializedFactor)
+        {
+            currentNightFactor = targetFactor;
+            hasInitializedFactor = true;
+        }
+        else
+        {
+            float lerpT = Mathf.Clamp01(Mathf.Max(0.1f, transitionLerpSpeed) * dt);
+            currentNightFactor = Mathf.Lerp(currentNightFactor, targetFactor, lerpT);
+            if (targetFactor <= 0.0001f && currentNightFactor < 0.002f)
+                currentNightFactor = 0f;
+        }
 
         float t = Application.isPlaying ? Time.time : 0f;
-        int validCount = 0;
+        int validNodeCount = 0;
+        int modelLessCount = 0;
 
         for (int i = registeredNodes.Count - 1; i >= 0; i--)
         {
@@ -131,30 +381,180 @@ public class IslandNightLightingController : MonoBehaviour
             }
             if (node.gameObject.scene != gameObject.scene) continue;
 
-            node.ApplyNightFactor(currentNightFactor, currentActiveDay, useStoryDayProgression, t);
-            validCount++;
+            if (node.HasValidPhysicalModel())
+            {
+                node.ApplyNightFactor(currentNightFactor, currentActiveDay, useStoryDayProgression, t, dt, snapImmediate);
+                validNodeCount++;
+            }
+            else
+            {
+                node.ForceOff(hideGlowProxies: true);
+                modelLessCount++;
+            }
         }
 
-        managedNodeCount = validCount;
+        // Fiziksel modele bağlı (NightLightNode kullanmayan) lambalar ve modelsiz ışıklar yalnızca çalışma anında yönetilir
+        // (Edit Mode'da standalone ışıkların sahnede kayıtlı orijinal intensity değerini sıfırlamamak için)
+        if (Application.isPlaying)
+        {
+            for (int i = standaloneLamps.Count - 1; i >= 0; i--)
+            {
+                ManagedStandaloneLamp entry = standaloneLamps[i];
+                if (entry == null || entry.light == null)
+                {
+                    standaloneLamps.RemoveAt(i);
+                    continue;
+                }
+                if (entry.light.gameObject.scene != gameObject.scene) continue;
+
+                ApplyStandaloneLamp(entry, currentNightFactor, dt, snapImmediate);
+            }
+
+            // Modelsiz/havada duran tüm Point & Spot ışıkları çalışma anında kesin olarak kapalı tut
+            for (int i = modelLessLights.Count - 1; i >= 0; i--)
+            {
+                Light orphan = modelLessLights[i];
+                if (orphan == null)
+                {
+                    modelLessLights.RemoveAt(i);
+                    continue;
+                }
+                if (orphan.gameObject.scene != gameObject.scene) continue;
+
+                orphan.intensity = 0f;
+                if (orphan.enabled) orphan.enabled = false;
+                modelLessCount++;
+            }
+        }
+        else
+        {
+            modelLessCount += modelLessLights.Count;
+        }
+
+        managedNodeCount = validNodeCount;
+        managedStandaloneLampCount = standaloneLamps.Count;
+        disabledModelLessLightCount = modelLessCount;
+    }
+
+    void ApplyStandaloneLamp(ManagedStandaloneLamp entry, float factor, float dt, bool snapImmediate)
+    {
+        float targetIntensity = factor <= 0.001f ? 0f : (entry.originalIntensity * factor);
+
+        if (snapImmediate || !Application.isPlaying || !entry.initialized)
+        {
+            entry.currentIntensity = targetIntensity;
+            entry.initialized = true;
+        }
+        else
+        {
+            float lerpT = Mathf.Clamp01(Mathf.Max(0.1f, transitionLerpSpeed) * dt);
+            entry.currentIntensity = Mathf.Lerp(entry.currentIntensity, targetIntensity, lerpT);
+            if (factor <= 0.001f && entry.currentIntensity < 0.01f)
+                entry.currentIntensity = 0f;
+        }
+
+        bool isOff = factor <= 0.001f && entry.currentIntensity <= 0.001f;
+        if (isOff)
+        {
+            entry.light.intensity = 0f;
+            if (entry.light.enabled) entry.light.enabled = false;
+        }
+        else
+        {
+            if (!entry.light.enabled) entry.light.enabled = true;
+            entry.light.intensity = entry.currentIntensity;
+        }
+
+        if (entry.emissiveTargets.Count > 0)
+        {
+            if (sharedPropBlock == null) sharedPropBlock = new MaterialPropertyBlock();
+            float emFactor = isOff
+                ? 0f
+                : (entry.originalIntensity > 0.001f ? Mathf.Clamp01(entry.currentIntensity / entry.originalIntensity) : factor);
+
+            for (int i = 0; i < entry.emissiveTargets.Count; i++)
+            {
+                EmissiveTarget target = entry.emissiveTargets[i];
+                if (target.renderer == null) continue;
+
+                Color emCol = isOff ? Color.black : (target.originalEmissionColor * emFactor);
+                target.renderer.GetPropertyBlock(sharedPropBlock);
+                sharedPropBlock.SetColor(EmissionColorPropId, emCol);
+                target.renderer.SetPropertyBlock(sharedPropBlock);
+            }
+        }
+    }
+
+    static void CollectStandaloneEmissives(Light light, List<EmissiveTarget> results)
+    {
+        results.Clear();
+        if (light == null) return;
+
+        HashSet<Renderer> visited = new HashSet<Renderer>();
+        TryAddEmissiveRenderer(light.GetComponent<Renderer>(), visited, results);
+
+        Transform parent = light.transform.parent;
+        if (parent != null && IsLampNamedTransform(parent))
+        {
+            TryAddEmissiveRenderer(parent.GetComponent<Renderer>(), visited, results);
+            if (parent.childCount <= 16)
+            {
+                for (int i = 0; i < parent.childCount; i++)
+                {
+                    Transform sibling = parent.GetChild(i);
+                    if (sibling == null || sibling == light.transform) continue;
+                    TryAddEmissiveRenderer(sibling.GetComponent<Renderer>(), visited, results);
+                }
+            }
+        }
+    }
+
+    static void TryAddEmissiveRenderer(Renderer r, HashSet<Renderer> visited, List<EmissiveTarget> results)
+    {
+        if (r == null || !visited.Add(r)) return;
+        Material mat = r.sharedMaterial;
+        if (mat == null || !mat.HasProperty(EmissionColorPropId)) return;
+
+        Color baseEmission = mat.GetColor(EmissionColorPropId);
+        if (baseEmission.maxColorComponent <= 0.001f) return;
+
+        results.Add(new EmissiveTarget
+        {
+            renderer = r,
+            originalEmissionColor = baseEmission
+        });
     }
 
     public float EvaluateNightFactorForHour(float hour)
     {
         float h = Mathf.Repeat(hour, 24f);
 
-        // Tam gece: 20:00 -> 05:30
-        if (h >= duskFullHour || h <= dawnStartHour)
+        float effectiveDawnOff = enforceStrictDaytimeCutoff
+            ? Mathf.Min(dawnOffHour, strictDayStartHour)
+            : dawnOffHour;
+        float effectiveDawnStart = Mathf.Min(dawnStartHour, Mathf.Max(0f, effectiveDawnOff - 0.75f));
+
+        float effectiveDuskStart = enforceStrictDaytimeCutoff
+            ? Mathf.Max(duskStartHour, strictDayEndHour)
+            : duskStartHour;
+        float effectiveDuskFull = Mathf.Max(duskFullHour, effectiveDuskStart + 0.5f);
+
+        // Kesin gündüz: gündoğumu (06:00) -> günbatımı (18:00) arası tüm yapay lambalar kapalı
+        if (h >= effectiveDawnOff && h <= effectiveDuskStart)
+            return 0f;
+
+        // Tam gece: 20:00 -> 05:15
+        if (h >= effectiveDuskFull || h <= effectiveDawnStart)
             return 1f;
 
         // Akşam alacakaranlık geçişi: 18:00 -> 20:00 (0 -> 1)
-        if (h > duskStartHour && h < duskFullHour)
-            return Mathf.SmoothStep(0f, 1f, (h - duskStartHour) / Mathf.Max(0.01f, duskFullHour - duskStartHour));
+        if (h > effectiveDuskStart && h < effectiveDuskFull)
+            return Mathf.SmoothStep(0f, 1f, (h - effectiveDuskStart) / Mathf.Max(0.01f, effectiveDuskFull - effectiveDuskStart));
 
-        // Sabah gün doğumu geçişi: 05:30 -> 07:30 (1 -> 0)
-        if (h > dawnStartHour && h < dawnOffHour)
-            return 1f - Mathf.SmoothStep(0f, 1f, (h - dawnStartHour) / Mathf.Max(0.01f, dawnOffHour - dawnStartHour));
+        // Sabah şafak sönüşü: 05:15 -> 06:00 (1 -> 0)
+        if (h > effectiveDawnStart && h < effectiveDawnOff)
+            return 1f - Mathf.SmoothStep(0f, 1f, (h - effectiveDawnStart) / Mathf.Max(0.01f, effectiveDawnOff - effectiveDawnStart));
 
-        // Gündüz: 07:30 -> 18:00
         return 0f;
     }
 
@@ -193,7 +593,7 @@ public class IslandNightLightingController : MonoBehaviour
     public void PreviewNight()
     {
         editorPreviewNight = 1f;
-        ApplyAllNow();
+        ApplyAllNow(snapImmediate: true);
 #if UNITY_EDITOR
         UnityEditor.SceneView.RepaintAll();
 #endif
@@ -203,7 +603,7 @@ public class IslandNightLightingController : MonoBehaviour
     public void PreviewDusk()
     {
         editorPreviewNight = 0.5f;
-        ApplyAllNow();
+        ApplyAllNow(snapImmediate: true);
 #if UNITY_EDITOR
         UnityEditor.SceneView.RepaintAll();
 #endif
@@ -213,7 +613,7 @@ public class IslandNightLightingController : MonoBehaviour
     public void PreviewDay()
     {
         editorPreviewNight = 0f;
-        ApplyAllNow();
+        ApplyAllNow(snapImmediate: true);
 #if UNITY_EDITOR
         UnityEditor.SceneView.RepaintAll();
 #endif
@@ -223,6 +623,6 @@ public class IslandNightLightingController : MonoBehaviour
     public void EditorRefreshNodes()
     {
         RefreshNodeList();
-        ApplyAllNow();
+        ApplyAllNow(snapImmediate: true);
     }
 }
