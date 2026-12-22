@@ -31,6 +31,10 @@ public class CarnivalFamily : MonoBehaviour
     private const float GirlWalkAnimSpeed = 1.3f;
     private const float TalkDistance = 6f;
 
+    private const float HopPeriod = 0.62f;
+    private const float HopDuration = 0.42f;
+    private const float HopHeight = 0.22f;
+
     private Transform visuals;
     private Transform mother;
     private Transform girl;
@@ -40,6 +44,7 @@ public class CarnivalFamily : MonoBehaviour
 
     private int nextPoint = 1;
     private float girlPause;
+    private float hopTime;
     private float motherTimer = 4f;
     private bool motherTalking;
     private string motherState = "";
@@ -128,6 +133,25 @@ public class CarnivalFamily : MonoBehaviour
         bool talkingToPlayer = NPCDialogue.isDialogueActive && PlayerWithin(TalkDistance);
         UpdateMother(talkingToPlayer);
         UpdateGirl(talkingToPlayer);
+        UpdateGirlHop();
+    }
+
+    // Karnaval başlayınca kız durduğu yerde sevinçle zıplar
+    void UpdateGirlHop()
+    {
+        if (girl == null) return;
+        float height = 0f;
+        if (CarnivalCelebration.IsActive && girlState == "HappyIdle")
+        {
+            hopTime += Time.deltaTime;
+            float phase = Mathf.Repeat(hopTime, HopPeriod) / HopDuration;
+            if (phase < 1f) height = HopHeight * 4f * phase * (1f - phase);
+        }
+        else hopTime = 0f;
+
+        Vector3 p = girl.position;
+        p.y = GroundY + height;
+        girl.position = p;
     }
 
     void UpdateMother(bool talkingToPlayer)
@@ -193,6 +217,7 @@ public class CarnivalFamily : MonoBehaviour
 
         Play(girlAnimator, ref girlState, "Walk");
         Face(girl, target, 7f);
+        target.y = girl.position.y;
         girl.position = Vector3.MoveTowards(girl.position, target, GirlSpeed * Time.deltaTime);
     }
 

@@ -111,14 +111,42 @@ public class TownVillagerAI : MonoBehaviour
 
     void Awake()
     {
+        agent = GetComponent<NavMeshAgent>();
+        animator = GetComponentInChildren<Animator>();
+        AlignRootToVisual();
+
         homePosition = transform.position;
         lastPosition = transform.position;
 
-        agent = GetComponent<NavMeshAgent>();
-        animator = GetComponentInChildren<Animator>();
         cachedRenderers = GetComponentsInChildren<Renderer>(true);
         cachedColliders = GetComponentsInChildren<Collider>(true);
         NPCInteractionProximity.NormalizeTriggerColliders(transform, interactRange);
+    }
+
+    // Sahnede model, NavMesh'te yürüyen kökten metrelerce uzağa yerleştirilmiş olabiliyor; bu durumda
+    // köylü duvarların içinden geçer. Görünen yer korunur, kök modelin altına taşınır.
+    void AlignRootToVisual()
+    {
+        if (animator == null || animator.transform == transform) return;
+
+        Transform visual = animator.transform;
+        Vector3 offset = visual.position - transform.position;
+        offset.y = 0f;
+        if (offset.magnitude < 0.3f) return;
+
+        bool agentWasEnabled = agent != null && agent.enabled;
+        if (agentWasEnabled) agent.enabled = false;
+
+        Vector3 target = transform.position + offset;
+        if (NavMesh.SamplePosition(target, out NavMeshHit hit, 4f, NavMesh.AllAreas))
+        {
+            target.x = hit.position.x;
+            target.z = hit.position.z;
+        }
+        transform.position = target;
+        visual.position = new Vector3(target.x, visual.position.y, target.z);
+
+        if (agentWasEnabled) agent.enabled = true;
     }
 
     void OnValidate()
@@ -707,6 +735,31 @@ public class TownVillagerAI : MonoBehaviour
         }
 
         return false;
+    }
+
+    // Köylüyü verilen noktaya çağırır; vardıktan sonra oranın çevresinde dolaşır (karnaval kutlaması)
+    public void GatherAt(Vector3 position, float radius, bool instant)
+    {
+        homePosition = position;
+        wanderRadius = radius;
+        waypoints = null;
+
+        if (!IsAgentReadyOnNavMesh() || currentState == VillagerState.Talking) return;
+        if (!NavMesh.SamplePosition(position, out NavMeshHit hit, 2f, NavMesh.AllAreas)) return;
+
+        if (instant)
+        {
+            agent.Warp(hit.position);
+            return;
+        }
+
+        agent.isStopped = false;
+        if (agent.SetDestination(hit.position))
+        {
+            currentState = VillagerState.Moving;
+            travelTimer = 0f;
+            stuckTimer = 0f;
+        }
     }
 
     bool HasValidWaypoints()

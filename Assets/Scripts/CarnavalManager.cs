@@ -45,6 +45,7 @@ public class CarnivalManager : MonoBehaviour
     private bool isShowingPrompt = false;
     private bool showEndingScreen = false;
     private int celebrationOpenedFrame = -1;
+    private float celebrationPanelDelay = 0f; // panel açılmadan önce kutlamayı izleme süresi
     private CanvasGroup celebrationScreen;
     private bool isCurrentlyVisible = true;
 
@@ -65,6 +66,7 @@ public class CarnivalManager : MonoBehaviour
     public void HideCelebrationScreen()
     {
         showEndingScreen = false;
+        celebrationPanelDelay = 0f;
     }
 
     void Awake()
@@ -132,6 +134,17 @@ public class CarnivalManager : MonoBehaviour
 
     void Update()
     {
+        if (celebrationPanelDelay > 0f)
+        {
+            HidePrompt();
+            celebrationPanelDelay -= Time.deltaTime;
+            if (celebrationPanelDelay > 0f) return;
+
+            celebrationOpenedFrame = Time.frameCount;
+            showEndingScreen = true;
+            return;
+        }
+
         if (showEndingScreen)
         {
             HidePrompt();
@@ -264,8 +277,7 @@ public class CarnivalManager : MonoBehaviour
                 {
                     GameManager.Instance.hasStartedCarnival = true;
                     UpdateCelebrationEffects();
-                    celebrationOpenedFrame = Time.frameCount;
-                    showEndingScreen = true;
+                    celebrationPanelDelay = CarnivalCelebration.ShowDuration;
                     NPCDialogue.isDialogueActive = true;
                 }
             }
