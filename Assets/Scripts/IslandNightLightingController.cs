@@ -307,6 +307,8 @@ public class IslandNightLightingController : MonoBehaviour
             if (l.type == LightType.Directional) continue;
             if (l.type != LightType.Point && l.type != LightType.Spot) continue;
             if (nodeOwnedLights.Contains(l)) continue;
+            // Karnaval alanının ışıklarını CarnivalCelebration kendisi yönetir
+            if (l.GetComponentInParent<CarnivalCelebration>(true) != null) continue;
 
             if (!HasAttachedPhysicalModel(l, null))
             {
