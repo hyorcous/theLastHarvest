@@ -5,10 +5,15 @@ using UnityEngine.SceneManagement;
 public class FootstepDetector : MonoBehaviour
 {
     [Header("Adım Ayarları")]
-    [Tooltip("Bir adım sesinin tetiklenmesi için kat edilmesi gereken yatay mesafe (metre)")]
+    [Tooltip("Yürüme animasyonu bulunamazsa kullanılır: bir adım sesi için kat edilen yatay mesafe (metre)")]
     public float stepDistance = 1.6f;
     public float rayOriginHeight = 0.35f;
     public float rayDistance = 1.2f;
+
+    [Header("Animasyonla Eşleme (yürüme döngüsünün 0..1 anı)")]
+    public string walkStateName = "Walking";
+    [Range(0f, 1f)] public float leftFootPhase = 0.25f;
+    [Range(0f, 1f)] public float rightFootPhase = 0.75f;
 
     [Header("Test / Hata Ayıklama")]
     public bool debugLogSurface = false;
@@ -18,6 +23,9 @@ public class FootstepDetector : MonoBehaviour
     private CharacterController characterController;
     private Rigidbody rb;
     private int playerLayer = -1;
+    private Animator animator;
+    private float lastWalkTime = -1f;
+    private float lastMovedAt = -1f;
 
     private static readonly string[] DirtKeywords = { "dirt", "soil", "mud", "farm", "sand", "toprak", "tarla" };
     private static readonly string[] StoneKeywords = { "stone", "rock", "cobble", "brick", "pave", "road", "path", "tas", "taş", "yol", "kaldirim", "kaldırım" };
@@ -41,6 +49,35 @@ public class FootstepDetector : MonoBehaviour
     {
         lastPosition = transform.position;
         distanceAccumulated = 0f;
+        lastWalkTime = -1f;
+    }
+
+    // Ses, ayağın yere bastığı anda çalsın. Animator yürüme durumunda değilse false döner.
+    bool TryAnimatedStep(out bool stepNow)
+    {
+        stepNow = false;
+        if (animator == null || !animator.isActiveAndEnabled) animator = GetComponentInChildren<Animator>();
+        if (animator == null || animator.runtimeAnimatorController == null) return false;
+
+        AnimatorStateInfo state = animator.GetCurrentAnimatorStateInfo(0);
+        if (!state.IsName(walkStateName))
+        {
+            // Yürümeye geçiş sürerken gelen durumu izle
+            if (!animator.IsInTransition(0)) { lastWalkTime = -1f; return false; }
+            state = animator.GetNextAnimatorStateInfo(0);
+            if (!state.IsName(walkStateName)) { lastWalkTime = -1f; return false; }
+        }
+
+        float now = state.normalizedTime;
+        if (lastWalkTime >= 0f && now > lastWalkTime)
+            stepNow = PassedPhase(lastWalkTime, now, leftFootPhase) || PassedPhase(lastWalkTime, now, rightFootPhase);
+        lastWalkTime = now;
+        return true;
+    }
+
+    static bool PassedPhase(float from, float to, float phase)
+    {
+        return Mathf.Floor(to - phase) > Mathf.Floor(from - phase);
     }
 
     void Update()
@@ -73,6 +110,16 @@ public class FootstepDetector : MonoBehaviour
         }
 
         float horizontalDistance = new Vector2(delta.x, delta.z).magnitude;
+        if (horizontalDistance >= 0.0005f) lastMovedAt = Time.time;
+
+        if (TryAnimatedStep(out bool stepNow))
+        {
+            distanceAccumulated = 0f;
+            // Duvara dayanıp yerinde yürürken ses çıkmasın
+            if (stepNow && Time.time - lastMovedAt < 0.1f) TriggerFootstep();
+            return;
+        }
+
         if (horizontalDistance < 0.0005f) return;
 
         distanceAccumulated += horizontalDistance;
@@ -177,6 +224,22 @@ public class FootstepDetector : MonoBehaviour
             {
                 sourceInfo = $"SoilTile ({soilTile.gameObject.name})";
                 return FootstepSurface.Dirt;
+            }
+
+            // Hikâyeyle yeşeren zemin: patika ve kuru yerler toprak, yeşermiş yerler çimen, üstündeki parke taş
+            FarmGroundStoryProgression storyGround = hit.collider.GetComponent<FarmGroundStoryProgression>();
+            if (storyGround != null)
+            {
+                if (StoryGroundSurface.IsPaved(hit.point))
+                {
+                    sourceInfo = $"Parke taşı ({hitObj.name})";
+                    return FootstepSurface.Stone;
+                }
+                if (StoryGroundSurface.TryGet(storyGround, hit.point, out FootstepSurface groundSurface))
+                {
+                    sourceInfo = $"Hikâye zemini ({hitObj.name})";
+                    return groundSurface;
+                }
             }
 
             // 3. Öncelik: Unity Terrain -> baskın TerrainLayer adına göre

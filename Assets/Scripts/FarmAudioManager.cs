@@ -21,7 +21,7 @@ public class FarmAudioManager : MonoBehaviour
     public AudioClip flowerBloomClip;
     public AudioClip questCompleteClip;
 
-    [Header("Adım Sesleri (Yüzeye Göre Varyasyon Destekler)")]
+    [Header("Adım Sesleri (Resources/Audio/Footsteps/step_* varsa onlar kullanılır)")]
     public AudioClip[] grassFootstepClips;
     public AudioClip[] dirtFootstepClips;
     public AudioClip[] stoneFootstepClips;
@@ -34,6 +34,7 @@ public class FarmAudioManager : MonoBehaviour
     public float maxPitch = 1.08f;
 
     private AudioSource sfxSource;
+    private AudioSource footstepSource; // ayrı kaynak: adımın perdesi çalmakta olan diğer efektleri bozmasın
     private readonly Dictionary<FootstepSurface, AudioClip> lastPlayedFootstep = new Dictionary<FootstepSurface, AudioClip>();
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -97,6 +98,24 @@ public class FarmAudioManager : MonoBehaviour
         sfxSource.playOnAwake = false;
         sfxSource.loop = false;
         sfxSource.spatialBlend = 0f;
+
+        footstepSource = gameObject.AddComponent<AudioSource>();
+        footstepSource.playOnAwake = false;
+        footstepSource.loop = false;
+        footstepSource.spatialBlend = 0f;
+    }
+
+    // Başındaki sessizlik kırpılmış, ses düzeyleri eşitlenmiş adımlar (ayağın bastığı ana denk gelsin)
+    static void LoadFootstepSet(ref AudioClip[] clips, string surfaceName)
+    {
+        List<AudioClip> loaded = new List<AudioClip>();
+        for (int i = 1; i <= 8; i++)
+        {
+            AudioClip clip = Resources.Load<AudioClip>($"Audio/Footsteps/step_{surfaceName}_{i}");
+            if (clip == null) break;
+            loaded.Add(clip);
+        }
+        if (loaded.Count > 0) clips = loaded.ToArray();
     }
 
     void LoadFallbackClipsFromResources()
@@ -118,6 +137,11 @@ public class FarmAudioManager : MonoBehaviour
         {
             questCompleteClip = Resources.Load<AudioClip>("Audio/quest_complete");
         }
+
+        LoadFootstepSet(ref grassFootstepClips, "grass");
+        LoadFootstepSet(ref dirtFootstepClips, "dirt");
+        LoadFootstepSet(ref stoneFootstepClips, "stone");
+        LoadFootstepSet(ref woodFootstepClips, "wood");
 
         LoadFallbackClipIfEmpty(ref grassFootstepClips, "Audio/step_grass");
         LoadFallbackClipIfEmpty(ref dirtFootstepClips, "Audio/step_dirt");
@@ -177,7 +201,7 @@ public class FarmAudioManager : MonoBehaviour
 
     public void PlayFootstep(FootstepSurface surface)
     {
-        if (sfxSource == null) return;
+        if (footstepSource == null) return;
 
         AudioClip[] clips = GetFootstepClipsForSurface(surface);
         if (clips == null || clips.Length == 0) return;
@@ -208,9 +232,9 @@ public class FarmAudioManager : MonoBehaviour
 
         lastPlayedFootstep[surface] = chosen;
 
-        sfxSource.pitch = Random.Range(0.90f, 1.10f);
+        footstepSource.pitch = Random.Range(0.92f, 1.08f);
         float variedVolume = footstepVolume * Random.Range(0.85f, 1.0f);
-        sfxSource.PlayOneShot(chosen, variedVolume);
+        footstepSource.PlayOneShot(chosen, variedVolume);
     }
 
     AudioClip[] GetFootstepClipsForSurface(FootstepSurface surface)
