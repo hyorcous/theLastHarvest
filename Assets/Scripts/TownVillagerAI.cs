@@ -253,8 +253,12 @@ public class TownVillagerAI : MonoBehaviour
         return true;
     }
 
+    // Hikâye: ilk gün kasaba bomboş, köylüler en erken 2. gün görünür (Inspector ayarından bağımsız)
+    private const int FirstVillagerDay = 2;
+
     bool EvaluateVisibility()
     {
+        if (GameManager.Instance != null && GameManager.Instance.currentDay < FirstVillagerDay) return false;
         return !hideUntilConditionMet || IsConditionMet();
     }
 
@@ -333,7 +337,7 @@ public class TownVillagerAI : MonoBehaviour
     void Update()
     {
         // Hafif aralıklarla ortaya çıkma koşulunu kontrol et (görev tamamlanınca veya F1 ile değişince anında belirir)
-        if (hideUntilConditionMet && currentState != VillagerState.Talking)
+        if (currentState != VillagerState.Talking)
         {
             visibilityCheckTimer -= Time.unscaledDeltaTime;
             if (visibilityCheckTimer <= 0f)

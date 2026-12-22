@@ -27,16 +27,8 @@ public static class QuestJournal
         public bool done;
     }
 
-    public const int MaxWeedTarget = 5;
     public const int WeedRewardSeedsPerType = 2;
-
-    private static readonly HashSet<string> knownWeedIds = new HashSet<string>();
-
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics()
-    {
-        knownWeedIds.Clear();
-    }
+    public const int FenceRewardSeedsPerType = 2;
 
     // ---------------------------------------------------------------- Ana hikâye
 
@@ -101,18 +93,6 @@ public static class QuestJournal
 
     // ---------------------------------------------------------------- Yan görevler
 
-    public static void RegisterWeed(string id)
-    {
-        if (!string.IsNullOrEmpty(id)) knownWeedIds.Add(id);
-    }
-
-    static int WeedTarget(GameManager gm)
-    {
-        var all = new HashSet<string>(knownWeedIds);
-        if (gm.clearedWeedIDs != null) all.UnionWith(gm.clearedWeedIDs);
-        return all.Count > 0 ? Mathf.Clamp(all.Count, 1, MaxWeedTarget) : MaxWeedTarget;
-    }
-
     static bool SideQuestsUnlocked(GameManager gm) => gm.hasTalkedToKeeperDay1 || gm.currentDay > 1;
 
     public static List<SideQuest> GetSideQuests()
@@ -122,19 +102,33 @@ public static class QuestJournal
         if (gm == null) return list;
         bool unlocked = SideQuestsUnlocked(gm);
 
-        int weedTarget = WeedTarget(gm);
+        int weedTarget = IslandEnvironmentSetup.TotalWeeds;
         int cleared = gm.clearedWeedIDs != null ? gm.clearedWeedIDs.Count : 0;
         list.Add(new SideQuest
         {
             id = "weeds",
             title = "Kuru Otları Temizle",
             shortTitle = "Kuru otlar",
-            description = "Çiftliği saran kuru otları tırpanla biç [4]. Toprak biraz nefes alsın.",
+            description = "Kuru otları tırpanla biç [4]. Çıkan dallar çitleri onarmaya yarar.",
             reward = $"Ödül: her türden +{WeedRewardSeedsPerType} tohum",
-            progress = Mathf.Min(cleared, weedTarget),
+            progress = gm.weedQuestDone ? weedTarget : Mathf.Min(cleared, weedTarget),
             target = weedTarget,
             unlocked = unlocked,
             done = gm.weedQuestDone
+        });
+
+        int fenceTarget = IslandEnvironmentSetup.TotalFences;
+        list.Add(new SideQuest
+        {
+            id = "fences",
+            title = "Çitleri Onar",
+            shortTitle = "Kırık çitler",
+            description = $"Kırık çitlerin yanında [E]'ye basılı tut. Her çit {IslandEnvironmentSetup.MaterialsPerFence} malzeme ister (elinde: {gm.repairMaterials}).",
+            reward = $"Ödül: her türden +{FenceRewardSeedsPerType} tohum",
+            progress = gm.fenceQuestDone ? fenceTarget : IslandEnvironmentSetup.CountRepairedFences(gm),
+            target = fenceTarget,
+            unlocked = unlocked,
+            done = gm.fenceQuestDone
         });
 
         return list;
@@ -149,12 +143,19 @@ public static class QuestJournal
         if (!gm.weedQuestDone)
         {
             int cleared = gm.clearedWeedIDs != null ? gm.clearedWeedIDs.Count : 0;
-            if (knownWeedIds.Count > 0 && cleared >= WeedTarget(gm))
+            if (cleared >= IslandEnvironmentSetup.TotalWeeds)
             {
                 gm.weedQuestDone = true;
                 foreach (CropType t in CropUtility.AllCrops) gm.AddSeeds(t, WeedRewardSeedsPerType);
                 CozyHUDManager.CelebrateQuest($"Kuru otlar temizlendi  ·  her türden +{WeedRewardSeedsPerType} tohum", CropType.None);
             }
+        }
+
+        if (!gm.fenceQuestDone && IslandEnvironmentSetup.CountRepairedFences(gm) >= IslandEnvironmentSetup.TotalFences)
+        {
+            gm.fenceQuestDone = true;
+            foreach (CropType t in CropUtility.AllCrops) gm.AddSeeds(t, FenceRewardSeedsPerType);
+            CozyHUDManager.CelebrateQuest($"Çitler onarıldı  ·  her türden +{FenceRewardSeedsPerType} tohum", CropType.None);
         }
     }
 

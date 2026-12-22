@@ -67,6 +67,7 @@ public static class SaveSystem
         // Yan görevler
         public int lastCatPetDay = 0;
         public bool weedQuestDone = false;
+        public bool fenceQuestDone = false;
 
         // Su kabı seviyesi
         public bool hasWaterData = false;
@@ -186,6 +187,7 @@ public static class SaveSystem
 
                 data.lastCatPetDay = gm.lastCatPetDay;
                 data.weedQuestDone = gm.weedQuestDone;
+                data.fenceQuestDone = gm.fenceQuestDone;
 
                 data.hasWaterData = true;
                 data.currentWater = Mathf.Clamp(gm.currentWater, 0, Mathf.Max(1, gm.maxWater));
@@ -339,6 +341,7 @@ public static class SaveSystem
 
             gm.lastCatPetDay = data.lastCatPetDay;
             gm.weedQuestDone = data.weedQuestDone;
+            gm.fenceQuestDone = data.fenceQuestDone;
 
             if (data.hasWaterData)
                 gm.SetWater(data.currentWater);

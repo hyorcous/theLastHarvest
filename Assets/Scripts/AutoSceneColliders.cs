@@ -27,6 +27,13 @@ public static class AutoSceneColliders
         ("AnimalFeeder", Shape.ForceBox),
     };
 
+    // Hayvanlar animasyonlu (skinned) olduğu için kutuları elle: dünya ölçüsünde boyut (en, boy, uzunluk)
+    private static readonly (string name, Vector3 size)[] Animals =
+    {
+        ("Cow_Animated", new Vector3(1.10f, 1.40f, 2.06f)),
+        ("Lamb_Animated", new Vector3(0.66f, 0.80f, 0.98f)),
+    };
+
     private const float MinHeight = 0.2f;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -96,9 +103,30 @@ public static class AutoSceneColliders
             added++;
         }
 
+        foreach (GameObject root in scene.GetRootGameObjects())
+            foreach (Animator animator in root.GetComponentsInChildren<Animator>(true))
+                if (TryAddAnimalBox(animator.transform)) added++;
+
         if (added > 0)
             Debug.Log($"[AutoSceneColliders] {scene.name}: {added} objeye collider eklendi.");
         return added;
+    }
+
+    static bool TryAddAnimalBox(Transform animal)
+    {
+        foreach (var entry in Animals)
+        {
+            if (!animal.name.StartsWith(entry.name)) continue;
+            if (HasSolidCollider(animal, animal)) return false;
+
+            Vector3 scale = animal.lossyScale;
+            Vector3 size = new Vector3(entry.size.x / Mathf.Abs(scale.x), entry.size.y / Mathf.Abs(scale.y), entry.size.z / Mathf.Abs(scale.z));
+            BoxCollider box = animal.gameObject.AddComponent<BoxCollider>();
+            box.size = size;
+            box.center = new Vector3(0f, size.y * 0.5f, 0f); // pivot ayakların ortasında
+            return true;
+        }
+        return false;
     }
 
     // Kutu collider kapı/geçiş noktasını yutuyorsa, kapıya en yakın yüzü kapının arkasına çek

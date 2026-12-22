@@ -1,0 +1,49 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: M_TownGround_StoryBlend
+  m_Shader: {fileID: 4800000, guid: 34a9bcc804fa235409240703793c6f0f, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _FarmMask:
+        m_Texture: {fileID: 2800000, guid: b95704c4c08b4b38a36bb965898dc5ea, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _DiffuseWrap: 0.55
+    - _EdgeNoiseScale: 0.55
+    - _EdgeNoiseStrength: 0.35
+    - _GrowthEdgeSoftness: 0.14
+    - _LushProgress: 0
+    - _PathWarmthByProgress: 0.12
+    - _ProceduralDetailStrength: 0.14
+    m_Colors:
+    - _BoundsMinXZ: {r: 21.0, g: -38.5, b: 0, a: 0}
+    - _BoundsSizeXZ: {r: 70.5, g: 57.5, b: 0, a: 0}
+    - _DrySoilAccentColor: {r: 0.52, g: 0.38, b: 0.27, a: 1}
+    - _DrySoilColor: {r: 0.6, g: 0.45, b: 0.32, a: 1}
+    - _LushGrassAccentColor: {r: 0.51, g: 0.74, b: 0.33, a: 1}
+    - _LushGrassColor: {r: 0.38, g: 0.64, b: 0.27, a: 1}
+    - _PathColor: {r: 0.84, g: 0.73, b: 0.56, a: 1}
+    - _ShadowTint: {r: 0.56, g: 0.54, b: 0.67, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

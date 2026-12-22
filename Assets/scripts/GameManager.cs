@@ -44,6 +44,7 @@ public class GameManager : MonoBehaviour
     [Header("Yan Görevler")]
     public int lastCatPetDay = 0;      // Kara kedi en son hangi gün sevildi (günde bir kez)
     public bool weedQuestDone = false; // Kuru ot temizliği ödülü verildi mi?
+    public bool fenceQuestDone = false; // Çit tamiri ödülü verildi mi?
 
     [Header("Kayıt Ayarları")]
     public bool autoSaveOnNewDay = true;
@@ -531,6 +532,7 @@ public class GameManager : MonoBehaviour
 
         lastCatPetDay = 0;
         weedQuestDone = false;
+        fenceQuestDone = false;
 
         soilTileStates.Clear();
         InitializeInventory(true);

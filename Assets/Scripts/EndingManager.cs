@@ -28,10 +28,11 @@ public class EndingManager : MonoBehaviour
     [TextArea(2, 4)]
     public string[] creditLines = new string[]
     {
-        "OYUN TASARIMI\nThe Last Harvest Ekibi",
-        "HİKÂYE & DİYALOG\nThe Last Harvest Ekibi",
-        "PROGRAMLAMA & SİSTEMLER\nThe Last Harvest Ekibi",
-        "3D MODELLEME & GÖRSEL SANAT\nThe Last Harvest Ekibi",
+        "OYUN & HİKÂYE TASARIMI\nYaren Er",
+        "PROGRAMLAMA & SİSTEMLER\nAhsen Üstün",
+        "3D MODELLEME\nAsya Keje Altınok",
+        "2D GÖRSEL SANAT\nCeren İlleez",
+        "ARAYÜZ (UI) TASARIMI\nYaren Baktemur",
         "SES TASARIMI & MÜZİK\nThe Last Harvest Ekibi",
         "TEŞEKKÜRLER\nOynadığınız için teşekkür ederiz."
     };
