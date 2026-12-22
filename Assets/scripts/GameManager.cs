@@ -22,10 +22,12 @@ public class GameManager : MonoBehaviour
     [Header("Genel İlerleme")]
     public int currentDay = 1;
     [Range(0f, 1f)] public float timeOfDay = 0.25f; // Sabah 06:00
-    [Tooltip("Sabah 06:00'dan gece 24:00'e kadar 1 aktif oyun gününün gerçek dakika cinsinden süresi (önerilen: 8–15 dk).")]
+    [Tooltip("Sabah 06:00'dan gece 24:00'e kadar 1 aktif oyun gününün temel gerçek dakika süresi (sahnede 12 dk = 720 sn olarak kayıtlıdır; efektif süre daySpeedMultiplier ile bölünür).")]
     [Range(1f, 30f)] public float realMinutesPerGameDay = 12f;
-    [Tooltip("Tam 24 saatlik döngü süresi (saniye). realMinutesPerGameDay değerinden otomatik hesaplanır (12 dk aktif gün = 960 sn tam döngü).")]
-    public float dayDurationInSeconds = 960f;
+    [Tooltip("Efektif tam 24 saatlik döngü süresi (saniye). realMinutesPerGameDay ve daySpeedMultiplier değerlerinden otomatik hesaplanır.")]
+    public float dayDurationInSeconds = 800f;
+    [Tooltip("Gün akış hızı çarpanı. Sahnedeki mevcut 12 dk (720 sn) aktif gün süresini bölerek efektif gün süresini belirler (1.2 => 720 / 1.2 = 600 sn / 10 dk).")]
+    [Min(0.1f)] [SerializeField] private float daySpeedMultiplier = 1.2f;
     public int harvestedCrops = 0;
 
     [Header("Hikaye Aşamaları")]
@@ -110,10 +112,16 @@ public class GameManager : MonoBehaviour
         currentWater = Mathf.Clamp(currentWater, 0, maxWater);
     }
 
-    public float GetFullCycleDurationSeconds()
+    float GetBaseFullCycleDurationSeconds()
     {
         float safeMinutes = Mathf.Clamp(realMinutesPerGameDay, 1f, 60f);
-        float fullCycle = (safeMinutes * 60f) / ActiveDayNormalizedSpan;
+        return (safeMinutes * 60f) / ActiveDayNormalizedSpan;
+    }
+
+    public float GetFullCycleDurationSeconds()
+    {
+        float safeMultiplier = Mathf.Max(0.1f, daySpeedMultiplier);
+        float fullCycle = GetBaseFullCycleDurationSeconds() / safeMultiplier;
         dayDurationInSeconds = fullCycle;
         return fullCycle;
     }
@@ -121,7 +129,8 @@ public class GameManager : MonoBehaviour
     void SyncDayDurationFromMinutes()
     {
         realMinutesPerGameDay = Mathf.Clamp(realMinutesPerGameDay, 1f, 60f);
-        dayDurationInSeconds = (realMinutesPerGameDay * 60f) / ActiveDayNormalizedSpan;
+        daySpeedMultiplier = Mathf.Max(0.1f, daySpeedMultiplier);
+        dayDurationInSeconds = GetFullCycleDurationSeconds();
     }
 
     void Awake()
@@ -420,10 +429,12 @@ public class GameManager : MonoBehaviour
     {
         if (!ShouldAdvanceTime()) return;
 
-        float fullCycleSeconds = GetFullCycleDurationSeconds();
-        if (fullCycleSeconds > 0f)
+        float baseFullCycleSeconds = GetBaseFullCycleDurationSeconds();
+        if (baseFullCycleSeconds > 0f)
         {
-            timeOfDay += Time.deltaTime / fullCycleSeconds;
+            float speedMultiplier = Mathf.Max(0.1f, daySpeedMultiplier);
+            dayDurationInSeconds = baseFullCycleSeconds / speedMultiplier;
+            timeOfDay += (Time.deltaTime * speedMultiplier) / baseFullCycleSeconds;
         }
 
         if (timeOfDay >= 1f)
