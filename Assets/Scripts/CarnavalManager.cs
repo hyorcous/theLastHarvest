@@ -8,7 +8,7 @@ public class CarnivalManager : MonoBehaviour
     public string promptName = "Karnaval Hazırlıkları";
     [Range(1.5f, 4.5f)]
     public float interactDistance = 3.2f;
-    public int requiredCornCount = 3;
+    public int requiredCornCount = 8;
     public string mainMenuSceneName = "MainMenu";
 
     [Header("Karnaval Başlayınca Açılacak Efektler (İsteğe Bağlı)")]
@@ -20,7 +20,7 @@ public class CarnivalManager : MonoBehaviour
     public string[] needCornLines = new string[]
     {
         "<b>İyileşen Küçük Kız:</b>\n\n— Bak, artık tamamen iyileştim! Meydanda hasat karnavalı kuruyoruz!",
-        "<b>Fırıncı:</b>\n\n— Masalar neredeyse hazır ama fırında közlemek için taze mısırlara ihtiyacımız var. Çiftlikten 3 mısır getirebilir misin?"
+        "<b>Fırıncı:</b>\n\n— Masalar neredeyse hazır ama fırında közlemek için taze mısırlara ihtiyacımız var. Çiftlikten 8 mısır getirebilir misin?"
     };
 
     [Header("Mısır Teslimatı (Final Diyaloğu)")]

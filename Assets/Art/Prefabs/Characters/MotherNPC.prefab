@@ -47,7 +47,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DeliveryNPC
   npcName: Anne
-  requiredCrops: 3
+  requiredCrops: 6
   interactDistance: 2.5
   deliveryDialogue:
   - "<b>Anne:</b>\n\n\u2014 Buyurun, kimsiniz?"

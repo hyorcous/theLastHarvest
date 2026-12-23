@@ -11,7 +11,7 @@ public class FlourArgumentNPC : MonoBehaviour
     public string npcGroupName = "Tartışan Kasabalılar";
     [Range(1.5f, 4.0f)]
     public float interactDistance = 2.5f;
-    public int requiredWheatCount = 3;
+    public int requiredWheatCount = 7;
 
     [Header("Görev Öncesi (Tartışma)")]
     [TextArea(2, 4)]

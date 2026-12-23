@@ -56,13 +56,22 @@ public class GameManager : MonoBehaviour
 
     [Header("Envanter & Başlangıç Tohumları")]
     public int startingPumpkinSeeds = 6;
-    public int startingWheatSeeds = 6;
-    public int startingCornSeeds = 6;
+    public int startingWheatSeeds = 7;
+    public int startingCornSeeds = 8;
     public CropType selectedSeed = CropType.Pumpkin;
     [Tooltip("Her sabah her tohum türü en az bu sayıya tamamlanır (tohumlar tükenip oyun kilitlenmesin).")]
     public int dailySeedMinimum = 3;
     [Tooltip("Her hasatta aynı türden geri kazanılan tohum sayısı.")]
     public int seedsPerHarvest = 1;
+
+    [Header("Görev Ekin Kotaları")]
+    [Min(1)] public int pumpkinGoal = DefaultPumpkinGoal;
+    [Min(1)] public int wheatGoal = DefaultWheatGoal;
+    [Min(1)] public int cornGoal = DefaultCornGoal;
+
+    public const int DefaultPumpkinGoal = 6;
+    public const int DefaultWheatGoal = 7;
+    public const int DefaultCornGoal = 8;
 
     [Header("Temizlik ve Tamir İlerlemesi")]
     public int repairMaterials = 0;
@@ -110,6 +119,14 @@ public class GameManager : MonoBehaviour
 
         maxWater = Mathf.Max(1, maxWater);
         currentWater = Mathf.Clamp(currentWater, 0, maxWater);
+
+        pumpkinGoal = Mathf.Max(1, pumpkinGoal);
+        wheatGoal = Mathf.Max(1, wheatGoal);
+        cornGoal = Mathf.Max(1, cornGoal);
+
+        startingPumpkinSeeds = Mathf.Max(startingPumpkinSeeds, pumpkinGoal);
+        startingWheatSeeds = Mathf.Max(startingWheatSeeds, wheatGoal);
+        startingCornSeeds = Mathf.Max(startingCornSeeds, cornGoal);
     }
 
     float GetBaseFullCycleDurationSeconds()
@@ -264,9 +281,9 @@ public class GameManager : MonoBehaviour
     {
         if (inventoryInitialized && !forceReset) return;
 
-        seeds[CropType.Pumpkin] = Mathf.Max(0, startingPumpkinSeeds);
-        seeds[CropType.Wheat] = Mathf.Max(0, startingWheatSeeds);
-        seeds[CropType.Corn] = Mathf.Max(0, startingCornSeeds);
+        seeds[CropType.Pumpkin] = Mathf.Max(startingPumpkinSeeds, GetCropGoal(CropType.Pumpkin));
+        seeds[CropType.Wheat] = Mathf.Max(startingWheatSeeds, GetCropGoal(CropType.Wheat));
+        seeds[CropType.Corn] = Mathf.Max(startingCornSeeds, GetCropGoal(CropType.Corn));
 
         harvested[CropType.Pumpkin] = 0;
         harvested[CropType.Wheat] = 0;
@@ -300,7 +317,7 @@ public class GameManager : MonoBehaviour
         seeds[type] = Mathf.Max(0, amount);
     }
 
-    // Yeni günde tohumları en az dailySeedMinimum'a tamamlar; eklenen toplamı döner
+    // Yeni günde tohumları en az dailySeedMinimum'a ve kilitlenmeyecek kota tabanına tamamlar; eklenen toplamı döner
     public int RefillDailySeeds()
     {
         InitializeInventory(false);
@@ -308,10 +325,14 @@ public class GameManager : MonoBehaviour
         foreach (CropType type in CropUtility.AllCrops)
         {
             int current = GetSeedCount(type);
-            if (current < dailySeedMinimum)
+            int inGround = CountPlantedCrops(type);
+            int inBag = GetCropCount(type);
+            int neededForGoal = Mathf.Max(0, GetCropGoal(type) - inGround - inBag);
+            int targetMinimum = Mathf.Max(dailySeedMinimum, neededForGoal);
+            if (current < targetMinimum)
             {
-                added += dailySeedMinimum - current;
-                seeds[type] = dailySeedMinimum;
+                added += targetMinimum - current;
+                seeds[type] = targetMinimum;
             }
         }
         return added;
@@ -747,17 +768,50 @@ public class GameManager : MonoBehaviour
         return amountNeeded - taken;
     }
 
-    public const int CropGoalAmount = 3;
+    public int GetCropGoal(CropType crop)
+    {
+        switch (crop)
+        {
+            case CropType.Pumpkin: return Mathf.Max(1, pumpkinGoal);
+            case CropType.Wheat: return Mathf.Max(1, wheatGoal);
+            case CropType.Corn: return Mathf.Max(1, cornGoal);
+            default: return DefaultPumpkinGoal;
+        }
+    }
+
+    public int GetCropGoalForDay(int day)
+    {
+        switch (day)
+        {
+            case 1:
+            case 2: return GetCropGoal(CropType.Pumpkin);
+            case 3: return GetCropGoal(CropType.Wheat);
+            case 4: return GetCropGoal(CropType.Corn);
+            default: return DefaultPumpkinGoal;
+        }
+    }
 
     // O günün hasat hedefi (varsa): hangi ekin ve kaç tane gerekiyor
     public bool TryGetCropGoal(out CropType crop, out int required)
     {
-        required = CropGoalAmount;
         crop = CropType.None;
         if (currentDay == 2 && !hasDeliveredPumpkins) crop = CropType.Pumpkin;
         else if (currentDay == 3 && !hasResolvedFlourArgument) crop = CropType.Wheat;
         else if (currentDay == 4 && !hasStartedCarnival) crop = CropType.Corn;
+        required = crop != CropType.None ? GetCropGoal(crop) : 0;
         return crop != CropType.None;
+    }
+
+    // Kayıtlı tarla karelerinde ekili (sulanmış veya sulanmamış) belirli ekin sayısı
+    public int CountPlantedCrops(CropType crop)
+    {
+        int count = 0;
+        foreach (SoilTileState state in soilTileStates.Values)
+        {
+            if (state.isPlanted && state.plantedCrop == crop)
+                count++;
+        }
+        return count;
     }
 
     // Kayıtlı tarla karelerinde ekilip sulanmış (ya da olgunlaşmış) belirli ekin sayısı
@@ -780,16 +834,17 @@ public class GameManager : MonoBehaviour
         else if (currentDay == 2 && hasDeliveredPumpkins) crop = CropType.Wheat;
         else if (currentDay == 3 && hasResolvedFlourArgument) crop = CropType.Corn;
         if (crop == CropType.None) return false;
-        return CountPreparedCrops(crop) + GetCropCount(crop) < CropGoalAmount;
+        return CountPreparedCrops(crop) + GetCropCount(crop) < GetCropGoal(crop);
     }
 
     string PlantForTomorrowObjective(string prefix, CropType crop)
     {
+        int goal = GetCropGoal(crop);
         int ready = CountPreparedCrops(crop);
-        if (ready + GetCropCount(crop) >= CropGoalAmount)
+        if (ready + GetCropCount(crop) >= goal)
             return prefix + "\n18:00'den sonra odandaki yatakta uyu.";
         string name = GetCropDisplayName(crop).ToLower(new System.Globalization.CultureInfo("tr-TR"));
-        return $"{prefix} Yarın için tarlaya {name} ek ve sula.\nEkilen: {ready} / {CropGoalAmount}";
+        return $"{prefix} Yarın için tarlaya {name} ek ve sula.\nEkilen: {ready} / {goal}";
     }
 
     public string GetCurrentObjective()
@@ -800,20 +855,22 @@ public class GameManager : MonoBehaviour
             if (!hasTalkedToKeeperDay1)
                 return "Eski Fener Bekçisi ile konuş.";
 
+            int pumpkinTarget = GetCropGoal(CropType.Pumpkin);
             int pumpkinReady = CountPreparedCrops(CropType.Pumpkin);
-            if (pumpkinReady < CropGoalAmount)
-                return $"Tarlayı çapala (1), balkabağı tohumu ek (2) ve sula (3).\nYarın için ekilen: {pumpkinReady} / {CropGoalAmount}";
+            if (pumpkinReady < pumpkinTarget)
+                return $"Tarlayı çapala (1), balkabağı tohumu ek (2) ve sula (3).\nYarın için ekilen: {pumpkinReady} / {pumpkinTarget}";
             return "Balkabakları yarına hazır.\n18:00'den sonra odandaki yatakta uyu.";
         }
 
         // 2. GÜN (Hasat -> Bekçi -> Kasaba / Anne)
         if (currentDay == 2)
         {
+            int pumpkinTarget = GetCropGoal(CropType.Pumpkin);
             int pumpkinCount = GetCropCount(CropType.Pumpkin);
             if (!hasReceivedDeliveryQuestDay2)
             {
-                if (pumpkinCount < 3)
-                    return $"Olgunlaşan balkabaklarını hasat et (4).\nHedef: {pumpkinCount} / 3";
+                if (pumpkinCount < pumpkinTarget)
+                    return $"Olgunlaşan balkabaklarını hasat et (4).\nHedef: {pumpkinCount} / {pumpkinTarget}";
                 else
                     return "Balkabaklarını topladın. Çiftlik sahibinin yanına git [E].";
             }
@@ -827,11 +884,12 @@ public class GameManager : MonoBehaviour
         // 3. GÜN (Hasat -> Bekçi -> Kasaba / Un Tartışması)
         if (currentDay == 3)
         {
+            int wheatTarget = GetCropGoal(CropType.Wheat);
             int wheatCount = GetCropCount(CropType.Wheat);
             if (!hasReceivedWheatQuestDay3)
             {
-                if (wheatCount < 3)
-                    return $"Buğdayları yetiştirip hasat et (4).\nHedef: {wheatCount} / 3";
+                if (wheatCount < wheatTarget)
+                    return $"Buğdayları yetiştirip hasat et (4).\nHedef: {wheatCount} / {wheatTarget}";
                 else
                     return "Buğdayları topladın. Çiftlik sahibinin yanına git [E].";
             }
@@ -845,11 +903,12 @@ public class GameManager : MonoBehaviour
         // 4. GÜN
         if (currentDay == 4)
         {
+            int cornTarget = GetCropGoal(CropType.Corn);
             int cornCount = GetCropCount(CropType.Corn);
             if (!hasStartedCarnival)
             {
-                if (cornCount < 3)
-                    return $"Mısırları yetiştirip hasat et (4).\nHedef: {cornCount} / 3";
+                if (cornCount < cornTarget)
+                    return $"Mısırları yetiştirip hasat et (4).\nHedef: {cornCount} / {cornTarget}";
                 else
                     return "Mısırları topladın. Kasaba meydanındaki karnaval için götür.";
             }
@@ -875,14 +934,14 @@ public class GameManager : MonoBehaviour
             case 2:
                 if (hasDeliveredPumpkins) return bedInEvening;
                 if (hasReceivedDeliveryQuestDay2) return ObjectiveTarget.Mother;
-                return GetCropCount(CropType.Pumpkin) < 3 ? ObjectiveTarget.Field : ObjectiveTarget.Keeper;
+                return GetCropCount(CropType.Pumpkin) < GetCropGoal(CropType.Pumpkin) ? ObjectiveTarget.Field : ObjectiveTarget.Keeper;
             case 3:
                 if (hasResolvedFlourArgument) return bedInEvening;
                 if (hasReceivedWheatQuestDay3) return ObjectiveTarget.FlourArgument;
-                return GetCropCount(CropType.Wheat) < 3 ? ObjectiveTarget.Field : ObjectiveTarget.Keeper;
+                return GetCropCount(CropType.Wheat) < GetCropGoal(CropType.Wheat) ? ObjectiveTarget.Field : ObjectiveTarget.Keeper;
             case 4:
                 if (hasStartedCarnival) return ObjectiveTarget.None;
-                return GetCropCount(CropType.Corn) < 3 ? ObjectiveTarget.Field : ObjectiveTarget.Carnival;
+                return GetCropCount(CropType.Corn) < GetCropGoal(CropType.Corn) ? ObjectiveTarget.Field : ObjectiveTarget.Carnival;
             default:
                 return ObjectiveTarget.None;
         }

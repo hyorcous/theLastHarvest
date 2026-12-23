@@ -28,8 +28,8 @@ public static class SaveSystem
         // Çoklu ekin envanteri
         public bool hasInventoryData = false;
         public int pumpkinSeeds = 6;
-        public int wheatSeeds = 6;
-        public int cornSeeds = 6;
+        public int wheatSeeds = 7;
+        public int cornSeeds = 8;
         public int pumpkinHarvested = 0;
         public int wheatHarvested = 0;
         public int cornHarvested = 0;

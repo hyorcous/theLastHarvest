@@ -16,6 +16,11 @@ public class RepairableObject : MonoBehaviour
     public float holdDuration = 1.5f;
     public float interactRange = 3.0f;
 
+    [Header("Gün Kilidi")]
+    [Tooltip("Bu obje kaçıncı günden itibaren tamir edilebilir (1 = hemen, 2 = 2. günden itibaren).")]
+    public int minRepairDay = 1;
+    public string lockedBeforeDayMessage = "Önce tarlayı toparlayayım, çitlere yarın bakabilirim.";
+
     private Transform playerTransform;
     private Collider[] cachedColliders;
     private Bounds cachedFallbackBounds;
@@ -178,6 +183,26 @@ public class RepairableObject : MonoBehaviour
         {
             holdTimer = 0f;
             HidePromptIfOwner();
+            return;
+        }
+
+        int currentDay = GameManager.Instance != null ? GameManager.Instance.currentDay : 1;
+        if (currentDay < minRepairDay)
+        {
+            holdTimer = 0f;
+            isShowingPrompt = true;
+            if (CozyHUDManager.Instance != null)
+            {
+                CozyHUDManager.Instance.ShowInteractionPrompt(this, $"[E] {displayName}", -1f);
+            }
+
+            if (Input.GetKeyDown(KeyCode.E))
+            {
+                string msg = string.IsNullOrWhiteSpace(lockedBeforeDayMessage)
+                    ? $"Bu {displayName.ToLower()} henüz tamir edilemez."
+                    : lockedBeforeDayMessage;
+                NotifyPlayer(msg);
+            }
             return;
         }
 

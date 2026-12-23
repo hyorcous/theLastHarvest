@@ -21,6 +21,7 @@ public static class QuestJournal
         public string shortTitle;
         public string description;
         public string reward;
+        public string lockedHint;
         public int progress;
         public int target;
         public bool unlocked;
@@ -39,7 +40,9 @@ public static class QuestJournal
         if (gm == null) return list;
 
         int day = gm.currentDay;
-        int n = GameManager.CropGoalAmount;
+        int pumpkinGoal = gm.GetCropGoal(CropType.Pumpkin);
+        int wheatGoal = gm.GetCropGoal(CropType.Wheat);
+        int cornGoal = gm.GetCropGoal(CropType.Corn);
 
         int pumpkins = gm.GetCropCount(CropType.Pumpkin);
         int wheat = gm.GetCropCount(CropType.Wheat);
@@ -47,29 +50,29 @@ public static class QuestJournal
 
         // 1. Gün
         Add(list, 1, "Eski Fener Bekçisi ile konuş", gm.hasTalkedToKeeperDay1);
-        int pumpkinReady = Mathf.Min(n, gm.CountPreparedCrops(CropType.Pumpkin) + pumpkins);
-        Add(list, 1, $"Tarlaya balkabağı ek ve sula ({(day > 1 ? n : pumpkinReady)}/{n})", day > 1 || pumpkinReady >= n);
+        int pumpkinReady = Mathf.Min(pumpkinGoal, gm.CountPreparedCrops(CropType.Pumpkin) + pumpkins);
+        Add(list, 1, $"Tarlaya balkabağı ek ve sula ({(day > 1 ? pumpkinGoal : pumpkinReady)}/{pumpkinGoal})", day > 1 || pumpkinReady >= pumpkinGoal);
         Add(list, 1, "Akşam odandaki yatakta uyu", day > 1);
 
         // 2. Gün
-        bool pumpkinsHarvested = gm.hasReceivedDeliveryQuestDay2 || pumpkins >= n;
-        Add(list, 2, $"Olgunlaşan balkabaklarını hasat et ({(pumpkinsHarvested ? n : Mathf.Min(n, pumpkins))}/{n})", pumpkinsHarvested);
+        bool pumpkinsHarvested = gm.hasReceivedDeliveryQuestDay2 || pumpkins >= pumpkinGoal;
+        Add(list, 2, $"Olgunlaşan balkabaklarını hasat et ({(pumpkinsHarvested ? pumpkinGoal : Mathf.Min(pumpkinGoal, pumpkins))}/{pumpkinGoal})", pumpkinsHarvested);
         Add(list, 2, "Bekçiye balkabaklarını göster", gm.hasReceivedDeliveryQuestDay2);
         Add(list, 2, "Balkabaklarını kasabadaki Anneye götür", gm.hasDeliveredPumpkins);
-        int wheatReady = Mathf.Min(n, gm.CountPreparedCrops(CropType.Wheat) + wheat);
-        Add(list, 2, $"Yarın için buğday ek ve sula ({(day > 2 ? n : wheatReady)}/{n})", day > 2 || wheatReady >= n);
+        int wheatReady = Mathf.Min(wheatGoal, gm.CountPreparedCrops(CropType.Wheat) + wheat);
+        Add(list, 2, $"Yarın için buğday ek ve sula ({(day > 2 ? wheatGoal : wheatReady)}/{wheatGoal})", day > 2 || wheatReady >= wheatGoal);
 
         // 3. Gün
-        bool wheatHarvested = gm.hasReceivedWheatQuestDay3 || wheat >= n;
-        Add(list, 3, $"Buğdayları hasat et ({(wheatHarvested ? n : Mathf.Min(n, wheat))}/{n})", wheatHarvested);
+        bool wheatHarvested = gm.hasReceivedWheatQuestDay3 || wheat >= wheatGoal;
+        Add(list, 3, $"Buğdayları hasat et ({(wheatHarvested ? wheatGoal : Mathf.Min(wheatGoal, wheat))}/{wheatGoal})", wheatHarvested);
         Add(list, 3, "Bekçiye buğdayları göster", gm.hasReceivedWheatQuestDay3);
         Add(list, 3, "Un için tartışanlara buğdayı götür", gm.hasResolvedFlourArgument);
-        int cornReady = Mathf.Min(n, gm.CountPreparedCrops(CropType.Corn) + corn);
-        Add(list, 3, $"Yarın için mısır ek ve sula ({(day > 3 ? n : cornReady)}/{n})", day > 3 || cornReady >= n);
+        int cornReady = Mathf.Min(cornGoal, gm.CountPreparedCrops(CropType.Corn) + corn);
+        Add(list, 3, $"Yarın için mısır ek ve sula ({(day > 3 ? cornGoal : cornReady)}/{cornGoal})", day > 3 || cornReady >= cornGoal);
 
         // 4. Gün
-        bool cornHarvested = gm.hasStartedCarnival || corn >= n;
-        Add(list, 4, $"Mısırları hasat et ({(cornHarvested ? n : Mathf.Min(n, corn))}/{n})", cornHarvested);
+        bool cornHarvested = gm.hasStartedCarnival || corn >= cornGoal;
+        Add(list, 4, $"Mısırları hasat et ({(cornHarvested ? cornGoal : Mathf.Min(cornGoal, corn))}/{cornGoal})", cornHarvested);
         Add(list, 4, "Mısırları karnavala götür", gm.hasStartedCarnival);
 
         // Durumları güne göre belirle: geçmiş günün yapılmamışı kaçırılmış, bugünün ilk açığı aktif
@@ -93,14 +96,17 @@ public static class QuestJournal
 
     // ---------------------------------------------------------------- Yan görevler
 
-    static bool SideQuestsUnlocked(GameManager gm) => gm.hasTalkedToKeeperDay1 || gm.currentDay > 1;
+    static bool WeedsQuestUnlocked(GameManager gm) => gm.hasTalkedToKeeperDay1 || gm.currentDay > 1;
+    static bool FencesQuestUnlocked(GameManager gm) => gm.currentDay >= 2;
 
     public static List<SideQuest> GetSideQuests()
     {
         var list = new List<SideQuest>();
         GameManager gm = GameManager.Instance;
         if (gm == null) return list;
-        bool unlocked = SideQuestsUnlocked(gm);
+
+        bool weedsUnlocked = WeedsQuestUnlocked(gm);
+        bool fencesUnlocked = FencesQuestUnlocked(gm);
 
         int weedTarget = IslandEnvironmentSetup.TotalWeeds;
         int cleared = gm.clearedWeedIDs != null ? gm.clearedWeedIDs.Count : 0;
@@ -111,9 +117,10 @@ public static class QuestJournal
             shortTitle = "Kuru otlar",
             description = "Kuru otları tırpanla biç [4]. Çıkan dallar çitleri onarmaya yarar.",
             reward = $"Ödül: her türden +{WeedRewardSeedsPerType} tohum",
+            lockedHint = "Önce Fener Bekçisi ile konuş.",
             progress = gm.weedQuestDone ? weedTarget : Mathf.Min(cleared, weedTarget),
             target = weedTarget,
-            unlocked = unlocked,
+            unlocked = weedsUnlocked,
             done = gm.weedQuestDone
         });
 
@@ -125,10 +132,26 @@ public static class QuestJournal
             shortTitle = "Kırık çitler",
             description = $"Kırık çitlerin yanında [E]'ye basılı tut. Her çit {IslandEnvironmentSetup.MaterialsPerFence} malzeme ister (elinde: {gm.repairMaterials}).",
             reward = $"Ödül: her türden +{FenceRewardSeedsPerType} tohum",
+            lockedHint = "2. günde açılır.",
             progress = gm.fenceQuestDone ? fenceTarget : IslandEnvironmentSetup.CountRepairedFences(gm),
             target = fenceTarget,
-            unlocked = unlocked,
+            unlocked = fencesUnlocked,
             done = gm.fenceQuestDone
+        });
+
+        bool pettedToday = !CanPetCatToday();
+        list.Add(new SideQuest
+        {
+            id = "cat",
+            title = "Kara Kedi'yi Sev",
+            shortTitle = "Kara Kedi'yi sev",
+            description = "Çiftlikte dolaşan üç bacaklı kara kediyi bugün bir kez sev [E].",
+            reward = "Günlük etkileşim",
+            lockedHint = "Önce Fener Bekçisi ile konuş.",
+            progress = pettedToday ? 1 : 0,
+            target = 1,
+            unlocked = weedsUnlocked,
+            done = pettedToday
         });
 
         return list;
@@ -138,9 +161,9 @@ public static class QuestJournal
     public static void CheckSideQuests()
     {
         GameManager gm = GameManager.Instance;
-        if (gm == null || !SideQuestsUnlocked(gm)) return;
+        if (gm == null) return;
 
-        if (!gm.weedQuestDone)
+        if (WeedsQuestUnlocked(gm) && !gm.weedQuestDone)
         {
             int cleared = gm.clearedWeedIDs != null ? gm.clearedWeedIDs.Count : 0;
             if (cleared >= IslandEnvironmentSetup.TotalWeeds)
@@ -151,7 +174,7 @@ public static class QuestJournal
             }
         }
 
-        if (!gm.fenceQuestDone && IslandEnvironmentSetup.CountRepairedFences(gm) >= IslandEnvironmentSetup.TotalFences)
+        if (FencesQuestUnlocked(gm) && !gm.fenceQuestDone && IslandEnvironmentSetup.CountRepairedFences(gm) >= IslandEnvironmentSetup.TotalFences)
         {
             gm.fenceQuestDone = true;
             foreach (CropType t in CropUtility.AllCrops) gm.AddSeeds(t, FenceRewardSeedsPerType);

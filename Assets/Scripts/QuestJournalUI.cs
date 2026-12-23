@@ -131,11 +131,11 @@ public class QuestJournalUI : MonoBehaviour
         }
 
         // Sağ sütun: yan görev kartları
-        float cardTop = 150f;
+        float cardTop = 148f;
         foreach (QuestJournal.SideQuest q in QuestJournal.GetSideQuests())
         {
             AddSideCard(q, cardTop);
-            cardTop += 196f;
+            cardTop += 176f;
         }
     }
 
@@ -176,27 +176,28 @@ public class QuestJournalUI : MonoBehaviour
     {
         Image fill = CozyMenuTheme.CreateInset(panel, "Side_" + q.id, out Image border);
         Track(border);
-        CozyMenuTheme.Place(border.rectTransform, 310f, top, 520f, 180f);
+        CozyMenuTheme.Place(border.rectTransform, 310f, top, 520f, 164f);
         border.color = q.done ? CozyMenuTheme.SuccessColor : (q.unlocked ? CozyMenuTheme.InsetBorderColor : new Color(1f, 1f, 1f, 0.08f));
 
         if (!q.unlocked)
         {
-            Text locked = CozyMenuTheme.CreateText(fill.transform, "???\n<size=18>Önce Fener Bekçisi ile konuş.</size>", 24, TextAnchor.MiddleCenter, CozyMenuTheme.MutedTextColor);
+            string hint = string.IsNullOrEmpty(q.lockedHint) ? "Önce Fener Bekçisi ile konuş." : q.lockedHint;
+            Text locked = CozyMenuTheme.CreateText(fill.transform, $"???\n<size=18>{hint}</size>", 24, TextAnchor.MiddleCenter, CozyMenuTheme.MutedTextColor);
             CozyMenuTheme.Stretch(locked.rectTransform, 12f);
             return;
         }
 
-        Text title = CozyMenuTheme.CreateText(fill.transform, q.title + (q.done ? "   <color=#A6F2A6>· Tamamlandı</color>" : ""), 23, TextAnchor.MiddleLeft, CozyMenuTheme.TextColor);
-        CozyMenuTheme.Place(title.rectTransform, 0f, 12f, 470f, 32f);
+        Text title = CozyMenuTheme.CreateText(fill.transform, q.title + (q.done ? "   <color=#A6F2A6>· Tamamlandı</color>" : ""), 22, TextAnchor.MiddleLeft, CozyMenuTheme.TextColor);
+        CozyMenuTheme.Place(title.rectTransform, 0f, 10f, 470f, 30f);
 
-        Text desc = CozyMenuTheme.CreateText(fill.transform, q.description, 18, TextAnchor.UpperLeft, CozyMenuTheme.MutedTextColor, FontStyle.Normal);
+        Text desc = CozyMenuTheme.CreateText(fill.transform, q.description, 17, TextAnchor.UpperLeft, CozyMenuTheme.MutedTextColor, FontStyle.Normal);
         desc.horizontalOverflow = HorizontalWrapMode.Wrap;
-        CozyMenuTheme.Place(desc.rectTransform, 0f, 48f, 470f, 52f);
+        CozyMenuTheme.Place(desc.rectTransform, 0f, 42f, 470f, 48f);
 
         // İlerleme çubuğu
         Image track = CozyMenuTheme.CreateImage(fill.transform, "Track", CozyMenuTheme.RoundedSprite, new Color(1f, 1f, 1f, 0.08f));
         track.type = Image.Type.Sliced;
-        CozyMenuTheme.Place(track.rectTransform, -50f, 112f, 370f, 16f);
+        CozyMenuTheme.Place(track.rectTransform, -50f, 100f, 370f, 14f);
         float ratio = q.target > 0 ? Mathf.Clamp01((float)q.progress / q.target) : 0f;
         Image bar = CozyMenuTheme.CreateImage(track.transform, "Bar", CozyMenuTheme.RoundedSprite, q.done ? CozyMenuTheme.SuccessColor : CozyMenuTheme.AccentColor);
         bar.type = Image.Type.Sliced;
@@ -207,11 +208,11 @@ public class QuestJournalUI : MonoBehaviour
         barRect.offsetMax = Vector2.zero;
         bar.enabled = ratio > 0f;
 
-        Text count = CozyMenuTheme.CreateText(fill.transform, $"{q.progress} / {q.target}", 20, TextAnchor.MiddleRight, CozyMenuTheme.TextColor);
-        CozyMenuTheme.Place(count.rectTransform, 185f, 104f, 100f, 32f);
+        Text count = CozyMenuTheme.CreateText(fill.transform, $"{q.progress} / {q.target}", 19, TextAnchor.MiddleRight, CozyMenuTheme.TextColor);
+        CozyMenuTheme.Place(count.rectTransform, 185f, 92f, 100f, 30f);
 
         Text reward = CozyMenuTheme.CreateText(fill.transform, q.reward, 17, TextAnchor.MiddleLeft, CozyMenuTheme.AccentColor, FontStyle.Normal);
-        CozyMenuTheme.Place(reward.rectTransform, 0f, 140f, 470f, 26f);
+        CozyMenuTheme.Place(reward.rectTransform, 0f, 126f, 470f, 26f);
     }
 
     T Track<T>(T c) where T : Component

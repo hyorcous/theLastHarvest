@@ -56,7 +56,7 @@ public class NPCDialogue : MonoBehaviour
     [TextArea(2, 5)]
     public string[] day4BeforeCarnivalLines = new string[]
     {
-        "<b>Eski Fener Bekçisi:</b>\n\n— Kasaba meydanında hasat karnavalı hazırlanıyormuş. Son 3 mısırı toplayıp onlara götür, bugün senin günün."
+        "<b>Eski Fener Bekçisi:</b>\n\n— Kasaba meydanında hasat karnavalı hazırlanıyormuş. Son 8 mısırı toplayıp onlara götür, bugün senin günün."
     };
 
     [TextArea(2, 5)]
@@ -253,8 +253,11 @@ public class NPCDialogue : MonoBehaviour
         int pumpkinCount = gm.GetCropCount(CropType.Pumpkin);
         int wheatCount = gm.GetCropCount(CropType.Wheat);
         int cornCount = gm.GetCropCount(CropType.Corn);
+        int pumpkinGoal = gm.GetCropGoal(CropType.Pumpkin);
+        int wheatGoal = gm.GetCropGoal(CropType.Wheat);
+        int cornGoal = gm.GetCropGoal(CropType.Corn);
 
-        Debug.Log($"[NPCDialogue/Bekçi] Etkileşim | Gün={gm.currentDay}, Balkabağı={pumpkinCount}/3, Buğday={wheatCount}/3, Mısır={cornCount}/3, hasTalkedDay1={gm.hasTalkedToKeeperDay1}, hasQuestDay2={gm.hasReceivedDeliveryQuestDay2}, hasDeliveredPumpkins={gm.hasDeliveredPumpkins}, hasQuestDay3={gm.hasReceivedWheatQuestDay3}, hasResolvedFlour={gm.hasResolvedFlourArgument}");
+        Debug.Log($"[NPCDialogue/Bekçi] Etkileşim | Gün={gm.currentDay}, Balkabağı={pumpkinCount}/{pumpkinGoal}, Buğday={wheatCount}/{wheatGoal}, Mısır={cornCount}/{cornGoal}, hasTalkedDay1={gm.hasTalkedToKeeperDay1}, hasQuestDay2={gm.hasReceivedDeliveryQuestDay2}, hasDeliveredPumpkins={gm.hasDeliveredPumpkins}, hasQuestDay3={gm.hasReceivedWheatQuestDay3}, hasResolvedFlour={gm.hasResolvedFlourArgument}");
 
         // Teslimat doğrudan Anne'ye yapıldıysa görev bayraklarını senkron tut (eski teslimat görevini tekrar verme)
         if (gm.hasDeliveredPumpkins && !gm.hasReceivedDeliveryQuestDay2)
@@ -267,7 +270,7 @@ public class NPCDialogue : MonoBehaviour
         if (gm.currentDay >= 2 &&
             !gm.hasDeliveredPumpkins &&
             !gm.hasReceivedDeliveryQuestDay2 &&
-            pumpkinCount >= 3)
+            pumpkinCount >= pumpkinGoal)
         {
             gm.hasTalkedToKeeperDay1 = true;
             StartDialogue(day2QuestLines, 2);
@@ -281,7 +284,17 @@ public class NPCDialogue : MonoBehaviour
         else if (gm.currentDay >= 4)
         {
             if (!gm.hasStartedCarnival)
-                StartDialogue(day4BeforeCarnivalLines, 0);
+            {
+                string[] lines = day4BeforeCarnivalLines != null && day4BeforeCarnivalLines.Length > 0
+                    ? (string[])day4BeforeCarnivalLines.Clone()
+                    : new string[] { $"<b>Eski Fener Bekçisi:</b>\n\n— Kasaba meydanında hasat karnavalı hazırlanıyormuş. Son {cornGoal} mısırı toplayıp onlara götür, bugün senin günün." };
+                for (int i = 0; i < lines.Length; i++)
+                {
+                    if (!string.IsNullOrEmpty(lines[i]))
+                        lines[i] = lines[i].Replace("Son 3 mısırı", $"Son {cornGoal} mısırı");
+                }
+                StartDialogue(lines, 0);
+            }
             else
                 StartDialogue(day4AfterCarnivalLines, 0);
         }
@@ -289,11 +302,11 @@ public class NPCDialogue : MonoBehaviour
         else if (gm.currentDay == 2 &&
                  !gm.hasDeliveredPumpkins &&
                  !gm.hasReceivedDeliveryQuestDay2 &&
-                 pumpkinCount > 0 && pumpkinCount < 3)
+                 pumpkinCount > 0 && pumpkinCount < pumpkinGoal)
         {
-            int missing = 3 - pumpkinCount;
+            int missing = pumpkinGoal - pumpkinCount;
             StartDialogue(new string[] {
-                $"<b>Eski Fener Bekçisi:</b>\n\n— Şu ana kadar {pumpkinCount} balkabağı toplamışsın. Kasabadaki aile için {missing} balkabağı daha hasat etmelisin ({pumpkinCount}/3)."
+                $"<b>Eski Fener Bekçisi:</b>\n\n— Şu ana kadar {pumpkinCount} balkabağı toplamışsın. Kasabadaki aile için {missing} balkabağı daha hasat etmelisin ({pumpkinCount}/{pumpkinGoal})."
             }, 0);
         }
         // 2. Gün: Görev alındı ama henüz teslim edilmediyse
@@ -307,10 +320,21 @@ public class NPCDialogue : MonoBehaviour
         // 3. Gün: Buğday görevini ver
         else if (gm.currentDay >= 3 &&
                  gm.hasDeliveredPumpkins &&
-                 wheatCount >= 3 &&
+                 wheatCount >= wheatGoal &&
                  !gm.hasReceivedWheatQuestDay3)
         {
             StartDialogue(day3QuestLines, 3);
+        }
+        // 3. Gün: Buğday eksikse kaç tane daha gerektiğini net söyle
+        else if (gm.currentDay == 3 &&
+                 gm.hasDeliveredPumpkins &&
+                 !gm.hasReceivedWheatQuestDay3 &&
+                 wheatCount > 0 && wheatCount < wheatGoal)
+        {
+            int missing = wheatGoal - wheatCount;
+            StartDialogue(new string[] {
+                $"<b>Eski Fener Bekçisi:</b>\n\n— Şu ana kadar {wheatCount} buğday toplamışsın. Kasabadaki fırın için {missing} buğday daha hasat etmelisin ({wheatCount}/{wheatGoal})."
+            }, 0);
         }
         // 3. Gün: Buğday görevi alındı ama henüz teslim edilmediyse
         else if (gm.hasReceivedWheatQuestDay3 &&

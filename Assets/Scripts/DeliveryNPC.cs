@@ -4,7 +4,7 @@ public class DeliveryNPC : MonoBehaviour
 {
     [Header("NPC ve Görev Ayarları")]
     public string npcName = "Anne";
-    public int requiredCrops = 3;
+    public int requiredCrops = 6;
     [Range(1.5f, 4.0f)]
     public float interactDistance = 2.5f;
 

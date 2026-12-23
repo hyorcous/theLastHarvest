@@ -203,6 +203,8 @@ public static class IslandEnvironmentSetup
         repair.repairedVisual = repaired.gameObject;
         repair.requiredMaterials = MaterialsPerFence;
         repair.interactRange = 2f;
+        repair.minRepairDay = 2;
+        repair.lockedBeforeDayMessage = "Önce tarlayı toparlayayım, çitlere yarın bakabilirim.";
     }
 
     // ---------------------------------------------------------------- Yeşerme (köprü, kasaba, fener)

@@ -5,7 +5,7 @@ public class MotherHouseNPC : MonoBehaviour
     [Header("Etkileşim Ayarları")]
     public string npcName = "Anne";
     public float interactDistance = 3f;
-    public int requiredPumpkins = 3;
+    public int requiredPumpkins = 6;
 
     [Header("Yataktaki Kız Objesi")]
     [Tooltip("4. günde kız iyileşip karnavala katıldığında otomatik gizlenir")]
