@@ -108,6 +108,8 @@ public class TownVillagerAI : MonoBehaviour
     private bool hasIsWalkingParam = false;
     private int speedParamHash;
     private int isWalkingParamHash;
+    private bool hasIsTalkingParam = false;
+    static readonly int IsTalkingHash = Animator.StringToHash("IsTalking");
 
     void Awake()
     {
@@ -229,6 +231,7 @@ public class TownVillagerAI : MonoBehaviour
     {
         hasSpeedParam = false;
         hasIsWalkingParam = false;
+        hasIsTalkingParam = false;
 
         if (animator == null || animator.runtimeAnimatorController == null)
             return;
@@ -248,6 +251,10 @@ public class TownVillagerAI : MonoBehaviour
             {
                 hasIsWalkingParam = true;
                 isWalkingParamHash = Animator.StringToHash(isWalkingParam);
+            }
+            else if (p.name == "IsTalking" && p.type == AnimatorControllerParameterType.Bool)
+            {
+                hasIsTalkingParam = true;
             }
         }
     }
@@ -841,6 +848,9 @@ public class TownVillagerAI : MonoBehaviour
 
         if (hasIsWalkingParam)
             animator.SetBool(isWalkingParamHash, walking);
+
+        if (hasIsTalkingParam)
+            animator.SetBool(IsTalkingHash, currentState == VillagerState.Talking && CozyDialogueUI.IsNpcSpeaking());
 
         // Adım temposunu gerçek hıza eşitle (yerde kayma / koşar adım görünümü olmasın)
         animator.speed = walking ? Mathf.Clamp(speed / NaturalWalkSpeed(), 0.6f, maxWalkAnimSpeedup) : 1f;

@@ -234,7 +234,7 @@ public class FarmerAI : MonoBehaviour
 
         currentState = FarmerState.Talking;
         postDialogueTimer = 0f;
-        UpdateAnimator(0f, false, true);
+        UpdateAnimator(0f, false, false); // konuşma animasyonunu sırası gelince UpdateTalking açar
     }
 
     void HandleDialogueEnded()
@@ -274,7 +274,7 @@ public class FarmerAI : MonoBehaviour
                 wasPausedByWorldState = true;
             }
 
-            UpdateAnimator(0f, false, currentState == FarmerState.Talking);
+            UpdateAnimator(0f, false, currentState == FarmerState.Talking && CozyDialogueUI.IsNpcSpeaking());
             return;
         }
 
@@ -313,7 +313,7 @@ public class FarmerAI : MonoBehaviour
     void UpdateTalking()
     {
         RotateTowardPlayer();
-        UpdateAnimator(0f, false, true);
+        UpdateAnimator(0f, false, CozyDialogueUI.IsNpcSpeaking());
 
         // Güvenlik: Diyalog dışarıdan zorla kapatıldıysa konuşma kilidinden çık
         if (npcDialogue != null && !npcDialogue.IsTalkingToThisNPC && !CozyDialogueUI.IsOpen && !NPCDialogue.isDialogueActive)

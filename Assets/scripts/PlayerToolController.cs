@@ -152,6 +152,19 @@ public class PlayerToolController : MonoBehaviour
     public bool IsActionLocked => activeActionRoutine != null;
     public bool IsMovementLocked => IsActionLocked || IsPullingHarvest;
 
+    [Header("Ekim Yaparken Yürüme")]
+    [Tooltip("Çapalama, ekme, sulama ve biçme sırasında yürüme hızı çarpanı")]
+    [Range(0f, 1f)] public float actionMoveMultiplier = 0.4f;
+    [Tooltip("Vuruş anından önce bu kadar uzaklaşılırsa iş hemen tamamlanır (tohum boşa gitmez)")]
+    public float actionLeashDistance = 2.5f;
+
+    const float UpperBodyFollowThrough = 0.35f; // yürürken, vuruştan sonra kolların inme süresi
+    const float WalkAnimSpeedDuringAction = 0.7f;
+
+    // Animator'da "UpperBody" katmanı varsa iş sırasında yürünebilir; yoksa eski kilit geçerlidir
+    public bool CanWalkDuringAction => IsActionLocked && !IsPullingHarvest && upperBodyLayer > 0;
+    public float ActionMoveMultiplier => CanWalkDuringAction ? actionMoveMultiplier : 1f;
+
     private float yaw = DefaultYaw;
     private float pitch = DefaultPitch;
     private Camera mainCam;
@@ -194,6 +207,18 @@ public class PlayerToolController : MonoBehaviour
     // Aktif tek seferlik tarım aksiyonu (hareket kilidi + vuruş anı senkronu)
     private Coroutine activeActionRoutine = null;
     private Action activeActionCancelCallback = null;
+
+    // Yürürken işi yalnızca üst gövde sürdürür
+    private int upperBodyLayer = -1;
+    private bool hasWalkSpeedParam = false;
+    private bool isUpperBodyAction = false;
+    private float upperBodyWeight = 0f;
+    private float actionElapsed = 0f;
+    private float actionDurationNow = 1f;
+    private FarmActionType activeActionType;
+    private Vector3 actionStartPos;
+    static readonly int WalkSpeedHash = Animator.StringToHash("WalkSpeed");
+    static readonly int WalkingStateHash = Animator.StringToHash("Walking");
 
     // Yumuşak Y ekseni dönüş hedefi
     private Vector3 smoothTurnDirection = Vector3.zero;
@@ -355,6 +380,8 @@ public class PlayerToolController : MonoBehaviour
         hasUpperIsWalkingParam = false;
         hasLowerIsWalkingParam = false;
         hasSpeedParam = false;
+        hasWalkSpeedParam = false;
+        upperBodyLayer = -1;
 
         playerAnimator = null;
         cachedToolVisuals = null;
@@ -383,6 +410,8 @@ public class PlayerToolController : MonoBehaviour
 
         if (playerAnimator == null || playerAnimator.runtimeAnimatorController == null)
             return;
+
+        upperBodyLayer = playerAnimator.GetLayerIndex("UpperBody");
 
         AnimatorControllerParameter[] parameters = playerAnimator.parameters;
         if (parameters == null) return;
@@ -447,6 +476,10 @@ public class PlayerToolController : MonoBehaviour
                 {
                     hasPullSpeedParam = true;
                     pullSpeedParamHash = Animator.StringToHash(pullSpeedParam);
+                }
+                else if (p.name == "WalkSpeed")
+                {
+                    hasWalkSpeedParam = true;
                 }
                 else if (p.name == "Speed")
                 {
@@ -541,6 +574,11 @@ public class PlayerToolController : MonoBehaviour
 
         FarmActionTimingProfile profile = GetTimingProfile(actionType);
         activeActionCancelCallback = onCancelled;
+        activeActionType = actionType;
+        actionElapsed = 0f;
+        actionDurationNow = Mathf.Max(0.05f, profile != null ? profile.actionDuration : 1f);
+        actionStartPos = playerTransform != null ? playerTransform.position : Vector3.zero;
+        isUpperBodyAction = false;
         activeActionRoutine = StartCoroutine(RunTimedFarmActionRoutine(profile, onImpact));
         return true;
     }
@@ -550,23 +588,89 @@ public class PlayerToolController : MonoBehaviour
         float totalDuration = profile != null ? Mathf.Max(0.05f, profile.actionDuration) : 1f;
         float impactNorm = profile != null ? Mathf.Clamp01(profile.impactNormalizedTime) : 0.45f;
         float impactDelay = Mathf.Clamp(totalDuration * impactNorm, 0f, totalDuration);
-        float remainingDuration = Mathf.Max(0f, totalDuration - impactDelay);
 
-        if (impactDelay > 0f)
+        while (actionElapsed < impactDelay && !WalkedOutOfReach())
         {
-            yield return new WaitForSeconds(impactDelay);
+            yield return null;
+            actionElapsed += Time.deltaTime;
         }
 
         // Vuruş/etki anı gerçekleşti; iptal geri çağrısı artık geçersiz
         activeActionCancelCallback = null;
         onImpact?.Invoke();
 
-        if (remainingDuration > 0f)
+        // Yürüyorsa animasyonun kalanını bekletme; duruyorsa sonuna kadar oynasın
+        float afterImpact = 0f;
+        while (actionElapsed < totalDuration && !(isUpperBodyAction && afterImpact >= UpperBodyFollowThrough))
         {
-            yield return new WaitForSeconds(remainingDuration);
+            yield return null;
+            actionElapsed += Time.deltaTime;
+            afterImpact += Time.deltaTime;
         }
 
         activeActionRoutine = null;
+        isUpperBodyAction = false;
+    }
+
+    bool WalkedOutOfReach()
+    {
+        if (!isUpperBodyAction || playerTransform == null) return false;
+        Vector3 d = playerTransform.position - actionStartPos;
+        d.y = 0f;
+        return d.magnitude > actionLeashDistance;
+    }
+
+    // Oyuncu iş sırasında yürümeye başlayınca: bacaklar yürüyüşe geçer, kollar işe kaldığı yerden devam eder
+    public void WalkDuringAction()
+    {
+        if (isUpperBodyAction || !CanWalkDuringAction || playerAnimator == null) return;
+
+        isUpperBodyAction = true;
+        smoothTurnTimer = 0f; // artık yürüdüğü yöne dönsün
+
+        int trigger = ActionTriggerHash(activeActionType);
+        if (trigger != 0) playerAnimator.ResetTrigger(trigger);
+        if (hasPickupTrigger) playerAnimator.ResetTrigger(pickupTriggerHash);
+
+        int stateHash = Animator.StringToHash(ActionStateName(activeActionType));
+        bool inAction = playerAnimator.GetCurrentAnimatorStateInfo(0).shortNameHash == stateHash ||
+                        (playerAnimator.IsInTransition(0) && playerAnimator.GetNextAnimatorStateInfo(0).shortNameHash == stateHash);
+        if (inAction) playerAnimator.CrossFadeInFixedTime(WalkingStateHash, 0.2f, 0);
+
+        playerAnimator.Play(stateHash, upperBodyLayer, Mathf.Clamp01(actionElapsed / actionDurationNow));
+    }
+
+    int ActionTriggerHash(FarmActionType type)
+    {
+        switch (type)
+        {
+            case FarmActionType.Plant: return hasPlantTrigger ? plantTriggerHash : 0;
+            case FarmActionType.Water: return hasWaterTrigger ? waterTriggerHash : 0;
+            case FarmActionType.Scythe: return hasCutWeedTrigger ? cutWeedTriggerHash : 0;
+            default: return hasHoeTrigger ? hoeTriggerHash : 0;
+        }
+    }
+
+    static string ActionStateName(FarmActionType type)
+    {
+        switch (type)
+        {
+            case FarmActionType.Plant: return "Plant";
+            case FarmActionType.Water: return "Water";
+            case FarmActionType.Scythe: return "CutWeed";
+            default: return "Hoe";
+        }
+    }
+
+    void UpdateUpperBodyLayer()
+    {
+        if (playerAnimator == null || upperBodyLayer <= 0 || playerAnimator.runtimeAnimatorController == null) return;
+        bool active = isUpperBodyAction && IsActionLocked;
+        float target = active ? 1f : 0f;
+        if (!Mathf.Approximately(upperBodyWeight, target))
+            upperBodyWeight = Mathf.MoveTowards(upperBodyWeight, target, Time.deltaTime * 5f);
+        playerAnimator.SetLayerWeight(upperBodyLayer, Mathf.SmoothStep(0f, 1f, upperBodyWeight));
+        if (hasWalkSpeedParam) playerAnimator.SetFloat(WalkSpeedHash, active ? WalkAnimSpeedDuringAction : 1f);
     }
 
     public void CancelActiveFarmAction()
@@ -576,6 +680,7 @@ public class PlayerToolController : MonoBehaviour
             StopCoroutine(activeActionRoutine);
             activeActionRoutine = null;
         }
+        isUpperBodyAction = false;
 
         if (activeActionCancelCallback != null)
         {
@@ -1053,6 +1158,8 @@ public class PlayerToolController : MonoBehaviour
 
     void LateUpdate()
     {
+        UpdateUpperBodyLayer();
+
         if (PauseMenuManager.isPaused || FlowerBloomCinematic.isCinematicActive || EndingManager.isEndingActive) return;
         if (playerTransform == null || mainCam == null)
         {

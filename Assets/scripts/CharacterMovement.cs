@@ -155,8 +155,9 @@ public class CharacterMovement : MonoBehaviour
             return;
         }
 
-        // Tarım aksiyonu veya hasat çekme animasyonu sürerken karakter hareket kilidi
-        if (PlayerToolController.Instance != null && PlayerToolController.Instance.IsMovementLocked)
+        // Hasat çekerken karakter yerinde durur; çapalama, ekme, sulama ve biçmede yavaşça yürüyebilir
+        PlayerToolController tools = PlayerToolController.Instance;
+        if (tools != null && tools.IsMovementLocked && !tools.CanWalkDuringAction)
         {
             SetWalkingAnimatorState(false, 0f);
             return;
@@ -194,19 +195,26 @@ public class CharacterMovement : MonoBehaviour
 
         Vector3 movement = (forward * z + right * x).normalized;
 
+        float currentSpeed = speed;
         if (movement.magnitude > 0.1f)
         {
+            if (tools != null && tools.CanWalkDuringAction)
+            {
+                currentSpeed *= tools.ActionMoveMultiplier;
+                tools.WalkDuringAction();
+            }
+
             Quaternion targetRotation = Quaternion.LookRotation(movement);
             transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, 0.15f);
 
-            SetWalkingAnimatorState(true, speed);
+            SetWalkingAnimatorState(true, currentSpeed);
         }
         else
         {
             SetWalkingAnimatorState(false, 0f);
         }
 
-        MoveWithCollision(movement * speed * Time.deltaTime);
+        MoveWithCollision(movement * currentSpeed * Time.deltaTime);
     }
 
     // ---- Çarpışmalı hareket ----

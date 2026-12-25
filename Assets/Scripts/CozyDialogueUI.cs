@@ -51,6 +51,20 @@ public class CozyDialogueUI : MonoBehaviour
 
     // Çalışma anı durumları
     private bool isOpen = false;
+    private string currentSpeaker = "";
+    private bool currentLineHasWords = false;
+    private float lineCompletedAt = 0f;
+
+    // Karşıdaki karakter şu an konuşuyor mu? Ölüm'ün sırasında, "..." satırlarında ve satır bitince susar.
+    // speaker verilirse yalnızca o kişinin satırlarında true döner.
+    public static bool IsNpcSpeaking(string speaker = null)
+    {
+        if (!IsOpen || !Instance.currentLineHasWords) return false;
+        string current = Instance.currentSpeaker;
+        if (current.IndexOf("Ölüm", StringComparison.OrdinalIgnoreCase) >= 0) return false;
+        if (!string.IsNullOrEmpty(speaker) && current.IndexOf(speaker, StringComparison.OrdinalIgnoreCase) < 0) return false;
+        return !Instance.isCurrentLineComplete || Time.unscaledTime - Instance.lineCompletedAt < 1.2f;
+    }
     private string[] currentLines;
     private int currentLineIndex = 0;
     private Action onCompleteCallback;
@@ -358,6 +372,9 @@ public class CozyDialogueUI : MonoBehaviour
             speakerBadgeObj.SetActive(false);
         }
 
+        currentSpeaker = speakerName ?? "";
+        currentLineHasWords = HasSpokenWords(body);
+
         // Aktif konuşmacıya göre portre parlaklığını ayarla
         UpdatePortraitTargetsForSpeaker(rawLine, speakerName);
 
@@ -380,8 +397,18 @@ public class CozyDialogueUI : MonoBehaviour
         }
     }
 
+    // Etiketler ve (parantez içi) anlatım çıkarılınca geriye söz kalıyor mu?
+    static bool HasSpokenWords(string body)
+    {
+        string spoken = Regex.Replace(body ?? "", @"<[^>]*>|\([^)]*\)", "");
+        foreach (char c in spoken)
+            if (char.IsLetter(c)) return true;
+        return false;
+    }
+
     void CompleteCurrentLineImmediately()
     {
+        lineCompletedAt = Time.unscaledTime;
         isCurrentLineComplete = true;
         revealedCharsFloat = totalVisibleChars;
         lastRenderedChars = totalVisibleChars;

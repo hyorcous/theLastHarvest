@@ -90,6 +90,16 @@ public class MotherHouseNPC : MonoBehaviour
         }
     }
 
+    private bool isInConversation = false;
+
+    // Konuşma animasyonu yalnızca annenin kendi satırlarında oynar
+    void LateUpdate()
+    {
+        if (!isInConversation) return;
+        if (!CozyDialogueUI.IsOpen) isInConversation = false;
+        SetTalking(CozyDialogueUI.IsNpcSpeaking());
+    }
+
     void OnDisable()
     {
         HidePrompt();
@@ -215,10 +225,9 @@ public class MotherHouseNPC : MonoBehaviour
             chosenLines = worriedLines;
         }
 
-        SetTalking(true);
+        isInConversation = true;
         CozyDialogueUI.Show(chosenLines, onComplete: () =>
         {
-            SetTalking(false);
             if (deliveringNow && GameManager.Instance != null)
             {
                 if (GameManager.Instance.UseCrop(CropType.Pumpkin, requiredPumpkins))

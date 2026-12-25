@@ -83,6 +83,16 @@ public class DeliveryNPC : MonoBehaviour
         }
     }
 
+    private bool isInConversation = false;
+
+    // Konuşma animasyonu yalnızca annenin kendi satırlarında oynar
+    void LateUpdate()
+    {
+        if (!isInConversation) return;
+        if (!CozyDialogueUI.IsOpen) isInConversation = false;
+        SetTalking(CozyDialogueUI.IsNpcSpeaking());
+    }
+
     void OnDisable()
     {
         NPCInteractionProximity.Unregister(this);
@@ -225,7 +235,7 @@ public class DeliveryNPC : MonoBehaviour
 
     void StartLines(string[] lines)
     {
-        SetTalking(true);
-        CozyDialogueUI.Show(lines, onComplete: () => SetTalking(false));
+        isInConversation = true;
+        CozyDialogueUI.Show(lines);
     }
 }

@@ -149,6 +149,24 @@ public class FlourArgumentNPC : MonoBehaviour
         }
     }
 
+    static readonly int IsTalkingHash = Animator.StringToHash("IsTalking");
+    private Animator[] bodies;
+    private bool isInConversation = false;
+
+    // Satır kimdeyse o karakter konuşur, diğeri dinler
+    void LateUpdate()
+    {
+        if (!isInConversation) return;
+        if (!CozyDialogueUI.IsOpen) isInConversation = false;
+
+        foreach (Animator body in bodies)
+        {
+            if (body == null || !body.isActiveAndEnabled || body.runtimeAnimatorController == null) continue;
+            string speaker = body.name.Contains("Baker") ? "Fırıncı" : "Kasabalı";
+            body.SetBool(IsTalkingHash, CozyDialogueUI.IsNpcSpeaking(speaker));
+        }
+    }
+
     void HidePrompt()
     {
         if (isShowingPrompt)
@@ -209,6 +227,8 @@ public class FlourArgumentNPC : MonoBehaviour
             chosenLines = arguingLines;
         }
 
+        if (bodies == null) bodies = GetComponentsInChildren<Animator>(true);
+        isInConversation = true;
         CozyDialogueUI.Show(chosenLines, onComplete: () =>
         {
             if (resolvingNow && GameManager.Instance != null)
