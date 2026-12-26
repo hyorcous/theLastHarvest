@@ -76,6 +76,19 @@ public static class IslandEnvironmentSetup
         SetupBridgeRocks(root);
         SetupAnimals(scene);
         SetupTownShore(root);
+        SetupProps(root);
+    }
+
+    // ---------------------------------------------------------------- Boş alanlar: Resources/Environment/IslandProps
+    // Yerleşim prefab'ın içinde; prefab'ı Unity'de açıp objeleri taşımak yeterli.
+
+    static void SetupProps(Transform root)
+    {
+        GameObject prefab = Resources.Load<GameObject>("Environment/IslandProps");
+        if (prefab == null) return;
+        GameObject props = Object.Instantiate(prefab, root);
+        props.name = prefab.name;
+        foreach (Collider c in props.GetComponentsInChildren<Collider>(true)) NavObstacles.TryCarve(c);
     }
 
     // ---------------------------------------------------------------- Kasaba kıyısı: kayaların üstünden denize yürünmesin

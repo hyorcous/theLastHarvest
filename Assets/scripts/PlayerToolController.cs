@@ -575,12 +575,23 @@ public class PlayerToolController : MonoBehaviour
         FarmActionTimingProfile profile = GetTimingProfile(actionType);
         activeActionCancelCallback = onCancelled;
         activeActionType = actionType;
+        activeActionTarget = targetWorldPos;
         actionElapsed = 0f;
         actionDurationNow = Mathf.Max(0.05f, profile != null ? profile.actionDuration : 1f);
         actionStartPos = playerTransform != null ? playerTransform.position : Vector3.zero;
         isUpperBodyAction = false;
         activeActionRoutine = StartCoroutine(RunTimedFarmActionRoutine(profile, onImpact));
         return true;
+    }
+
+    private Vector3 activeActionTarget;
+
+    // Sulama sürüyorsa hedef toprak ve animasyonun ilerlemesi (0-1)
+    public bool TryGetWatering(out Vector3 target, out float progress)
+    {
+        target = activeActionTarget;
+        progress = Mathf.Clamp01(actionElapsed / Mathf.Max(0.05f, actionDurationNow));
+        return activeActionRoutine != null && activeActionType == FarmActionType.Water;
     }
 
     IEnumerator RunTimedFarmActionRoutine(FarmActionTimingProfile profile, Action onImpact)

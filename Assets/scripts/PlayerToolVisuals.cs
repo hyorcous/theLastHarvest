@@ -245,6 +245,7 @@ public class PlayerToolVisuals : MonoBehaviour
         hoeInstance = PrepareToolInstance(hoeVisual, hoeInstance, "ToolVisual_Hoe", rightHandSocket, out hoeBaseScale, null);
         seedInstance = PrepareToolInstance(seedVisual, seedInstance, "ToolVisual_Seeds", rightHandSocket, out seedBaseScale, null);
         wateringCanInstance = PrepareToolInstance(wateringCanVisual, wateringCanInstance, "ToolVisual_WateringCan", rightHandSocket, out wateringCanBaseScale, null);
+        WateringPour.Attach(wateringCanInstance);
         scytheInstance = PrepareToolInstance(scytheVisual, scytheInstance, "ToolVisual_Scythe", rightHandSocket != null ? rightHandSocket : backSocket, out scytheBaseScale, scytheMaterialOverride);
     }
 

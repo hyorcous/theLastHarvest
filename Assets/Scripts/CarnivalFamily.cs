@@ -12,7 +12,7 @@ public class CarnivalFamily : MonoBehaviour
     private const int AppearDay = 4;
     private const float GroundY = -0.02f;
     private const float MotherScale = 1.68f;
-    private const float GirlScale = 1.46f;
+    private const float GirlScale = 1.68f; // annesiyle aynı ölçek: çocuk boyunda kalıyor
 
     private static readonly Vector3 MotherSpot = new Vector3(59.9f, GroundY, 5.5f);
 
@@ -66,7 +66,11 @@ public class CarnivalFamily : MonoBehaviour
     {
         if (scene.name == "HouseInteriorScene")
         {
-            if (!IsCarnivalDay()) return;
+            if (!IsCarnivalDay())
+            {
+                DressHouseGirl();
+                return;
+            }
             foreach (string name in new[] { "SickGirl", "MotherNPC" })
             {
                 GameObject go = GameObject.Find(name);
@@ -79,6 +83,29 @@ public class CarnivalFamily : MonoBehaviour
         GameObject host = new GameObject("CarnivalFamily (Runtime)");
         SceneManager.MoveGameObjectToScene(host, scene);
         host.AddComponent<CarnivalFamily>();
+    }
+
+    // Evdeki hasta kız annesine benzemiyordu (farklı ten, saç, kıyafet ve boy): yatakta aynı yerde,
+    // aynı animasyonla karnavaldaki kız modeli yatar
+    static void DressHouseGirl()
+    {
+        GameObject sick = GameObject.Find("SickGirl");
+        GameObject prefab = Resources.Load<GameObject>("Characters/Carnival_Girl");
+        Animator old = sick != null ? sick.GetComponentInChildren<Animator>() : null;
+        if (old == null || prefab == null || sick.transform.Find("SickGirlMatching") != null) return;
+
+        GameObject girl = Instantiate(prefab, sick.transform);
+        girl.name = "SickGirlMatching";
+        girl.transform.SetPositionAndRotation(old.transform.position + Vector3.down * 0.06f, old.transform.rotation);
+        girl.transform.localScale = Vector3.one * GirlScale / Mathf.Max(0.01f, sick.transform.lossyScale.x);
+
+        Animator animator = girl.GetComponentInChildren<Animator>();
+        if (animator != null)
+        {
+            animator.applyRootMotion = false;
+            animator.runtimeAnimatorController = old.runtimeAnimatorController;
+        }
+        old.gameObject.SetActive(false);
     }
 
     void Awake()

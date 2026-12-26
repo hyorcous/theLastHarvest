@@ -66,7 +66,7 @@ public class CurtainCall : MonoBehaviour
         new Actor { prefab = "Curtain_Farmer", kind = Kind.Human, x = -375f, scale = 1.80f, yaw = 160f, idle = "Idle", walk = "Walk" },
         new Actor { prefab = "Carnival_Mother", kind = Kind.Human, x = -165f, scale = 1.68f, yaw = 165f, idle = "Idle", walk = "Walk" },
         new Actor { prefab = "Curtain_Reaper", kind = Kind.Human, x = 45f, scale = 2.06f, yaw = 180f, idle = "Idle", walk = "Walking", lift = 0.05f },
-        new Actor { prefab = "Carnival_Girl", kind = Kind.Human, x = 265f, scale = 1.46f, yaw = 195f, idle = "HappyIdle", walk = "Walk" },
+        new Actor { prefab = "Carnival_Girl", kind = Kind.Human, x = 265f, scale = 1.68f, yaw = 195f, idle = "HappyIdle", walk = "Walk" },
         new Actor { prefab = "Curtain_Cat", kind = Kind.Animal, x = 445f, scale = 0.80f, yaw = 215f, walkYawOffset = -50f, idle = "Idle", walk = "Walk", lift = 0.05f },
         new Actor { prefab = "Curtain_Lamb", kind = Kind.Animal, x = 655f, scale = 1.00f, yaw = 230f, idle = "Idle", walk = "Walking" },
     };

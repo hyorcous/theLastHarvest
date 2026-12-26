@@ -113,6 +113,8 @@ public static class AutoSceneColliders
             foreach (Animator animator in root.GetComponentsInChildren<Animator>(true))
                 if (TryAddAnimalBox(animator.transform)) added++;
 
+        if (scene.name == "IslandScene") NavObstacles.Apply(scene);
+
         if (added > 0)
             Debug.Log($"[AutoSceneColliders] {scene.name}: {added} objeye collider eklendi.");
         return added;
