@@ -20,5 +20,14 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/PlayerRoomScene.unity
     guid: 144070279e2597e45a4286ebce89bc58
+  - enabled: 1
+    path: Assets/Scenes/DuckShootingScene.unity
+    guid: 2f2df6033f2ba2a419ab7c4d28646a50
+  - enabled: 1
+    path: Assets/Scenes/RingTossScene.unity
+    guid: a15b0b84d6f7d7c4ba4e40b62849aed6
+  - enabled: 1
+    path: Assets/Scenes/WhackAMoleScene.unity
+    guid: 7f9de0e48bd623f49a1b5b7bd3029b78
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
