@@ -76,19 +76,20 @@ public static class IslandEnvironmentSetup
         SetupBridgeRocks(root);
         SetupAnimals(scene);
         SetupTownShore(root);
-        SetupProps(root);
+        SideQuestWorld.Setup(root, SetupProps(root));
     }
 
     // ---------------------------------------------------------------- Boş alanlar: Resources/Environment/IslandProps
     // Yerleşim prefab'ın içinde; prefab'ı Unity'de açıp objeleri taşımak yeterli.
 
-    static void SetupProps(Transform root)
+    static Transform SetupProps(Transform root)
     {
         GameObject prefab = Resources.Load<GameObject>("Environment/IslandProps");
-        if (prefab == null) return;
+        if (prefab == null) return null;
         GameObject props = Object.Instantiate(prefab, root);
         props.name = prefab.name;
         foreach (Collider c in props.GetComponentsInChildren<Collider>(true)) NavObstacles.TryCarve(c);
+        return props.transform;
     }
 
     // ---------------------------------------------------------------- Kasaba kıyısı: kayaların üstünden denize yürünmesin
@@ -172,8 +173,7 @@ public static class IslandEnvironmentSetup
                     cow ? "<i>(İnek başını uzatır, ılık burnunu eline dokundurur.)</i>"
                         : "<i>(Kuzu önce ürker, sonra yumuşak başını avucuna yaslar.)</i>"
                 };
-                pet.canInteract = () => !QuestJournal.IsAnimalPetted(id);
-                pet.onInspectEnded += () => QuestJournal.OnAnimalPetted(id);
+                SideQuestWorld.SetupAnimal(pet, cow, id);
             }
     }
 
@@ -273,6 +273,7 @@ public static class IslandEnvironmentSetup
         Transform repaired = new GameObject("Saglam").transform;
         repaired.SetParent(holder, false);
 
+        RepairableObject repair = holder.gameObject.AddComponent<RepairableObject>();
         Vector3 up = Vector3.up;
         for (int i = 0; i < pieces.Count; i++)
         {
@@ -286,6 +287,7 @@ public static class IslandEnvironmentSetup
             bool fallen = i % 2 == 1;
             copy.transform.RotateAround(foot, spot.along, fallen ? 82f : -38f);
             copy.transform.RotateAround(foot, up, fallen ? 17f : -8f);
+            repair.AddPiece(copy.transform, pieces[i].transform.position, pieces[i].transform.rotation);
 
             pieces[i].transform.SetParent(repaired, true);
         }
@@ -297,13 +299,13 @@ public static class IslandEnvironmentSetup
 
         repaired.gameObject.SetActive(false);
 
-        RepairableObject repair = holder.gameObject.AddComponent<RepairableObject>();
         repair.repairID = spot.id;
         repair.displayName = "Kırık Çit";
         repair.brokenVisual = broken.gameObject;
         repair.repairedVisual = repaired.gameObject;
         repair.requiredMaterials = MaterialsPerFence;
         repair.interactRange = 2f;
+        repair.hammerHits = 3;
         repair.minRepairDay = 2;
         repair.lockedBeforeDayMessage = "Önce tarlayı toparlayayım, çitlere yarın bakabilirim.";
     }

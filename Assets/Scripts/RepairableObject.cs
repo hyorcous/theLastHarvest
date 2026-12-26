@@ -30,6 +30,64 @@ public class RepairableObject : MonoBehaviour
     private bool isShowingPrompt = false;
     private Vector3 repairedBaseScale = Vector3.one;
 
+    // Tamir sırasında her çekiç vuruşuyla doğrulan kırık parçalar
+    private struct Piece
+    {
+        public Transform transform;
+        public Vector3 brokenPosition, soundPosition;
+        public Quaternion brokenRotation, soundRotation;
+    }
+    private readonly System.Collections.Generic.List<Piece> pieces = new System.Collections.Generic.List<Piece>();
+    private bool isHammering = false;
+    private float raise = 0f;
+    private float raiseTarget = 0f;
+
+    [Tooltip("0'dan büyükse oyuncu diz çöküp bu kadar kez çekiç vurur; süre buna göre ayarlanır.")]
+    public int hammerHits = 0;
+
+    public void AddPiece(Transform piece, Vector3 soundPosition, Quaternion soundRotation)
+    {
+        pieces.Add(new Piece
+        {
+            transform = piece,
+            brokenPosition = piece.position, brokenRotation = piece.rotation,
+            soundPosition = soundPosition, soundRotation = soundRotation
+        });
+    }
+
+    void SetHammering(bool on)
+    {
+        if (on == isHammering) return;
+        isHammering = on;
+        if (!on)
+        {
+            RepairHammer.End();
+            raiseTarget = 0f; // yarıda bırakılırsa parçalar geri devrilir
+            return;
+        }
+        Vector3 closest = GetClosestPoint(playerTransform.position);
+        RepairHammer.Begin(playerTransform, closest, () => raiseTarget = Mathf.Min(0.92f, raiseTarget + 0.92f / Mathf.Max(1, hammerHits)));
+    }
+
+    Vector3 GetClosestPoint(Vector3 from)
+    {
+        BoxCollider box = GetComponent<BoxCollider>();
+        return box != null ? box.ClosestPoint(from) : transform.position;
+    }
+
+    void UpdatePieces()
+    {
+        if (pieces.Count == 0 || Mathf.Approximately(raise, raiseTarget)) return;
+        raise = Mathf.MoveTowards(raise, raiseTarget, Time.deltaTime * 2.6f);
+        foreach (Piece p in pieces)
+        {
+            if (p.transform == null) continue;
+            p.transform.SetPositionAndRotation(
+                Vector3.Lerp(p.brokenPosition, p.soundPosition, raise),
+                Quaternion.Slerp(p.brokenRotation, p.soundRotation, raise));
+        }
+    }
+
     public string GetResolvedID()
     {
         if (!string.IsNullOrEmpty(repairID))
@@ -51,6 +109,8 @@ public class RepairableObject : MonoBehaviour
         {
             repairedBaseScale = repairedVisual.transform.localScale;
         }
+
+        if (hammerHits > 0) holdDuration = RepairHammer.DurationForHits(hammerHits);
 
         isRepaired = GameManager.Instance != null && GameManager.Instance.IsObjectRepaired(GetResolvedID());
         ApplyVisualState(isRepaired);
@@ -109,6 +169,7 @@ public class RepairableObject : MonoBehaviour
     void OnDisable()
     {
         holdTimer = 0f;
+        if (isHammering) SetHammering(false);
         HidePromptIfOwner();
     }
 
@@ -162,6 +223,15 @@ public class RepairableObject : MonoBehaviour
     void Update()
     {
         if (isRepaired) return;
+
+        UpdateInteraction();
+        // Tuş bırakıldı, menü açıldı ya da uzaklaşıldıysa çekiç de dursun
+        if (hammerHits > 0 && !isRepaired) SetHammering(holdTimer > 0f);
+        UpdatePieces();
+    }
+
+    void UpdateInteraction()
+    {
 
         if (IsBlockedByGameState())
         {
@@ -278,6 +348,7 @@ public class RepairableObject : MonoBehaviour
 
         isRepaired = true;
         holdTimer = 0f;
+        if (isHammering) SetHammering(false);
 
         if (GameManager.Instance != null)
         {

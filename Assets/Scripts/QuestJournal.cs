@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 // Görev günlüğü: ana hikâye adımları (gün gün) + yan görevler.
@@ -17,6 +18,7 @@ public static class QuestJournal
     public struct SideQuest
     {
         public string id;
+        public int day; // açıldığı gün
         public string title;
         public string shortTitle;
         public string description;
@@ -98,6 +100,81 @@ public static class QuestJournal
         list.Add(new Entry { day = day, text = text, state = done ? EntryState.Done : EntryState.Pending });
     }
 
+    // ---------------------------------------------------------------- Günlere yayılan adımlı yan görevler
+    // Adımlar SideQuestWorld'de yapılır ve GameManager.sideSteps içinde "görev:adım" olarak tutulur.
+
+    private class StepQuest
+    {
+        public string id, title, shortTitle, description, celebrate;
+        public int day, target, seeds, materials;
+    }
+
+    public const int SuppliesTarget = 4;
+
+    private static readonly StepQuest[] StepQuests =
+    {
+        new StepQuest { id = "trees", day = 2, target = 3, seeds = 1, title = "Kasabaya Can Suyu", shortTitle = "Kuru ağaçlar",
+            description = "Kasabadaki 3 kuru ağacı sula [E]. Her ağaç kaptan 1 su ister.", celebrate = "Kasabanın ağaçları yeşerdi" },
+        new StepQuest { id = "feed", day = 3, target = 2, seeds = 1, title = "Hayvanları Besle", shortTitle = "Hayvanları besle",
+            description = "Ahırın yanındaki balyalardan saman al, ineğe ve kuzuya ver [E].", celebrate = "Hayvanlar doydu" },
+        new StepQuest { id = "supplies", day = 3, target = SuppliesTarget, seeds = 1, materials = 2, title = "Dökülen Erzak", shortTitle = "Dökülen erzak",
+            description = $"Kasabaya saçılan {SuppliesTarget} erzak çuvalını topla [E].", celebrate = "Kasabanın erzağı toplandı" },
+        new StepQuest { id = "stalls", day = 4, target = 3, title = "Karnavalı Gez", shortTitle = "Karnaval stantları",
+            description = "Karnaval alanındaki stantlara, çadıra ve oyun standına bak [E].", celebrate = "Karnavalı gezdin" },
+        new StepQuest { id = "farewell", day = 4, target = 3, title = "Dostlarla Veda", shortTitle = "Dostlarla veda",
+            description = "Çiftlikte inekle, kuzuyla ve kara kediyle vedalaş [E].", celebrate = "Dostlarınla vedalaştın" },
+    };
+
+    static string RewardText(StepQuest q)
+    {
+        if (q.seeds <= 0) return "4. güne özel";
+        return $"Ödül: +{q.seeds} tohum" + (q.materials > 0 ? $", +{q.materials} malzeme" : "");
+    }
+
+    public static bool HasStep(string step) => GameManager.Instance != null && GameManager.Instance.sideSteps.Contains(step);
+    public static void AddStep(string step) => Remember(GameManager.Instance != null ? GameManager.Instance.sideSteps : null, step);
+
+    public static int CountSteps(string questId)
+    {
+        int n = 0;
+        if (GameManager.Instance != null)
+            foreach (string s in GameManager.Instance.sideSteps)
+                if (s.StartsWith(questId + ":")) n++;
+        return n;
+    }
+
+    // Günü gelmiş ve henüz bitmemiş mi?
+    public static bool IsStepQuestActive(string questId)
+    {
+        GameManager gm = GameManager.Instance;
+        if (gm == null || gm.sideQuestsDone.Contains(questId)) return false;
+        foreach (StepQuest q in StepQuests)
+            if (q.id == questId) return gm.currentDay >= q.day && CountSteps(questId) < q.target;
+        return false;
+    }
+
+    static void CheckStepQuests(GameManager gm)
+    {
+        foreach (StepQuest q in StepQuests)
+        {
+            if (gm.currentDay < q.day || gm.sideQuestsDone.Contains(q.id) || CountSteps(q.id) < q.target) continue;
+            gm.sideQuestsDone.Add(q.id);
+            string reward = "";
+            if (q.seeds > 0)
+            {
+                foreach (CropType t in CropUtility.AllCrops) gm.AddSeeds(t, q.seeds);
+                reward = $"  ·  her türden +{q.seeds} tohum";
+            }
+            if (q.materials > 0)
+            {
+                gm.AddRepairMaterial(q.materials);
+                reward += $", +{q.materials} malzeme";
+            }
+            CozyHUDManager.CelebrateQuest(q.celebrate + reward, CropType.None);
+            return; // aynı anda iki kutlama üst üste binmesin
+        }
+    }
+
     // ---------------------------------------------------------------- Yan görevler
 
     static bool WeedsQuestUnlocked(GameManager gm) => gm.hasTalkedToKeeperDay1 || gm.currentDay > 1;
@@ -118,6 +195,7 @@ public static class QuestJournal
         list.Add(new SideQuest
         {
             id = "weeds",
+            day = 1,
             title = "Kuru Otları Temizle",
             shortTitle = "Kuru otlar",
             description = "Kuru otları tırpanla biç [4]. Çıkan dallar çitleri onarmaya yarar.",
@@ -133,6 +211,7 @@ public static class QuestJournal
         list.Add(new SideQuest
         {
             id = "fences",
+            day = 2,
             title = "Çitleri Onar",
             shortTitle = "Kırık çitler",
             description = $"Kırık çitlerin yanında [E]'ye basılı tut. Her çit {IslandEnvironmentSetup.MaterialsPerFence} malzeme ister (elinde: {gm.repairMaterials}).",
@@ -147,6 +226,7 @@ public static class QuestJournal
         list.Add(new SideQuest
         {
             id = "animals",
+            day = 1,
             title = "Hayvanlarla Tanış",
             shortTitle = "Çiftlik hayvanları",
             description = "Ahırın yanındaki ineği ve kuzuyu sev [E].",
@@ -161,6 +241,7 @@ public static class QuestJournal
         list.Add(new SideQuest
         {
             id = "villagers",
+            day = 2,
             title = "Kasabalılarla Tanış",
             shortTitle = "Kasabalılar",
             description = $"Kasabada {VillagerTarget} farklı kasabalıyla konuş [E].",
@@ -176,6 +257,7 @@ public static class QuestJournal
         list.Add(new SideQuest
         {
             id = "cat",
+            day = 1,
             title = "Kara Kedi'yi Sev",
             shortTitle = "Kara Kedi'yi sev",
             description = "Çiftlikte dolaşan üç bacaklı kara kediyi bugün bir kez sev [E].",
@@ -186,6 +268,28 @@ public static class QuestJournal
             unlocked = weedsUnlocked,
             done = pettedToday
         });
+
+        foreach (StepQuest q in StepQuests)
+        {
+            bool done = gm.sideQuestsDone.Contains(q.id);
+            list.Add(new SideQuest
+            {
+                id = q.id,
+                day = q.day,
+                title = q.title,
+                shortTitle = q.shortTitle,
+                description = q.description,
+                reward = RewardText(q),
+                lockedHint = $"{q.day}. günde açılır.",
+                progress = done ? q.target : Mathf.Min(CountSteps(q.id), q.target),
+                target = q.target,
+                unlocked = gm.currentDay >= q.day,
+                done = done
+            });
+        }
+
+        // Önce yapılabilecekler (en yeni günün görevi üstte), sonra bitenler, en sonda kilitliler
+        list = list.OrderBy(q => q.done ? 1 : q.unlocked ? 0 : 2).ThenBy(q => q.unlocked && !q.done ? -q.day : q.day).ToList();
 
         return list;
     }
@@ -229,7 +333,10 @@ public static class QuestJournal
             gm.villagerQuestDone = true;
             foreach (CropType t in CropUtility.AllCrops) gm.AddSeeds(t, VillagerRewardSeedsPerType);
             CozyHUDManager.CelebrateQuest($"Kasabalılarla tanıştın  ·  her türden +{VillagerRewardSeedsPerType} tohum", CropType.None);
+            return;
         }
+
+        CheckStepQuests(gm);
     }
 
     public static void OnVillagerMet(string id) => Remember(GameManager.Instance != null ? GameManager.Instance.metVillagers : null, id);
@@ -254,6 +361,7 @@ public static class QuestJournal
         GameManager gm = GameManager.Instance;
         if (gm == null) return null;
         gm.lastCatPetDay = gm.currentDay;
+        if (gm.currentDay >= 4) AddStep("farewell:cat");
 
         switch (gm.currentDay)
         {

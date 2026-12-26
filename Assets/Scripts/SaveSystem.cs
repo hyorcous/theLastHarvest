@@ -72,6 +72,8 @@ public static class SaveSystem
         public List<string> metVillagers = new List<string>();
         public bool animalQuestDone = false;
         public bool villagerQuestDone = false;
+        public List<string> sideSteps = new List<string>();
+        public List<string> sideQuestsDone = new List<string>();
 
         // Su kabı seviyesi
         public bool hasWaterData = false;
@@ -196,6 +198,8 @@ public static class SaveSystem
                 data.metVillagers = new List<string>(gm.metVillagers);
                 data.animalQuestDone = gm.animalQuestDone;
                 data.villagerQuestDone = gm.villagerQuestDone;
+                data.sideSteps = new List<string>(gm.sideSteps);
+                data.sideQuestsDone = new List<string>(gm.sideQuestsDone);
 
                 data.hasWaterData = true;
                 data.currentWater = Mathf.Clamp(gm.currentWater, 0, Mathf.Max(1, gm.maxWater));
@@ -354,6 +358,8 @@ public static class SaveSystem
             gm.metVillagers = data.metVillagers != null ? new List<string>(data.metVillagers) : new List<string>();
             gm.animalQuestDone = data.animalQuestDone;
             gm.villagerQuestDone = data.villagerQuestDone;
+            gm.sideSteps = data.sideSteps != null ? new List<string>(data.sideSteps) : new List<string>();
+            gm.sideQuestsDone = data.sideQuestsDone != null ? new List<string>(data.sideQuestsDone) : new List<string>();
 
             if (data.hasWaterData)
                 gm.SetWater(data.currentWater);

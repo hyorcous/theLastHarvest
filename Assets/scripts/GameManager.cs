@@ -52,6 +52,8 @@ public class GameManager : MonoBehaviour
     public List<string> metVillagers = new List<string>();  // Tanışılan kasabalılar
     public bool animalQuestDone = false;
     public bool villagerQuestDone = false;
+    public List<string> sideSteps = new List<string>();      // Yeni yan görevlerde yapılan adımlar ("trees:0" gibi)
+    public List<string> sideQuestsDone = new List<string>(); // Ödülü verilmiş yeni yan görevler
 
     [Header("Kayıt Ayarları")]
     public bool autoSaveOnNewDay = true;
@@ -574,6 +576,8 @@ public class GameManager : MonoBehaviour
         metVillagers = new List<string>();
         animalQuestDone = false;
         villagerQuestDone = false;
+        sideSteps = new List<string>();
+        sideQuestsDone = new List<string>();
 
         soilTileStates.Clear();
         InitializeInventory(true);

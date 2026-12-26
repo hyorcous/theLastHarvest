@@ -125,8 +125,9 @@ public class PlayerToolVisuals : MonoBehaviour
         if (toolOrHolsterChanged)
         {
             lastHolsterSetting = holsterScytheOnBackWhenUnequipped;
+            // force: gizleme durumu az önce kaydedildiği için false olursa değişiklik atlanır, alet elde kalır
             lastHidingHandTools = isHidingHandTools;
-            ApplyActiveToolState(force: false);
+            ApplyActiveToolState(force: true);
         }
 
         // Play Mode'da Inspector'dan değiştirilen offsetleri her karede anlık yansıt
@@ -313,7 +314,7 @@ public class PlayerToolVisuals : MonoBehaviour
 
     bool IsHidingHandToolsNow()
     {
-        return toolController != null && toolController.IsPullingHarvest;
+        return RepairHammer.IsActive || (toolController != null && toolController.IsPullingHarvest);
     }
 
     public void RefreshVisualsNow()

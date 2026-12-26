@@ -150,7 +150,7 @@ public class PlayerToolController : MonoBehaviour
     public float HarvestHoldDuration => harvestPullDuration;
     public bool IsPullingHarvest => activePullTile != null;
     public bool IsActionLocked => activeActionRoutine != null;
-    public bool IsMovementLocked => IsActionLocked || IsPullingHarvest;
+    public bool IsMovementLocked => IsActionLocked || IsPullingHarvest || RepairHammer.IsActive;
 
     [Header("Ekim Yaparken Yürüme")]
     [Tooltip("Çapalama, ekme, sulama ve biçme sırasında yürüme hızı çarpanı")]
@@ -162,7 +162,7 @@ public class PlayerToolController : MonoBehaviour
     const float WalkAnimSpeedDuringAction = 0.7f;
 
     // Animator'da "UpperBody" katmanı varsa iş sırasında yürünebilir; yoksa eski kilit geçerlidir
-    public bool CanWalkDuringAction => IsActionLocked && !IsPullingHarvest && upperBodyLayer > 0;
+    public bool CanWalkDuringAction => IsActionLocked && !RepairHammer.IsActive && !IsPullingHarvest && upperBodyLayer > 0;
     public float ActionMoveMultiplier => CanWalkDuringAction ? actionMoveMultiplier : 1f;
 
     private float yaw = DefaultYaw;
@@ -258,6 +258,9 @@ public class PlayerToolController : MonoBehaviour
         {
             isInventoryOpen = false;
             Instance = null;
+            // Sahneyle gelen kopya GameManager silinirken asıl kontrolcü sahipsiz kalmasın
+            foreach (PlayerToolController other in FindObjectsByType<PlayerToolController>(FindObjectsInactive.Exclude))
+                if (other != this) { Instance = other; break; }
         }
     }
 
