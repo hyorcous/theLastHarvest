@@ -6,10 +6,11 @@ public class SleepBed : MonoBehaviour
     public string promptText = "[E] Uyu (Yeni Gün)";
     public float interactDistance = 2.8f;
 
-    [Header("Uyku Saati Kontrolü")]
-    [Tooltip("Kapalı yaparsan günün her saatinde uyuyabilirsin")]
-    public bool requireMinSleepTime = true;
-    [Range(0f, 1f)] public float minSleepTime = 0.75f; // 0.75 = 18:00
+    [Header("Erken Uyku Uyarısı")]
+    [Tooltip("Günün işi bitmemişse ilk [E] uyarır; bu süre (sn) içinde ikinci [E] yine de uyutur.")]
+    public float confirmWindow = 6f;
+
+    private float confirmUntil = -1f;
 
     private Transform playerTransform;
     private bool isPlayerNear = false;
@@ -71,7 +72,8 @@ public class SleepBed : MonoBehaviour
             return;
         }
 
-        isPlayerNear = Vector3.Distance(transform.position, playerTransform.position) <= interactDistance;
+        isPlayerNear = Vector3.Distance(transform.position, playerTransform.position) <= interactDistance
+            && InteractionFocus.Offer(this, transform.position, playerTransform);
 
         if (isPlayerNear)
         {
@@ -107,13 +109,14 @@ public class SleepBed : MonoBehaviour
         if (isSleeping || (SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping))
             return;
 
-        float currentTime = GetCurrentTimeOfDay();
-
-        if (requireMinSleepTime && currentTime < minSleepTime)
+        // Her saatte uyunabilir; günün işi yarımsa oyuncuyu bir kez uyar
+        if (GameManager.Instance != null && !GameManager.Instance.IsTodaysWorkDone() && Time.time > confirmUntil)
         {
-            ShowMessage("Uyumak için henüz çok erken! (18:00'den sonra uyuyabilirsin)");
+            confirmUntil = Time.time + confirmWindow;
+            ShowMessage("Bugünün işleri bitmedi. Yine de uyumak için tekrar [E]");
             return;
         }
+        confirmUntil = -1f;
 
         HidePrompt();
         isSleeping = true;
@@ -166,13 +169,6 @@ public class SleepBed : MonoBehaviour
             ? GameManager.Instance.currentDay
             : (DayNightCycle.Instance != null ? DayNightCycle.Instance.currentDay : 2);
         ShowMessage($"Gün {newDay} başladı! Günaydın.");
-    }
-
-    float GetCurrentTimeOfDay()
-    {
-        if (GameManager.Instance != null) return GameManager.Instance.timeOfDay;
-        if (DayNightCycle.Instance != null) return DayNightCycle.Instance.timeOfDay;
-        return 0.75f;
     }
 
     void ShowMessage(string msg)

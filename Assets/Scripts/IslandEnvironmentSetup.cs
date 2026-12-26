@@ -74,6 +74,94 @@ public static class IslandEnvironmentSetup
         SetupFences(root);
         SetupGround();
         SetupBridgeRocks(root);
+        SetupAnimals(scene);
+        SetupTownShore(root);
+    }
+
+    // ---------------------------------------------------------------- Kasaba kıyısı: kayaların üstünden denize yürünmesin
+
+    static void SetupTownShore(Transform root)
+    {
+        Transform shore = new GameObject("TownShoreRails").transform;
+        shore.SetParent(root, false);
+
+        const float west = 42.2f, east = 90.9f, south = -23.8f, north = 18.4f;
+        const float bridgeSouth = -2.0f, bridgeNorth = 7.3f;   // köprünün kasabaya bağlandığı aralık
+        const float pierWest = 66.4f, pierEast = 70.4f;        // deniz fenerine giden yol
+        Vector2 light = new Vector2(68.4f, -34.6f);            // fener adacığının merkezi
+        const float lightRadius = 3.4f;
+
+        Rail(shore, new Vector2(west, north), new Vector2(east, north));
+        Rail(shore, new Vector2(east, north), new Vector2(east, south));
+        Rail(shore, new Vector2(west, south), new Vector2(west, bridgeSouth));
+        Rail(shore, new Vector2(west, bridgeNorth), new Vector2(west, north));
+        Rail(shore, new Vector2(west, south), new Vector2(pierWest, south));
+        Rail(shore, new Vector2(pierEast, south), new Vector2(east, south));
+
+        // Fener yolu ve adacığın çevresi (yolun girdiği kuzey ağzı açık kalır)
+        float half = (pierEast - pierWest) * 0.5f;
+        float mouth = Mathf.Asin(half / lightRadius);
+        float mouthZ = light.y + Mathf.Cos(mouth) * lightRadius;
+        Rail(shore, new Vector2(pierWest, south), new Vector2(pierWest, mouthZ));
+        Rail(shore, new Vector2(pierEast, south), new Vector2(pierEast, mouthZ));
+
+        const int segments = 14;
+        Vector2 previous = Vector2.zero;
+        for (int i = 0; i <= segments; i++)
+        {
+            float a = Mathf.Lerp(mouth, Mathf.PI * 2f - mouth, i / (float)segments);
+            Vector2 p = light + new Vector2(Mathf.Sin(a), Mathf.Cos(a)) * lightRadius;
+            if (i > 0) Rail(shore, previous, p);
+            previous = p;
+        }
+
+        // Adacığın zemini yassı bir silindir ama kapsül collider'ı görünmez bir kubbe yapıp fenere yaklaşmayı kapatıyordu
+        foreach (CapsuleCollider dome in Object.FindObjectsByType<CapsuleCollider>(FindObjectsInactive.Exclude))
+        {
+            Vector3 c = dome.bounds.center;
+            if ((new Vector2(c.x, c.z) - light).sqrMagnitude > 1f || !dome.TryGetComponent(out MeshFilter mf)) continue;
+            Renderer visual = dome.GetComponent<Renderer>();
+            if (visual == null || dome.bounds.max.y < visual.bounds.max.y + 0.5f) continue;
+            dome.enabled = false;
+            dome.gameObject.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh;
+        }
+    }
+
+    static void Rail(Transform parent, Vector2 a, Vector2 b)
+    {
+        Vector2 d = b - a;
+        BoxCollider rail = new GameObject("ShoreRail").AddComponent<BoxCollider>();
+        rail.transform.SetParent(parent, false);
+        rail.transform.SetPositionAndRotation(
+            new Vector3((a.x + b.x) * 0.5f, 1f, (a.y + b.y) * 0.5f),
+            Quaternion.LookRotation(new Vector3(d.x, 0f, d.y)));
+        rail.size = new Vector3(0.2f, 2f, d.magnitude + 0.2f);
+    }
+
+    // ---------------------------------------------------------------- Çiftlik hayvanları ("Hayvanlarla Tanış" yan görevi)
+
+    static void SetupAnimals(Scene scene)
+    {
+        foreach (GameObject go in scene.GetRootGameObjects())
+            foreach (Animator animator in go.GetComponentsInChildren<Animator>())
+            {
+                bool cow = animator.name.StartsWith("Cow_Animated");
+                if (!cow && !animator.name.StartsWith("Lamb_Animated")) continue;
+                if (animator.GetComponent<InspectableObject>() != null) continue;
+
+                string id = animator.name;
+                InspectableObject pet = animator.gameObject.AddComponent<InspectableObject>();
+                pet.objectName = cow ? "İnek" : "Kuzu";
+                pet.actionVerb = "Sev";
+                pet.interactDistance = 2.4f;
+                pet.inspectLines = new[]
+                {
+                    cow ? "<i>(İnek başını uzatır, ılık burnunu eline dokundurur.)</i>"
+                        : "<i>(Kuzu önce ürker, sonra yumuşak başını avucuna yaslar.)</i>"
+                };
+                pet.canInteract = () => !QuestJournal.IsAnimalPetted(id);
+                pet.onInspectEnded += () => QuestJournal.OnAnimalPetted(id);
+            }
     }
 
     // ---------------------------------------------------------------- Kuru otlar

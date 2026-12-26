@@ -48,6 +48,18 @@ public class CozyDialogueUI : MonoBehaviour
     private Text speakerNameText;
     private Text bodyText;
     private Text continueHintText;
+    private RectTransform panelRect;
+
+    private const float PanelWidth = 1320f;
+    private const float PanelMinHeight = 212f;
+    private const float PanelMaxHeight = 330f;
+    private const float PanelBottom = 40f;
+    private const float BodyMarginX = 80f; // gövde metninin iki yan boşluğu + çerçeve
+    private const float BodyMarginY = 78f; // rozet ve devam ipucu payı + çerçeve
+    private const int BodyFontSize = 26;
+    private const int BodyMinFontSize = 20;
+    private const float OpenDuration = 0.16f;
+    private float openProgress = 1f;
 
     // Çalışma anı durumları
     private bool isOpen = false;
@@ -246,12 +258,53 @@ public class CozyDialogueUI : MonoBehaviour
             dialogueRoot.SetActive(true);
         }
 
+        FitPanelToLines();
+        openProgress = 0f;
+        ApplyOpenProgress();
+
         if (rootCanvasGroup != null)
         {
-            rootCanvasGroup.alpha = 1f;
             rootCanvasGroup.interactable = false;
             rootCanvasGroup.blocksRaycasts = false;
         }
+    }
+
+    // Kutu, konuşmadaki en uzun satıra göre bir kez boyutlanır (satırlar arasında zıplamaz).
+    // En büyük yükseklikte de sığmıyorsa yazı küçülür; metin asla kutudan taşmaz.
+    void FitPanelToLines()
+    {
+        if (panelRect == null || bodyText == null || currentLines == null) return;
+
+        float width = PanelWidth - BodyMarginX;
+        float available = PanelMaxHeight - BodyMarginY;
+        int size = BodyFontSize;
+        float needed = MeasureTallestLine(width, size);
+        while (needed > available && size > BodyMinFontSize)
+            needed = MeasureTallestLine(width, --size);
+
+        bodyText.fontSize = size;
+        panelRect.sizeDelta = new Vector2(PanelWidth, Mathf.Clamp(needed + BodyMarginY, PanelMinHeight, PanelMaxHeight));
+    }
+
+    float MeasureTallestLine(float width, int fontSize)
+    {
+        bodyText.fontSize = fontSize;
+        TextGenerationSettings settings = bodyText.GetGenerationSettings(new Vector2(width, 0f));
+        float tallest = 0f;
+        foreach (string line in currentLines)
+        {
+            ParseSpeakerAndBody(line ?? "", out _, out string body);
+            tallest = Mathf.Max(tallest, bodyText.cachedTextGeneratorForLayout.GetPreferredHeight(body, settings) / bodyText.pixelsPerUnit);
+        }
+        return tallest;
+    }
+
+    // Kutu açılırken kısa bir belirme ve yukarı kayma
+    void ApplyOpenProgress()
+    {
+        float eased = 1f - (1f - openProgress) * (1f - openProgress);
+        if (rootCanvasGroup != null) rootCanvasGroup.alpha = eased;
+        if (panelRect != null) panelRect.anchoredPosition = new Vector2(0f, PanelBottom - 22f * (1f - eased));
     }
 
     public void ForceClose()
@@ -290,6 +343,11 @@ public class CozyDialogueUI : MonoBehaviour
     void Update()
     {
         if (!isOpen) return;
+        if (openProgress < 1f)
+        {
+            openProgress = Mathf.Min(1f, openProgress + Time.unscaledDeltaTime / OpenDuration);
+            ApplyOpenProgress();
+        }
         if (PauseMenuManager.isPaused) return;
         if (SceneFader.IsFading) return;
 
@@ -696,8 +754,9 @@ public class CozyDialogueUI : MonoBehaviour
         borderRect.anchorMin = new Vector2(0.5f, 0f);
         borderRect.anchorMax = new Vector2(0.5f, 0f);
         borderRect.pivot = new Vector2(0.5f, 0f);
-        borderRect.anchoredPosition = new Vector2(0f, 40f);
-        borderRect.sizeDelta = new Vector2(1320f, 212f);
+        borderRect.anchoredPosition = new Vector2(0f, PanelBottom);
+        borderRect.sizeDelta = new Vector2(PanelWidth, PanelMinHeight);
+        panelRect = borderRect;
 
         Image borderImg = panelBorderObj.AddComponent<Image>();
         borderImg.sprite = roundedPanelSprite;
@@ -780,7 +839,7 @@ public class CozyDialogueUI : MonoBehaviour
 
         bodyText = bodyObj.AddComponent<Text>();
         bodyText.font = font;
-        bodyText.fontSize = 26;
+        bodyText.fontSize = BodyFontSize;
         bodyText.lineSpacing = 1.18f;
         bodyText.supportRichText = true;
         bodyText.horizontalOverflow = HorizontalWrapMode.Wrap;

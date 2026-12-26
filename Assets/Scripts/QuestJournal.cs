@@ -30,6 +30,10 @@ public static class QuestJournal
 
     public const int WeedRewardSeedsPerType = 2;
     public const int FenceRewardSeedsPerType = 2;
+    public const int AnimalRewardSeedsPerType = 1;
+    public const int VillagerRewardSeedsPerType = 1;
+    public const int AnimalTarget = 2; // çiftlikte bir inek, bir kuzu var
+    public const int VillagerTarget = 2; // karnavaldan önce kasabada iki kişi dolaşıyor
 
     // ---------------------------------------------------------------- Ana hikâye
 
@@ -39,7 +43,7 @@ public static class QuestJournal
         GameManager gm = GameManager.Instance;
         if (gm == null) return list;
 
-        int day = gm.currentDay;
+        int day = Mathf.Min(gm.currentDay, 4); // karnaval kaçırılmaz, sonraki güne sarkabilir
         int pumpkinGoal = gm.GetCropGoal(CropType.Pumpkin);
         int wheatGoal = gm.GetCropGoal(CropType.Wheat);
         int cornGoal = gm.GetCropGoal(CropType.Corn);
@@ -52,7 +56,7 @@ public static class QuestJournal
         Add(list, 1, "Eski Fener Bekçisi ile konuş", gm.hasTalkedToKeeperDay1);
         int pumpkinReady = Mathf.Min(pumpkinGoal, gm.CountPreparedCrops(CropType.Pumpkin) + pumpkins);
         Add(list, 1, $"Tarlaya balkabağı ek ve sula ({(day > 1 ? pumpkinGoal : pumpkinReady)}/{pumpkinGoal})", day > 1 || pumpkinReady >= pumpkinGoal);
-        Add(list, 1, "Akşam odandaki yatakta uyu", day > 1);
+        Add(list, 1, "Odandaki yatakta uyu", day > 1);
 
         // 2. Gün
         bool pumpkinsHarvested = gm.hasReceivedDeliveryQuestDay2 || pumpkins >= pumpkinGoal;
@@ -98,6 +102,7 @@ public static class QuestJournal
 
     static bool WeedsQuestUnlocked(GameManager gm) => gm.hasTalkedToKeeperDay1 || gm.currentDay > 1;
     static bool FencesQuestUnlocked(GameManager gm) => gm.currentDay >= 2;
+    static bool VillagersQuestUnlocked(GameManager gm) => gm.currentDay >= 2; // 1. gün kasaba sisli ve boş
 
     public static List<SideQuest> GetSideQuests()
     {
@@ -137,6 +142,34 @@ public static class QuestJournal
             target = fenceTarget,
             unlocked = fencesUnlocked,
             done = gm.fenceQuestDone
+        });
+
+        list.Add(new SideQuest
+        {
+            id = "animals",
+            title = "Hayvanlarla Tanış",
+            shortTitle = "Çiftlik hayvanları",
+            description = "Ahırın yanındaki ineği ve kuzuyu sev [E].",
+            reward = $"Ödül: her türden +{AnimalRewardSeedsPerType} tohum",
+            lockedHint = "Önce Fener Bekçisi ile konuş.",
+            progress = gm.animalQuestDone ? AnimalTarget : Mathf.Min(gm.pettedAnimals.Count, AnimalTarget),
+            target = AnimalTarget,
+            unlocked = weedsUnlocked,
+            done = gm.animalQuestDone
+        });
+
+        list.Add(new SideQuest
+        {
+            id = "villagers",
+            title = "Kasabalılarla Tanış",
+            shortTitle = "Kasabalılar",
+            description = $"Kasabada {VillagerTarget} farklı kasabalıyla konuş [E].",
+            reward = $"Ödül: her türden +{VillagerRewardSeedsPerType} tohum",
+            lockedHint = "2. günde açılır.",
+            progress = gm.villagerQuestDone ? VillagerTarget : Mathf.Min(gm.metVillagers.Count, VillagerTarget),
+            target = VillagerTarget,
+            unlocked = VillagersQuestUnlocked(gm),
+            done = gm.villagerQuestDone
         });
 
         bool pettedToday = !CanPetCatToday();
@@ -180,6 +213,32 @@ public static class QuestJournal
             foreach (CropType t in CropUtility.AllCrops) gm.AddSeeds(t, FenceRewardSeedsPerType);
             CozyHUDManager.CelebrateQuest($"Çitler onarıldı  ·  her türden +{FenceRewardSeedsPerType} tohum", CropType.None);
         }
+
+        // Kutlama konuşmanın üstüne binmesin
+        if (NPCDialogue.isDialogueActive) return;
+
+        if (WeedsQuestUnlocked(gm) && !gm.animalQuestDone && gm.pettedAnimals.Count >= AnimalTarget)
+        {
+            gm.animalQuestDone = true;
+            foreach (CropType t in CropUtility.AllCrops) gm.AddSeeds(t, AnimalRewardSeedsPerType);
+            CozyHUDManager.CelebrateQuest($"Çiftlik hayvanları sana alıştı  ·  her türden +{AnimalRewardSeedsPerType} tohum", CropType.None);
+        }
+
+        if (VillagersQuestUnlocked(gm) && !gm.villagerQuestDone && gm.metVillagers.Count >= VillagerTarget)
+        {
+            gm.villagerQuestDone = true;
+            foreach (CropType t in CropUtility.AllCrops) gm.AddSeeds(t, VillagerRewardSeedsPerType);
+            CozyHUDManager.CelebrateQuest($"Kasabalılarla tanıştın  ·  her türden +{VillagerRewardSeedsPerType} tohum", CropType.None);
+        }
+    }
+
+    public static void OnVillagerMet(string id) => Remember(GameManager.Instance != null ? GameManager.Instance.metVillagers : null, id);
+    public static void OnAnimalPetted(string id) => Remember(GameManager.Instance != null ? GameManager.Instance.pettedAnimals : null, id);
+    public static bool IsAnimalPetted(string id) => GameManager.Instance != null && GameManager.Instance.pettedAnimals.Contains(id);
+
+    static void Remember(List<string> list, string id)
+    {
+        if (list != null && !list.Contains(id)) list.Add(id);
     }
 
     // Kara kedi günde bir kez sevilebilir

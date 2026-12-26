@@ -23,6 +23,12 @@ public class SceneDoor : MonoBehaviour
     private bool isPlayerNear = false;
     private bool isShowingPrompt = false;
 
+    // İç mekânda kapı istemi odanın ortasında çıkmasın
+    private const float IndoorRange = 1.9f;
+    private const float VerticalTolerance = 2.6f;
+    private Vector3 doorPoint;   // görünen kapının yeri (pivot bazı sahnelerde kapıdan 2 m içeride)
+    private float doorRange;
+
     void Awake()
     {
         // Sahne açılışında (Start'lardan önce) takılı kalabilecek hareket/diyalog kilitlerini temizle
@@ -38,6 +44,7 @@ public class SceneDoor : MonoBehaviour
     void Start()
     {
         EnsurePlayerReference();
+        ResolveDoorPoint();
 
         if (playerTransform != null)
         {
@@ -70,6 +77,48 @@ public class SceneDoor : MonoBehaviour
                 lastUsedDoorID = "";
             }
         }
+    }
+
+    void ResolveDoorPoint()
+    {
+        bool indoor = gameObject.scene.name != "IslandScene";
+        doorPoint = transform.position;
+        doorRange = indoor ? Mathf.Min(interactDistance, IndoorRange) : interactDistance;
+
+        if (TryGetVisualCenter(out Vector3 center))
+        {
+            doorPoint = center;
+        }
+        else if (indoor)
+        {
+            // Aynı kapının görünmez ikinci kopyası: görünen kapı varken kapat, iki istem çakışmasın
+            foreach (SceneDoor other in FindObjectsByType<SceneDoor>(FindObjectsSortMode.None))
+            {
+                if (other == this || other.doorID != doorID || other.gameObject.scene != gameObject.scene) continue;
+                if (other.TryGetVisualCenter(out _)) { enabled = false; return; }
+            }
+        }
+    }
+
+    bool TryGetVisualCenter(out Vector3 center)
+    {
+        center = transform.position;
+        bool found = false;
+        Bounds b = default;
+        foreach (MeshRenderer r in GetComponentsInChildren<MeshRenderer>())
+        {
+            if (!r.enabled || r.bounds.size.sqrMagnitude < 0.01f) continue;
+            if (found) b.Encapsulate(r.bounds);
+            else { b = r.bounds; found = true; }
+        }
+        if (found) center = b.center;
+        return found;
+    }
+
+    bool IsPlayerAtDoor()
+    {
+        return NPCInteractionProximity.IsWithinWorldRange(doorPoint, playerTransform.position, doorRange, out _, VerticalTolerance)
+            && InteractionFocus.Offer(this, doorPoint, playerTransform);
     }
 
     void OnDisable()
@@ -120,7 +169,7 @@ public class SceneDoor : MonoBehaviour
             return;
         }
 
-        isPlayerNear = Vector3.Distance(transform.position, playerTransform.position) <= interactDistance;
+        isPlayerNear = IsPlayerAtDoor();
 
         if (isPlayerNear)
         {

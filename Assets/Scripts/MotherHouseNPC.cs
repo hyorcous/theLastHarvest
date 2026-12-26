@@ -98,6 +98,7 @@ public class MotherHouseNPC : MonoBehaviour
         if (!isInConversation) return;
         if (!CozyDialogueUI.IsOpen) isInConversation = false;
         SetTalking(CozyDialogueUI.IsNpcSpeaking());
+        NPCInteractionProximity.TurnToward(transform, playerTransform);
     }
 
     void OnDisable()
@@ -148,7 +149,8 @@ public class MotherHouseNPC : MonoBehaviour
             return;
         }
 
-        isPlayerNear = Vector3.Distance(transform.position, playerTransform.position) <= interactDistance;
+        isPlayerNear = Vector3.Distance(transform.position, playerTransform.position) <= interactDistance
+            && InteractionFocus.Offer(this, transform.position, playerTransform);
 
         if (isPlayerNear)
         {

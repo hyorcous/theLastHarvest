@@ -1293,6 +1293,9 @@ public class PlayerToolController : MonoBehaviour
     bool ShouldIgnoreCameraCollider(Collider col)
     {
         if (col == null || col.isTrigger) return true;
+        // 1. gün sis duvarı görünmez; kamera ona takılmasın
+        FarmDayOneFogController fog = FarmDayOneFogController.Instance;
+        if (fog != null && fog.townFogBarrier != null && col.gameObject == fog.townFogBarrier) return true;
 
         Transform t = col.transform;
         if (playerTransform != null)

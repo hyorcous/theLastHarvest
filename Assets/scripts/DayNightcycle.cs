@@ -7,11 +7,10 @@ public class DayNightCycle : MonoBehaviour
     public Light directionalLight;
     [Tooltip("Sabah 06:00'dan gece 24:00'e kadar 1 aktif oyun gününün gerçek dakika cinsinden süresi (önerilen: 8–15 dk).")]
     [Range(1f, 30f)] public float realMinutesPerGameDay = 12f;
-    [Tooltip("Tam 24 saatlik döngü süresi (saniye). realMinutesPerGameDay değerinden otomatik hesaplanır.")]
-    public float dayDurationInSeconds = 960f;
+    [Tooltip("Tam 24 saatlik döngü süresi (saniye). Oyunda tek kaynak GameManager'dır; bu değer oradan kopyalanır.")]
+    public float dayDurationInSeconds = 800f;
     [Range(0f, 1f)] public float timeOfDay = 0.25f;
     public int currentDay = 1;
-    [Range(0f, 1f)] public float minSleepTime = 0.75f; // 0.75 = 18:00
     public bool allowSleepWithKey = false; // Kapalıyken sadece odadaki yataktan uyunur
 
     private Color baseLightColor = Color.white;
@@ -20,7 +19,7 @@ public class DayNightCycle : MonoBehaviour
     void OnValidate()
     {
         realMinutesPerGameDay = Mathf.Clamp(realMinutesPerGameDay, 1f, 60f);
-        dayDurationInSeconds = (realMinutesPerGameDay * 60f) / GameManager.ActiveDayNormalizedSpan;
+        dayDurationInSeconds = (realMinutesPerGameDay * 60f) / GameManager.ActiveDayNormalizedSpan / GameManager.DefaultDaySpeedMultiplier;
     }
 
     void Awake()
@@ -65,16 +64,9 @@ public class DayNightCycle : MonoBehaviour
                     PlayerToolController.Instance.ShowNotification("Uyumak için çiftlik evindeki odana git!");
                 }
             }
-            else if (timeOfDay >= minSleepTime)
-            {
-                TriggerSleep();
-            }
             else
             {
-                if (PlayerToolController.Instance != null)
-                {
-                    PlayerToolController.Instance.ShowNotification("Uyumak için henüz çok erken! (18:00'den sonra uyuyabilirsin)");
-                }
+                TriggerSleep();
             }
         }
     }

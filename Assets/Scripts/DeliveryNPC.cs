@@ -91,6 +91,7 @@ public class DeliveryNPC : MonoBehaviour
         if (!isInConversation) return;
         if (!CozyDialogueUI.IsOpen) isInConversation = false;
         SetTalking(CozyDialogueUI.IsNpcSpeaking());
+        NPCInteractionProximity.TurnToward(transform, playerTransform);
     }
 
     void OnDisable()

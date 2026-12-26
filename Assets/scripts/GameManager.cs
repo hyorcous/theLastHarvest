@@ -17,6 +17,7 @@ public class GameManager : MonoBehaviour
 
     public static GameManager Instance;
 
+    public const float DefaultDaySpeedMultiplier = 1.2f;
     public const float ActiveDayNormalizedSpan = 0.75f; // 06:00 (0.25) -> 24:00 (1.00) = 18 aktif oyun saati
 
     [Header("Genel İlerleme")]
@@ -47,6 +48,10 @@ public class GameManager : MonoBehaviour
     public int lastCatPetDay = 0;      // Kara kedi en son hangi gün sevildi (günde bir kez)
     public bool weedQuestDone = false; // Kuru ot temizliği ödülü verildi mi?
     public bool fenceQuestDone = false; // Çit tamiri ödülü verildi mi?
+    public List<string> pettedAnimals = new List<string>(); // Sevilen çiftlik hayvanları
+    public List<string> metVillagers = new List<string>();  // Tanışılan kasabalılar
+    public bool animalQuestDone = false;
+    public bool villagerQuestDone = false;
 
     [Header("Kayıt Ayarları")]
     public bool autoSaveOnNewDay = true;
@@ -565,6 +570,10 @@ public class GameManager : MonoBehaviour
         lastCatPetDay = 0;
         weedQuestDone = false;
         fenceQuestDone = false;
+        pettedAnimals = new List<string>();
+        metVillagers = new List<string>();
+        animalQuestDone = false;
+        villagerQuestDone = false;
 
         soilTileStates.Clear();
         InitializeInventory(true);
@@ -797,7 +806,7 @@ public class GameManager : MonoBehaviour
         crop = CropType.None;
         if (currentDay == 2 && !hasDeliveredPumpkins) crop = CropType.Pumpkin;
         else if (currentDay == 3 && !hasResolvedFlourArgument) crop = CropType.Wheat;
-        else if (currentDay == 4 && !hasStartedCarnival) crop = CropType.Corn;
+        else if (currentDay >= 4 && !hasStartedCarnival) crop = CropType.Corn;
         required = crop != CropType.None ? GetCropGoal(crop) : 0;
         return crop != CropType.None;
     }
@@ -837,12 +846,25 @@ public class GameManager : MonoBehaviour
         return CountPreparedCrops(crop) + GetCropCount(crop) < GetCropGoal(crop);
     }
 
+    // Bugünün ana görevleri ve yarının ekimi tamam mı? (erken uyku uyarısı kullanır)
+    public bool IsTodaysWorkDone()
+    {
+        if (NeedsPlantingForTomorrow(out _)) return false;
+        switch (Mathf.Min(currentDay, 4))
+        {
+            case 1: return hasTalkedToKeeperDay1;
+            case 2: return hasDeliveredPumpkins;
+            case 3: return hasResolvedFlourArgument;
+            default: return hasStartedCarnival;
+        }
+    }
+
     string PlantForTomorrowObjective(string prefix, CropType crop)
     {
         int goal = GetCropGoal(crop);
         int ready = CountPreparedCrops(crop);
         if (ready + GetCropCount(crop) >= goal)
-            return prefix + "\n18:00'den sonra odandaki yatakta uyu.";
+            return prefix + "\nHazır olduğunda odandaki yatakta uyu.";
         string name = GetCropDisplayName(crop).ToLower(new System.Globalization.CultureInfo("tr-TR"));
         return $"{prefix} Yarın için tarlaya {name} ek ve sula.\nEkilen: {ready} / {goal}";
     }
@@ -859,7 +881,7 @@ public class GameManager : MonoBehaviour
             int pumpkinReady = CountPreparedCrops(CropType.Pumpkin);
             if (pumpkinReady < pumpkinTarget)
                 return $"Tarlayı çapala (1), balkabağı tohumu ek (2) ve sula (3).\nYarın için ekilen: {pumpkinReady} / {pumpkinTarget}";
-            return "Balkabakları yarına hazır.\n18:00'den sonra odandaki yatakta uyu.";
+            return "Balkabakları yarına hazır.\nHazır olduğunda odandaki yatakta uyu.";
         }
 
         // 2. GÜN (Hasat -> Bekçi -> Kasaba / Anne)
@@ -900,8 +922,8 @@ public class GameManager : MonoBehaviour
             return PlantForTomorrowObjective("Tartışmayı çözdün.", CropType.Corn);
         }
 
-        // 4. GÜN
-        if (currentDay == 4)
+        // 4. GÜN (karnaval yapılmadan uyunursa hedef sonraki günlerde de sürer)
+        if (currentDay >= 4)
         {
             int cornTarget = GetCropGoal(CropType.Corn);
             int cornCount = GetCropCount(CropType.Corn);
@@ -921,22 +943,20 @@ public class GameManager : MonoBehaviour
     // GetCurrentObjective() metnindeki adımın gidilecek yeri (yön işareti kullanır)
     public ObjectiveTarget GetCurrentObjectiveTarget()
     {
-        // 18:00'den önce uyunamadığı için yatak ancak akşam gösterilir
-        ObjectiveTarget bedInEvening = timeOfDay >= 0.75f ? ObjectiveTarget.Bed : ObjectiveTarget.None;
         // Yarının ekini henüz ekilmediyse önce tarla
         if (NeedsPlantingForTomorrow(out _)) return ObjectiveTarget.Field;
 
-        switch (currentDay)
+        switch (Mathf.Min(currentDay, 4))
         {
             case 1:
                 if (!hasTalkedToKeeperDay1) return ObjectiveTarget.Keeper;
-                return bedInEvening == ObjectiveTarget.Bed ? ObjectiveTarget.Bed : ObjectiveTarget.Field;
+                return ObjectiveTarget.Bed;
             case 2:
-                if (hasDeliveredPumpkins) return bedInEvening;
+                if (hasDeliveredPumpkins) return ObjectiveTarget.Bed;
                 if (hasReceivedDeliveryQuestDay2) return ObjectiveTarget.Mother;
                 return GetCropCount(CropType.Pumpkin) < GetCropGoal(CropType.Pumpkin) ? ObjectiveTarget.Field : ObjectiveTarget.Keeper;
             case 3:
-                if (hasResolvedFlourArgument) return bedInEvening;
+                if (hasResolvedFlourArgument) return ObjectiveTarget.Bed;
                 if (hasReceivedWheatQuestDay3) return ObjectiveTarget.FlourArgument;
                 return GetCropCount(CropType.Wheat) < GetCropGoal(CropType.Wheat) ? ObjectiveTarget.Field : ObjectiveTarget.Keeper;
             case 4:

@@ -63,7 +63,7 @@ public class ScenePortal : MonoBehaviour
         }
 
         float dist = Vector3.Distance(transform.position, playerTransform.position);
-        isPlayerNear = dist <= interactDistance;
+        isPlayerNear = dist <= interactDistance && InteractionFocus.Offer(this, transform.position, playerTransform);
 
         if (isPlayerNear)
         {

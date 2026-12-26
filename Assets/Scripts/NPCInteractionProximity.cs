@@ -24,6 +24,7 @@ public static class NPCInteractionProximity
     private static Transform cachedPlayer;
     private static MonoBehaviour cachedWinner;
     private static float cachedWinnerDistXZ = float.MaxValue;
+    private static Vector3 cachedWinnerAnchor;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
@@ -208,7 +209,18 @@ public static class NPCInteractionProximity
             EvaluateClosestForFrame(frame, player);
         }
 
-        return cachedWinner == candidate;
+        // En yakın NPC, kapı/yatak/çit gibi diğer [E] objeleriyle de yarışır
+        return cachedWinner == candidate && InteractionFocus.Offer(candidate, cachedWinnerAnchor, player);
+    }
+
+    /// <summary>Konuşurken karakteri yumuşakça dinleyenine döndürür (yalnızca yatay).</summary>
+    public static void TurnToward(Transform npc, Transform target, float speed = 6f)
+    {
+        if (npc == null || target == null) return;
+        Vector3 dir = target.position - npc.position;
+        dir.y = 0f;
+        if (dir.sqrMagnitude < 0.01f) return;
+        npc.rotation = Quaternion.Slerp(npc.rotation, Quaternion.LookRotation(dir), 1f - Mathf.Exp(-speed * Time.deltaTime));
     }
 
     static void EvaluateClosestForFrame(int frame, Transform player)
@@ -245,6 +257,7 @@ public static class NPCInteractionProximity
             {
                 cachedWinnerDistXZ = distXZ;
                 cachedWinner = entry.owner;
+                cachedWinnerAnchor = anchor;
             }
         }
     }

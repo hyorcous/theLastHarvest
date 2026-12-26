@@ -118,7 +118,8 @@ public class InspectableObject : MonoBehaviour
             return;
         }
 
-        isPlayerNear = Vector3.Distance(transform.position, playerTransform.position) <= interactDistance;
+        isPlayerNear = Vector3.Distance(transform.position, playerTransform.position) <= interactDistance
+            && InteractionFocus.Offer(this, transform.position, playerTransform);
 
         if (isPlayerNear)
         {

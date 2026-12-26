@@ -25,6 +25,10 @@ public static class AutoSceneColliders
         ("lamba", Shape.Box),
         ("Well", Shape.Column),
         ("AnimalFeeder", Shape.ForceBox),
+        ("Haystack", Shape.Box),
+        ("Table", Shape.Box),
+        ("Chair", Shape.Box),
+        ("Nightstand", Shape.Box),
     };
 
     // Hayvanlar animasyonlu (skinned) olduğu için kutuları elle: dünya ölçüsünde boyut (en, boy, uzunluk)
@@ -54,9 +58,11 @@ public static class AutoSceneColliders
         foreach (GameObject root in scene.GetRootGameObjects())
             renderers.AddRange(root.GetComponentsInChildren<MeshRenderer>(true));
 
+        HideStackedCopies(renderers);
+
         foreach (MeshRenderer r in renderers)
         {
-            if (r == null) continue;
+            if (r == null || !r.gameObject.activeSelf) continue;
             if (!TryMatch(r.transform, out Shape shape, out Transform owner)) continue;
             if (shape == Shape.Column)
             {
@@ -110,6 +116,21 @@ public static class AutoSceneColliders
         if (added > 0)
             Debug.Log($"[AutoSceneColliders] {scene.name}: {added} objeye collider eklendi.");
         return added;
+    }
+
+    // Kasaba evinde iki komodin tam üst üste duruyor (yüzeyleri titreşiyor): fazlasını gizle
+    static void HideStackedCopies(List<MeshRenderer> renderers)
+    {
+        var seen = new List<MeshRenderer>();
+        foreach (MeshRenderer r in renderers)
+        {
+            if (r == null || !r.name.StartsWith("Nightstand") || !r.gameObject.activeSelf) continue;
+            bool copy = false;
+            foreach (MeshRenderer other in seen)
+                if ((other.transform.position - r.transform.position).sqrMagnitude < 0.0004f) { copy = true; break; }
+            if (copy) r.gameObject.SetActive(false);
+            else seen.Add(r);
+        }
     }
 
     static bool TryAddAnimalBox(Transform animal)

@@ -163,7 +163,9 @@ public class FlourArgumentNPC : MonoBehaviour
         {
             if (body == null || !body.isActiveAndEnabled || body.runtimeAnimatorController == null) continue;
             string speaker = body.name.Contains("Baker") ? "Fırıncı" : "Kasabalı";
-            body.SetBool(IsTalkingHash, CozyDialogueUI.IsNpcSpeaking(speaker));
+            bool speaking = CozyDialogueUI.IsNpcSpeaking(speaker);
+            body.SetBool(IsTalkingHash, speaking);
+            if (speaking) NPCInteractionProximity.TurnToward(body.transform, playerTransform);
         }
     }
 

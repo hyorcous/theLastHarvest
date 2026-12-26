@@ -1783,9 +1783,11 @@ public class CozyHUDManager : MonoBehaviour
 
         // Aktif yan görevler ana görevin altında kısa satırlar olarak
         string sideLines = "";
+        int sideCount = 0;
         foreach (QuestJournal.SideQuest q in QuestJournal.GetSideQuests())
         {
             if (!q.unlocked || q.done) continue;
+            if (++sideCount > 3) break; // hepsi günlükte [J]
             sideLines += $"\n<size=18><color=#E6DDCBF2>    ·  {q.shortTitle}  {q.progress}/{q.target}</color></size>";
         }
         string hint = sideLines.Length > 0 ? "   [H]  ·  Günlük [J]" : "   [H]";

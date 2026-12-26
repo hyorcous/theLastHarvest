@@ -179,7 +179,7 @@ public class RepairableObject : MonoBehaviour
         }
 
         float dist = GetDistanceToPlayer(playerTransform.position);
-        if (dist > interactRange)
+        if (dist > interactRange || !InteractionFocus.Offer(this, transform.position, playerTransform))
         {
             holdTimer = 0f;
             HidePromptIfOwner();

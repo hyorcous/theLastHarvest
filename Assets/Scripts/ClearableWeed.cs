@@ -151,7 +151,7 @@ public class ClearableWeed : MonoBehaviour
         }
 
         float dist = Vector3.Distance(transform.position, playerTransform.position);
-        if (dist <= interactRange)
+        if (dist <= interactRange && InteractionFocus.Offer(this, transform.position, playerTransform))
         {
             bool hasScythe = IsScytheEquipped();
             bool canCutNow = !requireScytheEquipped || hasScythe;

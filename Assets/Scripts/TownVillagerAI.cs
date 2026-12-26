@@ -518,6 +518,7 @@ public class TownVillagerAI : MonoBehaviour
             leftSpeakerKey: villagerName,
             rightSpeakerKey: "Ölüm"
         );
+        QuestJournal.OnVillagerMet(gameObject.name);
     }
 
     void OnDialogueFinished()

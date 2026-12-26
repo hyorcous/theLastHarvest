@@ -180,7 +180,7 @@ public class WellInteractable : MonoBehaviour
         }
 
         EnsurePlayerReference();
-        if (!IsPlayerInRange())
+        if (!IsPlayerInRange() || !InteractionFocus.Offer(this, transform.position, playerTransform))
         {
             CancelDrawingWater();
             HidePrompt();

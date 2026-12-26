@@ -8,7 +8,7 @@ using UnityEngine.SceneManagement;
 public static class DayDurationSyncTool
 {
     private const float TargetActiveMinutes = 12f;
-    private const float TargetFullCycleSeconds = (TargetActiveMinutes * 60f) / GameManager.ActiveDayNormalizedSpan; // 960s
+    private const float TargetFullCycleSeconds = (TargetActiveMinutes * 60f) / GameManager.ActiveDayNormalizedSpan / GameManager.DefaultDaySpeedMultiplier; // 800 sn (GameManager ile aynı)
 
     private static readonly string[] ScenesToSync =
     {
@@ -17,7 +17,7 @@ public static class DayDurationSyncTool
         "Assets/Scenes/PlayerRoomScene.unity"
     };
 
-    [MenuItem("Tools/The Last Harvest/Sync Day Duration (12 min) Across Scenes")]
+    [MenuItem("Tools/The Last Harvest/Sync Day Duration Across Scenes")]
     public static void SyncDayDurationAcrossScenes()
     {
         if (EditorApplication.isPlaying)

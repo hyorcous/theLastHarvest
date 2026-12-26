@@ -55,6 +55,12 @@ public class FarmDayOneFogController : MonoBehaviour
     [Tooltip("1. gün oyuncunun kasaba tarafına yürüyüşünü engellememek için varsayılan olarak kapalıdır.")]
     public bool enableTownSoftBarrier = false;
     public GameObject townFogBarrier;
+    [Tooltip("1. gün sis varken kasabaya geçişi görünmez duvarla kapatır, sis kalkınca açar (yalnızca oyun çalışırken).")]
+    public bool blockTownWhileFoggy = true;
+    public string foggyPathMessage = "Sis çok yoğun, yolu göremiyorum. Yarın dağılır belki.";
+
+    private Transform barrierPlayer;
+    private float nextFogMessageTime = 0f;
 
     [Header("Edit Mode Önizleme & Durum (Salt Okunur)")]
     public bool previewInEditor = true;
@@ -446,9 +452,31 @@ public class FarmDayOneFogController : MonoBehaviour
     void UpdateBarrierState(bool fogBlocking)
     {
         if (townFogBarrier == null) return;
-        bool active = enableTownSoftBarrier && fogBlocking;
+        bool active = fogBlocking && (enableTownSoftBarrier || (blockTownWhileFoggy && Application.isPlaying));
+        if (active && Application.isPlaying)
+        {
+            if (barrierPlayer == null)
+            {
+                GameObject p = GameObject.FindWithTag("Player");
+                if (p != null) barrierPlayer = p.transform;
+            }
+            // Eski bir kayıtta oyuncu kasaba tarafındaysa çiftliğe dönebilsin
+            if (barrierPlayer != null && barrierPlayer.position.x > townFogBarrier.transform.position.x) active = false;
+        }
+
         if (townFogBarrier.activeSelf != active)
             townFogBarrier.SetActive(active);
+
+        if (active && Application.isPlaying) ShowFoggyPathMessage();
+    }
+
+    void ShowFoggyPathMessage()
+    {
+        if (barrierPlayer == null || Time.time < nextFogMessageTime) return;
+        if (NPCDialogue.isDialogueActive || PauseMenuManager.isPaused) return;
+        if (townFogBarrier.transform.position.x - barrierPlayer.position.x > 1.8f) return;
+        nextFogMessageTime = Time.time + 6f;
+        CozyHUDManager.Notify(foggyPathMessage);
     }
 
     public void CacheParticleSystemsIfNeeded(bool forceRefresh = false)
