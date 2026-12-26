@@ -8,7 +8,9 @@ public class BlackCatAI : MonoBehaviour
         IdleWaiting,
         Wandering,
         InteractingSit,
-        PostDialogueSit
+        PostDialogueSit,
+        GoingToBowl,
+        EatingAtBowl
     }
 
     [Header("Serbest Dolaşım (Wander) Ayarları")]
@@ -51,6 +53,17 @@ public class BlackCatAI : MonoBehaviour
     private float postDialogueTimer = 0f;
     private Vector3 lastPosition;
 
+    // Mama / su kasesi durumu
+    private Transform bowlStandPoint;
+    private Transform bowlLookTarget;
+    private bool bowlIsWater = false;
+    private bool hasPendingBowlCall = false;
+    private float bowlEatTimer = 0f;
+    private bool pawLickStarted = false;
+    private Transform catVisualTransform;
+    private Quaternion catVisualBaseLocalRot = Quaternion.identity;
+    private CatAudioController catAudioController;
+
     // Animator parametre varlık önbelleği (tanımsız parametre uyarısını önler)
     private bool hasSpeedParam = false;
     private bool hasIsWalkingParam = false;
@@ -68,6 +81,12 @@ public class BlackCatAI : MonoBehaviour
         inspectable = GetComponent<InspectableObject>();
         if (inspectable == null) inspectable = GetComponentInParent<InspectableObject>();
         animator = GetComponentInChildren<Animator>();
+        catAudioController = GetComponent<CatAudioController>();
+        if (animator != null)
+        {
+            catVisualTransform = animator.transform;
+            catVisualBaseLocalRot = catVisualTransform.localRotation;
+        }
 
         if (inspectable != null)
         {
@@ -186,6 +205,7 @@ public class BlackCatAI : MonoBehaviour
 
         EnsurePlayerReference();
         StopAgentCleanly();
+        ResetVisualTilt();
 
         currentState = CatState.InteractingSit;
         isSitting = true;
@@ -248,7 +268,7 @@ public class BlackCatAI : MonoBehaviour
         if (wasPausedByWorldState)
         {
             wasPausedByWorldState = false;
-            if (IsAgentReadyOnNavMesh() && currentState == CatState.Wandering)
+            if (IsAgentReadyOnNavMesh() && (currentState == CatState.Wandering || currentState == CatState.GoingToBowl))
             {
                 agent.isStopped = false;
             }
@@ -262,6 +282,14 @@ public class BlackCatAI : MonoBehaviour
 
             case CatState.PostDialogueSit:
                 UpdatePostDialogueSit();
+                break;
+
+            case CatState.GoingToBowl:
+                UpdateGoingToBowl();
+                break;
+
+            case CatState.EatingAtBowl:
+                UpdateEatingAtBowl();
                 break;
 
             case CatState.Wandering:
@@ -300,10 +328,184 @@ public class BlackCatAI : MonoBehaviour
         if (postDialogueTimer <= 0f)
         {
             isSitting = false;
+            if (hasPendingBowlCall && bowlStandPoint != null)
+            {
+                hasPendingBowlCall = false;
+                CallToBowl(bowlStandPoint, bowlLookTarget, bowlIsWater);
+                return;
+            }
             currentState = CatState.IdleWaiting;
             waitTimer = Random.Range(0.6f, Mathf.Max(0.8f, minWaitTime * 0.6f));
             UpdateAnimator(0f, false, false);
         }
+    }
+
+    public void CallToBowl(Transform standPoint, Transform lookTarget, bool isWater)
+    {
+        if (standPoint == null) return;
+
+        bowlStandPoint = standPoint;
+        bowlLookTarget = lookTarget;
+        bowlIsWater = isWater;
+
+        // Sevme (InteractingSit / PostDialogueSit) her zaman önceliklidir
+        if (currentState == CatState.InteractingSit || currentState == CatState.PostDialogueSit)
+        {
+            hasPendingBowlCall = true;
+            return;
+        }
+
+        hasPendingBowlCall = false;
+        ResetVisualTilt();
+
+        if (!IsAgentReadyOnNavMesh())
+        {
+            StartEatingAtBowl();
+            return;
+        }
+
+        Vector3 dest = standPoint.position;
+        if (NavMesh.SamplePosition(dest, out NavMeshHit hit, 1.5f, NavMesh.AllAreas))
+        {
+            dest = hit.position;
+        }
+
+        agent.speed = Mathf.Max(0.1f, walkSpeed);
+        agent.isStopped = false;
+        agent.SetDestination(dest);
+
+        isSitting = false;
+        travelTimer = 0f;
+        stuckTimer = 0f;
+        currentState = CatState.GoingToBowl;
+        UpdateAnimator(agent.speed, true, false);
+    }
+
+    void UpdateGoingToBowl()
+    {
+        isSitting = false;
+        if (!IsAgentReadyOnNavMesh() || bowlStandPoint == null)
+        {
+            StartEatingAtBowl();
+            return;
+        }
+
+        agent.speed = Mathf.Max(0.1f, walkSpeed);
+        travelTimer += Time.deltaTime;
+
+        float currentSpeed = agent.velocity.magnitude;
+        float movedThisFrame = Vector3.Distance(transform.position, lastPosition);
+        if (movedThisFrame < 0.002f && currentSpeed < 0.05f)
+            stuckTimer += Time.deltaTime;
+        else
+            stuckTimer = 0f;
+
+        Vector3 flatDiff = bowlStandPoint.position - transform.position;
+        flatDiff.y = 0f;
+        bool closeToStandPoint = flatDiff.magnitude <= 0.48f;
+
+        bool arrived = closeToStandPoint;
+        if (!arrived && !agent.pathPending)
+        {
+            arrived = !agent.hasPath ||
+                      agent.pathStatus == NavMeshPathStatus.PathInvalid ||
+                      agent.remainingDistance <= 0.35f;
+        }
+
+        if (arrived || travelTimer >= 12f || stuckTimer >= 3.0f)
+        {
+            StartEatingAtBowl();
+            return;
+        }
+
+        UpdateAnimator(currentSpeed, currentSpeed > 0.08f, false);
+    }
+
+    void StartEatingAtBowl()
+    {
+        StopAgentCleanly();
+        currentState = CatState.EatingAtBowl;
+        isSitting = true;
+        bowlEatTimer = 0f;
+        pawLickStarted = false;
+        ResetVisualTilt();
+
+        if (catAudioController != null)
+            catAudioController.PlayMeow(0.72f);
+        else
+            PlayMeowOrPurr();
+
+        if (AnimalCareManager.Instance != null)
+            AnimalCareManager.Instance.SpawnHeartsAt(transform.position + Vector3.up * 0.65f);
+
+        UpdateAnimator(0f, false, true);
+        if (animator != null && animator.runtimeAnimatorController != null)
+        {
+            animator.CrossFadeInFixedTime("HeadTilt", 0.2f, 0);
+        }
+    }
+
+    void UpdateEatingAtBowl()
+    {
+        isSitting = true;
+        if (bowlLookTarget != null)
+            RotateTowardWorldPos(bowlLookTarget.position);
+
+        bowlEatTimer += Time.deltaTime;
+
+        if (bowlEatTimer < 4.5f)
+        {
+            if (catVisualTransform != null && catVisualTransform != transform)
+            {
+                float dip = Mathf.Max(0f, Mathf.Sin(bowlEatTimer * 2.6f)) * 6f;
+                catVisualTransform.localRotation = catVisualBaseLocalRot * Quaternion.Euler(dip, 0f, 0f);
+            }
+        }
+        else if (bowlEatTimer < 8.5f)
+        {
+            if (catVisualTransform != null && catVisualTransform != transform)
+            {
+                catVisualTransform.localRotation = Quaternion.Slerp(catVisualTransform.localRotation, catVisualBaseLocalRot, Mathf.Clamp01(Time.deltaTime * 6f));
+            }
+            if (!pawLickStarted)
+            {
+                pawLickStarted = true;
+                if (animator != null && animator.runtimeAnimatorController != null)
+                {
+                    animator.CrossFadeInFixedTime("PawLick", 0.25f, 0);
+                }
+            }
+        }
+        else
+        {
+            ResetVisualTilt();
+            isSitting = false;
+            currentState = CatState.IdleWaiting;
+            waitTimer = Random.Range(Mathf.Max(1.0f, minWaitTime), Mathf.Max(minWaitTime, maxWaitTime));
+            UpdateAnimator(0f, false, false);
+            if (animator != null && animator.runtimeAnimatorController != null)
+            {
+                animator.CrossFadeInFixedTime("Idle", 0.25f, 0);
+            }
+        }
+    }
+
+    void ResetVisualTilt()
+    {
+        if (catVisualTransform != null && catVisualTransform != transform)
+        {
+            catVisualTransform.localRotation = catVisualBaseLocalRot;
+        }
+    }
+
+    void RotateTowardWorldPos(Vector3 worldPos)
+    {
+        Vector3 dir = worldPos - transform.position;
+        dir.y = 0f;
+        if (dir.sqrMagnitude < 0.0001f) return;
+
+        Quaternion targetRot = Quaternion.LookRotation(dir.normalized, Vector3.up);
+        transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Mathf.Clamp01(Time.deltaTime * Mathf.Max(1f, turnSpeed)));
     }
 
     void UpdateIdleWaiting()

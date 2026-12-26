@@ -127,8 +127,9 @@ public class CharacterMovement : MonoBehaviour
         bool isCinematic = FlowerBloomCinematic.isCinematicActive;
         bool isFading = SceneFader.IsFading;
         bool isEnding = EndingManager.isEndingActive;
+        bool isCareAction = AnimalCareManager.IsCareActionActive;
 
-        if (NPCDialogue.isDialogueActive || PauseMenuManager.isPaused || PlayerToolController.isInventoryOpen || isSleeping || isCinematic || isFading || isEnding)
+        if (NPCDialogue.isDialogueActive || PauseMenuManager.isPaused || PlayerToolController.isInventoryOpen || isSleeping || isCinematic || isFading || isEnding || isCareAction)
         {
             SetWalkingAnimatorState(false, 0f);
 
@@ -142,6 +143,7 @@ public class CharacterMovement : MonoBehaviour
                 if (isCinematic) reasons += "FlowerBloomCinematic.isCinematicActive=true ";
                 if (isFading) reasons += "SceneFader.IsFading=true ";
                 if (isEnding) reasons += "EndingManager.isEndingActive=true ";
+                if (isCareAction) reasons += "AnimalCareManager.IsCareActionActive=true ";
                 LogMovementBlockWarning(reasons.Trim());
             }
             return;

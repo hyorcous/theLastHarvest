@@ -19,6 +19,15 @@ public static class SaveSystem
     }
 
     [Serializable]
+    public class AnimalCareSaveEntry
+    {
+        public string animalId;
+        public int trustLevel;
+        public int lastFoodDay;
+        public int lastWaterDay;
+    }
+
+    [Serializable]
     public class SaveData
     {
         public int currentDay = 1;
@@ -74,6 +83,7 @@ public static class SaveSystem
         public bool villagerQuestDone = false;
         public List<string> sideSteps = new List<string>();
         public List<string> sideQuestsDone = new List<string>();
+        public List<AnimalCareSaveEntry> animalCareRecords = new List<AnimalCareSaveEntry>();
 
         // Su kabı seviyesi
         public bool hasWaterData = false;
@@ -200,6 +210,9 @@ public static class SaveSystem
                 data.villagerQuestDone = gm.villagerQuestDone;
                 data.sideSteps = new List<string>(gm.sideSteps);
                 data.sideQuestsDone = new List<string>(gm.sideQuestsDone);
+                data.animalCareRecords = gm.animalCareRecords != null
+                    ? new List<AnimalCareSaveEntry>(gm.animalCareRecords)
+                    : new List<AnimalCareSaveEntry>();
 
                 data.hasWaterData = true;
                 data.currentWater = Mathf.Clamp(gm.currentWater, 0, Mathf.Max(1, gm.maxWater));
@@ -360,6 +373,9 @@ public static class SaveSystem
             gm.villagerQuestDone = data.villagerQuestDone;
             gm.sideSteps = data.sideSteps != null ? new List<string>(data.sideSteps) : new List<string>();
             gm.sideQuestsDone = data.sideQuestsDone != null ? new List<string>(data.sideQuestsDone) : new List<string>();
+            gm.animalCareRecords = data.animalCareRecords != null
+                ? new List<AnimalCareSaveEntry>(data.animalCareRecords)
+                : new List<AnimalCareSaveEntry>();
 
             if (data.hasWaterData)
                 gm.SetWater(data.currentWater);
