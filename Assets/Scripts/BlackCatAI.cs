@@ -412,7 +412,7 @@ public class BlackCatAI : MonoBehaviour
                       agent.remainingDistance <= 0.35f;
         }
 
-        if (arrived || travelTimer >= 12f || stuckTimer >= 3.0f)
+        if (arrived || travelTimer >= 28f || stuckTimer >= 3.0f)
         {
             StartEatingAtBowl();
             return;
