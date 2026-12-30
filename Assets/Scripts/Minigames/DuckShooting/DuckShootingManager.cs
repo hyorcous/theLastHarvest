@@ -468,6 +468,11 @@ public class DuckShootingManager : MonoBehaviour
             prizeColor = new Color(1f, 0.68f, 0.45f, 1f);
         }
 
+        if (!endedByEscape && CurrentScore >= 100)
+        {
+            CarnivalRewardManager.TryAwardMinigameReward(CarnivalRewardManager.DuckShootingId);
+        }
+
         if (ui != null)
         {
             ui.ShowResultPanel(prizeTitle, prizeColor, CurrentScore, accuracy, DucksHit, CurrentAmmo, maxAmmo);

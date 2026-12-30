@@ -380,11 +380,9 @@ public class RingTossInteractable : MonoBehaviour
         if (cachedMovement != null) cachedMovement.enabled = previousMovementEnabled;
         if (cachedToolController != null) cachedToolController.enabled = previousToolControllerEnabled;
 
-        Cursor.lockState = previousCursorLockState;
-        Cursor.visible = previousCursorVisible;
-
         isMinigameOpen = false;
         isLoading = false;
+        PlayerToolController.RefreshCursorLockState();
     }
 
     void ShowPrompt()

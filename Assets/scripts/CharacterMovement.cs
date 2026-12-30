@@ -129,7 +129,7 @@ public class CharacterMovement : MonoBehaviour
         bool isEnding = EndingManager.isEndingActive;
         bool isCareAction = AnimalCareManager.IsCareActionActive;
 
-        if (NPCDialogue.isDialogueActive || PauseMenuManager.isPaused || PlayerToolController.isInventoryOpen || isSleeping || isCinematic || isFading || isEnding || isCareAction)
+        if (NPCDialogue.isDialogueActive || PauseMenuManager.isPaused || PlayerToolController.isInventoryOpen || NoticeBoardUI.IsOpen || isSleeping || isCinematic || isFading || isEnding || isCareAction)
         {
             SetWalkingAnimatorState(false, 0f);
 

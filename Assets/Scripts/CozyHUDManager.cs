@@ -581,6 +581,7 @@ public class CozyHUDManager : MonoBehaviour
         bool show = ShouldShowHUD()
             && !PauseMenuManager.isPaused
             && !PlayerToolController.isInventoryOpen
+            && !NoticeBoardUI.IsOpen
             && !QuestJournalUI.IsVisible
             && !CarnivalManager.IsCelebrationScreenOpen
             && !PlayerToolController.IsMinigameActive()

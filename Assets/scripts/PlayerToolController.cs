@@ -287,6 +287,7 @@ public class PlayerToolController : MonoBehaviour
         CancelActiveFarmAction();
         CancelHarvestPull();
         isInventoryOpen = false;
+        NoticeBoardUI.ForceCloseSilent();
         RebindPlayerAndCamera();
         UpdateCursorLockState();
     }
@@ -597,10 +598,12 @@ public class PlayerToolController : MonoBehaviour
         if (NPCDialogue.isDialogueActive) return true;
         if (CozyDialogueUI.IsOpen) return true;
         if (isInventoryOpen) return true;
+        if (NoticeBoardUI.IsOpen) return true;
         if (QuestJournalUI.IsVisible || QuestJournalUI.ShowJournal) return true;
         if (EndingManager.isEndingActive) return true;
         if (CarnivalManager.IsCelebrationScreenOpen) return true;
         if (IsMinigameActive()) return true;
+        if (InteriorCurfewController.IsEscorting) return true;
         if (SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping) return true;
         if (FlowerBloomCinematic.isCinematicActive) return true;
         if (SceneFader.IsFading) return true;
@@ -616,13 +619,40 @@ public class PlayerToolController : MonoBehaviour
         return IsGameplayBlockedForCursor() || Input.GetKey(KeyCode.LeftAlt);
     }
 
+    public static void RefreshCursorLockState()
+    {
+        if (Instance != null)
+        {
+            Instance.UpdateCursorLockState();
+            return;
+        }
+
+        if (ShouldUnlockCursor())
+        {
+            if (Cursor.lockState != CursorLockMode.None)
+                Cursor.lockState = CursorLockMode.None;
+            if (!IsDuckShootingAimingOnly() && !Cursor.visible)
+                Cursor.visible = true;
+        }
+    }
+
+    static bool IsDuckShootingAimingOnly()
+    {
+        if (!DuckShootingManager.IsAnyPlaying) return false;
+        if (PauseMenuManager.isPaused) return false;
+#if UNITY_EDITOR
+        if (DevDebugPanel.IsOpen) return false;
+#endif
+        return true;
+    }
+
     void UpdateCursorLockState()
     {
         if (ShouldUnlockCursor())
         {
             if (Cursor.lockState != CursorLockMode.None)
                 Cursor.lockState = CursorLockMode.None;
-            if (!DuckShootingManager.IsAnyPlaying && !Cursor.visible)
+            if (!IsDuckShootingAimingOnly() && !Cursor.visible)
                 Cursor.visible = true;
         }
         else
@@ -1134,12 +1164,12 @@ public class PlayerToolController : MonoBehaviour
             return;
         }
 
-        if (isInventoryOpen)
+        if (isInventoryOpen || NoticeBoardUI.IsOpen)
         {
             ClearAimHoverAndReticle();
             CancelActiveFarmAction();
             CancelHarvestPull();
-            if (leftClicked)
+            if (leftClicked && isInventoryOpen)
                 Debug.LogWarning("[PlayerToolController] Sol tık engellendi: PlayerToolController.isInventoryOpen = true");
             return;
         }
@@ -1366,6 +1396,7 @@ public class PlayerToolController : MonoBehaviour
 
     void LateUpdate()
     {
+        UpdateCursorLockState();
         UpdateUpperBodyLayer();
 
         if (PauseMenuManager.isPaused || FlowerBloomCinematic.isCinematicActive || EndingManager.isEndingActive) return;

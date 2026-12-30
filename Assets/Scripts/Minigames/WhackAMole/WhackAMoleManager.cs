@@ -400,6 +400,11 @@ public class WhackAMoleManager : MonoBehaviour
             col = new Color(1f, 0.68f, 0.45f, 1f);
         }
 
+        if (!endedByEscape && CurrentScore >= 120)
+        {
+            CarnivalRewardManager.TryAwardMinigameReward(CarnivalRewardManager.WhackAMoleId);
+        }
+
         if (ui != null)
         {
             ui.ShowResultPanel(title, col, CurrentScore, HitsCount, accuracy, BestStreak);

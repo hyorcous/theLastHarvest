@@ -42,13 +42,36 @@ public class CarnivalFamily : MonoBehaviour
     private Animator girlAnimator;
     private Transform player;
 
+    private static CarnivalFamily activeInstance;
+
     private int nextPoint = 1;
     private float girlPause;
     private float hopTime;
+    private float giftJoyTimer;
     private float motherTimer = 4f;
     private bool motherTalking;
     private string motherState = "";
     private string girlState = "";
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics()
+    {
+        activeInstance = null;
+    }
+
+    public static Vector3 GetGirlWorldPosition()
+    {
+        if (activeInstance != null && activeInstance.girl != null)
+            return activeInstance.girl.position;
+        return MotherSpot;
+    }
+
+    public static void TriggerGiftJoy(float duration = 2.8f)
+    {
+        if (activeInstance == null) return;
+        activeInstance.giftJoyTimer = Mathf.Max(activeInstance.giftJoyTimer, duration);
+        activeInstance.girlPause = Mathf.Max(activeInstance.girlPause, duration);
+    }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Init()
@@ -110,6 +133,7 @@ public class CarnivalFamily : MonoBehaviour
 
     void Awake()
     {
+        activeInstance = this;
         visuals = new GameObject("Visuals").transform;
         visuals.SetParent(transform, false);
 
@@ -163,12 +187,19 @@ public class CarnivalFamily : MonoBehaviour
         UpdateGirlHop();
     }
 
-    // Karnaval başlayınca kız durduğu yerde sevinçle zıplar
+    void OnDestroy()
+    {
+        if (activeInstance == this) activeInstance = null;
+    }
+
+    // Karnaval başlayınca veya hediye alınca kız durduğu yerde sevinçle zıplar
     void UpdateGirlHop()
     {
         if (girl == null) return;
+        if (giftJoyTimer > 0f) giftJoyTimer = Mathf.Max(0f, giftJoyTimer - Time.deltaTime);
+
         float height = 0f;
-        if (CarnivalCelebration.IsActive && girlState == "HappyIdle")
+        if ((CarnivalCelebration.IsActive || giftJoyTimer > 0f) && girlState == "HappyIdle")
         {
             hopTime += Time.deltaTime;
             float phase = Mathf.Repeat(hopTime, HopPeriod) / HopDuration;

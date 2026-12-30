@@ -47,11 +47,33 @@ public class CarnivalSetupSpot : MonoBehaviour
 
     public bool IsCompletedForCurrentState(GameManager gm, int day)
     {
-        if (day > requiredDay) return true;
+        if (requiredDay <= 2)
+        {
+            if (day >= 3) return true;
+        }
+        else if (day > requiredDay)
+        {
+            return true;
+        }
         return gm != null && gm.IsCarnivalSpotDone(spotId);
     }
 
-    public void ApplyVisualState(bool showBefore, bool showAfter)
+    public bool IsInteractiveForCurrentState(GameManager gm, int day)
+    {
+        if (gm == null || day <= 1) return false;
+        if (gm.IsCarnivalSpotDone(spotId)) return false;
+
+        if (day == 2)
+        {
+            if (requiredDay == 1) return true;
+            if (requiredDay == 2) return gm.GetCarnivalConstructionCountForDay(1) >= 3;
+            return false;
+        }
+
+        return day == requiredDay;
+    }
+
+    public void ApplyVisualState(bool showBefore, bool showAfter, bool showBeacon)
     {
         if (beforeVisual != null && beforeVisual.activeSelf != showBefore)
             beforeVisual.SetActive(showBefore);
@@ -59,10 +81,10 @@ public class CarnivalSetupSpot : MonoBehaviour
         if (afterVisual != null && afterVisual.activeSelf != showAfter)
             afterVisual.SetActive(showAfter);
 
-        if (beaconMarker != null && beaconMarker.gameObject.activeSelf != showBefore)
-            beaconMarker.gameObject.SetActive(showBefore);
+        if (beaconMarker != null && beaconMarker.gameObject.activeSelf != showBeacon)
+            beaconMarker.gameObject.SetActive(showBeacon);
 
-        if (!showBefore)
+        if (!showBeacon)
             HidePrompt();
     }
 
@@ -75,7 +97,7 @@ public class CarnivalSetupSpot : MonoBehaviour
         }
 
         GameManager gm = GameManager.Instance;
-        if (gm == null || gm.currentDay != requiredDay || gm.IsCarnivalSpotDone(spotId))
+        if (gm == null || !IsInteractiveForCurrentState(gm, gm.currentDay))
         {
             HidePrompt();
             return;
@@ -144,7 +166,7 @@ public class CarnivalSetupSpot : MonoBehaviour
         if (count >= 3)
         {
             string doneMsg = requiredDay == 1
-                ? "Karnaval meydanı tamamen temizlendi! (3/3)"
+                ? "Karnaval meydanı temizlendi (3/3) — Şimdi stant iskeletlerini kurabilirsin!"
                 : (requiredDay == 2
                     ? "Tüm stant iskeletleri kuruldu! (3/3)"
                     : "Karnaval fenerleri ve süslemeler hazır! (3/3)");

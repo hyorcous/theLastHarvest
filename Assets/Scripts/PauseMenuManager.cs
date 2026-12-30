@@ -164,6 +164,9 @@ public class PauseMenuManager : MonoBehaviour
         if (EndingManager.isEndingActive)
             return false;
 
+        if (NoticeBoardUI.IsOpen || NoticeBoardUI.ConsumedEscapeThisFrame)
+            return false;
+
         return true;
     }
 

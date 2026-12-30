@@ -84,6 +84,8 @@ public static class SaveSystem
         public List<string> sideSteps = new List<string>();
         public List<string> sideQuestsDone = new List<string>();
         public List<string> completedCarnivalSpots = new List<string>();
+        public List<string> earnedCarnivalRewards = new List<string>();
+        public List<string> giftedCarnivalRewards = new List<string>();
         public List<AnimalCareSaveEntry> animalCareRecords = new List<AnimalCareSaveEntry>();
 
         // Su kabı seviyesi
@@ -213,6 +215,12 @@ public static class SaveSystem
                 data.sideQuestsDone = new List<string>(gm.sideQuestsDone);
                 data.completedCarnivalSpots = gm.completedCarnivalSpots != null
                     ? new List<string>(gm.completedCarnivalSpots)
+                    : new List<string>();
+                data.earnedCarnivalRewards = gm.earnedCarnivalRewards != null
+                    ? new List<string>(gm.earnedCarnivalRewards)
+                    : new List<string>();
+                data.giftedCarnivalRewards = gm.giftedCarnivalRewards != null
+                    ? new List<string>(gm.giftedCarnivalRewards)
                     : new List<string>();
                 data.animalCareRecords = gm.animalCareRecords != null
                     ? new List<AnimalCareSaveEntry>(gm.animalCareRecords)
@@ -378,6 +386,8 @@ public static class SaveSystem
             gm.sideSteps = data.sideSteps != null ? new List<string>(data.sideSteps) : new List<string>();
             gm.sideQuestsDone = data.sideQuestsDone != null ? new List<string>(data.sideQuestsDone) : new List<string>();
             gm.completedCarnivalSpots = data.completedCarnivalSpots != null ? new List<string>(data.completedCarnivalSpots) : new List<string>();
+            gm.earnedCarnivalRewards = data.earnedCarnivalRewards != null ? new List<string>(data.earnedCarnivalRewards) : new List<string>();
+            gm.giftedCarnivalRewards = data.giftedCarnivalRewards != null ? new List<string>(data.giftedCarnivalRewards) : new List<string>();
             gm.animalCareRecords = data.animalCareRecords != null
                 ? new List<AnimalCareSaveEntry>(data.animalCareRecords)
                 : new List<AnimalCareSaveEntry>();

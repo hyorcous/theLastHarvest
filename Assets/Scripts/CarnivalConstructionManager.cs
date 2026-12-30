@@ -70,6 +70,7 @@ public class CarnivalConstructionManager : MonoBehaviour
 
         GameManager gm = GameManager.Instance;
         int day = gm != null ? gm.currentDay : 1;
+        bool cleanupDone = day >= 3 || (gm != null && gm.GetCarnivalConstructionCountForDay(1) >= 3);
 
         for (int i = 0; i < spots.Length; i++)
         {
@@ -80,16 +81,59 @@ public class CarnivalConstructionManager : MonoBehaviour
             bool superseded = false;
             if (!string.IsNullOrEmpty(spot.supersededBySpotId))
             {
-                if (day > spot.requiredDay + 1)
-                    superseded = true;
-                else if (day == spot.requiredDay + 1 && gm != null && gm.IsCarnivalSpotDone(spot.supersededBySpotId))
-                    superseded = true;
+                if (spot.requiredDay == 1)
+                {
+                    if (day >= 3) superseded = true;
+                    else if (day == 2 && gm != null && gm.IsCarnivalSpotDone(spot.supersededBySpotId)) superseded = true;
+                }
+                else if (spot.requiredDay == 2)
+                {
+                    if (day >= 4) superseded = true;
+                    else if (day == 3 && gm != null && gm.IsCarnivalSpotDone(spot.supersededBySpotId)) superseded = true;
+                }
+                else
+                {
+                    if (day > spot.requiredDay + 1) superseded = true;
+                    else if (day == spot.requiredDay + 1 && gm != null && gm.IsCarnivalSpotDone(spot.supersededBySpotId)) superseded = true;
+                }
             }
 
-            bool showBefore = (day == spot.requiredDay) && !completed;
-            bool showAfter = completed && !superseded && !(day >= 4 && spot.hideAfterOnDay4);
+            bool showBefore;
+            bool showBeacon;
+            if (day <= 1)
+            {
+                // 1. günde köprü kapalı: yalnızca Aşama 1 kırık/dağınık görseli pasif durur; işaretçi ve etkileşim KAPALI.
+                showBefore = (spot.requiredDay == 1);
+                showBeacon = false;
+            }
+            else if (day == 2)
+            {
+                // 2. günde sıralı akış: önce Aşama 1 temizlik (3/3), bitince Aşama 2 stant iskeletleri.
+                if (spot.requiredDay == 1)
+                {
+                    showBefore = !completed;
+                    showBeacon = !completed;
+                }
+                else if (spot.requiredDay == 2)
+                {
+                    showBefore = cleanupDone && !completed;
+                    showBeacon = cleanupDone && !completed;
+                }
+                else
+                {
+                    showBefore = false;
+                    showBeacon = false;
+                }
+            }
+            else
+            {
+                showBefore = (day == spot.requiredDay) && !completed;
+                showBeacon = showBefore;
+            }
 
-            spot.ApplyVisualState(showBefore, showAfter);
+            bool showAfter = (day >= 2) && completed && !superseded && !(day >= 4 && spot.hideAfterOnDay4);
+
+            spot.ApplyVisualState(showBefore, showAfter, showBeacon);
         }
 
         if (snapLights)

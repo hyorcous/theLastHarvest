@@ -120,10 +120,12 @@ public class InteriorCurfewController : MonoBehaviour
             yield break;
         }
 
+        NoticeBoardUI.ForceCloseSilent();
         NPCDialogue.isDialogueActive = false;
         PauseMenuManager.isPaused = false;
         PlayerToolController.isInventoryOpen = false;
         Time.timeScale = 1f;
+        PlayerToolController.RefreshCursorLockState();
 
         SceneDoor.lastUsedDoorID = returnDoorID;
         SceneFader.FadeAndLoadScene(exteriorSceneName, fadeOutSeconds, fadeInSeconds);

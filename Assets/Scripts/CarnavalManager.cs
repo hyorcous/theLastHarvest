@@ -212,7 +212,8 @@ public class CarnivalManager : MonoBehaviour
         {
             if (CozyHUDManager.Instance != null)
             {
-                CozyHUDManager.Instance.ShowInteractionPrompt(this, $"[E] {promptName}");
+                string activePrompt = GetActivePromptLabel();
+                CozyHUDManager.Instance.ShowInteractionPrompt(this, $"[E] {activePrompt}");
                 isShowingPrompt = true;
             }
 
@@ -268,19 +269,45 @@ public class CarnivalManager : MonoBehaviour
         }
     }
 
+    bool IsReadyForCornDelivery()
+    {
+        return GameManager.Instance != null
+            && !GameManager.Instance.hasStartedCarnival
+            && GameManager.Instance.GetCropCount(CropType.Corn) >= requiredCornCount;
+    }
+
+    string GetActivePromptLabel()
+    {
+        if (!IsReadyForCornDelivery())
+        {
+            CarnivalRewardManager.RewardDefinition nextGift = CarnivalRewardManager.GetNextUngiftedReward();
+            if (nextGift != null)
+            {
+                return $"Küçük Kız'a Hediye Ver ({nextGift.displayName})";
+            }
+        }
+        return promptName;
+    }
+
     void StartInteraction()
     {
         string[] chosenLines;
         bool startingCarnivalNow = false;
+        CarnivalRewardManager.RewardDefinition giftToGive = null;
 
-        if (GameManager.Instance != null && GameManager.Instance.hasStartedCarnival)
-        {
-            chosenLines = afterCarnivalLines;
-        }
-        else if (GameManager.Instance != null && GameManager.Instance.GetCropCount(CropType.Corn) >= requiredCornCount)
+        if (IsReadyForCornDelivery())
         {
             chosenLines = finaleLines;
             startingCarnivalNow = true;
+        }
+        else if (CarnivalRewardManager.HasUngiftedRewards())
+        {
+            giftToGive = CarnivalRewardManager.GetNextUngiftedReward();
+            chosenLines = CarnivalRewardManager.BuildGiftDialogueLines(giftToGive, out _);
+        }
+        else if (GameManager.Instance != null && GameManager.Instance.hasStartedCarnival)
+        {
+            chosenLines = afterCarnivalLines;
         }
         else
         {
@@ -301,12 +328,17 @@ public class CarnivalManager : MonoBehaviour
                         NPCDialogue.isDialogueActive = true;
                     }
                 }
+                else if (giftToGive != null)
+                {
+                    CarnivalRewardManager.MarkRewardGifted(giftToGive.id, CarnivalFamily.GetGirlWorldPosition());
+                    CarnivalFamily.TriggerGiftJoy(2.8f);
+                }
             },
             motherPortrait: motherPortrait,
             girlPortrait: girlPortrait,
             deathPortrait: deathPortrait,
             defaultLeftSprite: null,
-            leftSpeakerKey: "Anne",
+            leftSpeakerKey: giftToGive != null ? "İyileşen Küçük Kız" : "Anne",
             rightSpeakerKey: "Ölüm"
         );
     }

@@ -323,6 +323,60 @@ public class DevDebugPanel : MonoBehaviour
             gm.hasStartedCarnival = GUILayout.Toggle(gm.hasStartedCarnival, " hasStartedCarnival (4. Gün Karnaval)", toggleStyle);
         }
 
+        // 4b. 4. Gün Karnaval Ödülleri & Hediye Testi
+        if (gm != null)
+        {
+            GUILayout.Space(8f);
+            GUILayout.Label("— Karnaval Ödülleri (Gün 4) —", sectionStyle);
+            int earnedCount = CarnivalRewardManager.GetEarnedCount();
+            int giftedCount = CarnivalRewardManager.GetGiftedCount();
+            GUILayout.Label($"Kazanılan: <b>{earnedCount}/{CarnivalRewardManager.TotalRewardCount}</b>  |  Kıza Verilen: <b>{giftedCount}/{CarnivalRewardManager.TotalRewardCount}</b>", infoStyle);
+
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("+Çiçek Tacı", btnStyle, GUILayout.Height(24f)))
+            {
+                bool added = CarnivalRewardManager.TryAwardMinigameReward(CarnivalRewardManager.DuckShootingId);
+                SetStatus(added ? "Ördek Vurma ödülü (Çiçek Tacı) verildi." : "Çiçek Tacı zaten kazanılmış.");
+            }
+            if (GUILayout.Button("+Balkabağı F.", btnStyle, GUILayout.Height(24f)))
+            {
+                bool added = CarnivalRewardManager.TryAwardMinigameReward(CarnivalRewardManager.RingTossId);
+                SetStatus(added ? "Halka Atma ödülü (Balkabağı Feneri) verildi." : "Balkabağı Feneri zaten kazanılmış.");
+            }
+            if (GUILayout.Button("+Kurdele", btnStyle, GUILayout.Height(24f)))
+            {
+                bool added = CarnivalRewardManager.TryAwardMinigameReward(CarnivalRewardManager.WhackAMoleId);
+                SetStatus(added ? "Köstebek Vurma ödülü (Kurdele) verildi." : "Kurdele zaten kazanılmış.");
+            }
+            GUILayout.EndHorizontal();
+
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Kızın Yanına Işınlan", btnStyle, GUILayout.Height(25f)))
+            {
+                GameObject player = GameObject.FindWithTag("Player");
+                if (player == null) player = GameObject.Find("Mobile_FreeSample_male_1");
+                if (player != null)
+                {
+                    CharacterController cc = player.GetComponent<CharacterController>();
+                    if (cc != null) cc.enabled = false;
+                    player.transform.position = new Vector3(59.9f, 0.1f, 3.4f);
+                    if (cc != null) cc.enabled = true;
+                    SetStatus("Oyuncu 4. gün Küçük Kız / Anne önüne ışınlandı.");
+                }
+                else
+                {
+                    SetStatus("Player objesi bulunamadı.");
+                }
+            }
+            if (GUILayout.Button("Ödülleri Sıfırla", btnStyle, GUILayout.Height(25f)))
+            {
+                gm.earnedCarnivalRewards.Clear();
+                gm.giftedCarnivalRewards.Clear();
+                SetStatus("Karnaval ödül ve hediye kayıtları sıfırlandı.");
+            }
+            GUILayout.EndHorizontal();
+        }
+
         // 5. Hızlı Sekans Testi
         GUILayout.Space(8f);
         GUILayout.Label("— Hızlı Sekans Testi —", sectionStyle);

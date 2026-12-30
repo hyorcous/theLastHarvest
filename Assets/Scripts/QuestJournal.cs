@@ -288,40 +288,86 @@ public static class QuestJournal
             });
         }
 
-        // Karnaval Meydanı Kurulumu (Gün 1-3, günlük 3 nokta)
-        if (gm.currentDay >= 1 && gm.currentDay <= 3)
+        // Karnaval Meydanı Kurulumu:
+        // Gün 1: Köprü kapalı olduğu için sıfır karnaval görevi!
+        // Gün 2: Önce Aşama 1 temizlik (3/3), bitince aynı gün Aşama 2 stant iskeletleri (3/3).
+        // Gün 3: Aşama 3 fener ve süslemeler (3/3).
+        if (gm.currentDay == 2)
         {
-            int cDay = gm.currentDay;
-            int cDone = gm.GetCarnivalConstructionCountForDay(cDay);
-            string cTitle = cDay == 1
-                ? $"Karnaval meydanını temizle ({cDone}/3)"
-                : (cDay == 2
-                    ? $"Karnaval stant iskeletlerini kur ({cDone}/3)"
-                    : $"Karnaval fener ve süslemelerini as ({cDone}/3)");
-            string cShort = cDay == 1
-                ? "Karnaval meydanını temizle"
-                : (cDay == 2
-                    ? "Karnaval stant iskeletlerini kur"
-                    : "Karnaval fener ve süslemelerini as");
-            string cDesc = cDay == 1
-                ? "Kasaba meydanındaki enkazı ve kütükleri temizle [E]."
-                : (cDay == 2
-                    ? "Stantların ahşap iskeletlerini ve tezgâhlarını kur [E]."
-                    : "Meydan kemerini, bayrak iplerini ve fenerleri as [E].");
-
+            int cleanDone = gm.GetCarnivalConstructionCountForDay(1);
+            if (cleanDone < 3)
+            {
+                list.Add(new SideQuest
+                {
+                    id = "carnival_setup_clean",
+                    day = 2,
+                    title = $"Karnaval meydanını temizle ({cleanDone}/3)",
+                    shortTitle = "Karnaval meydanını temizle",
+                    description = "Kasaba meydanındaki enkazı ve kütükleri temizle [E].",
+                    reward = "Karnaval hazırlığı",
+                    lockedHint = "",
+                    progress = cleanDone,
+                    target = 3,
+                    unlocked = true,
+                    done = false
+                });
+            }
+            else
+            {
+                int frameDone = gm.GetCarnivalConstructionCountForDay(2);
+                list.Add(new SideQuest
+                {
+                    id = "carnival_setup_frames",
+                    day = 2,
+                    title = $"Karnaval stant iskeletlerini kur ({frameDone}/3)",
+                    shortTitle = "Karnaval stant iskeletlerini kur",
+                    description = "Stantların ahşap iskeletlerini ve tezgâhlarını kur [E].",
+                    reward = "Karnaval hazırlığı",
+                    lockedHint = "",
+                    progress = frameDone,
+                    target = 3,
+                    unlocked = true,
+                    done = frameDone >= 3
+                });
+            }
+        }
+        else if (gm.currentDay == 3)
+        {
+            int decorDone = gm.GetCarnivalConstructionCountForDay(3);
             list.Add(new SideQuest
             {
-                id = "carnival_setup_day" + cDay,
-                day = cDay,
-                title = cTitle,
-                shortTitle = cShort,
-                description = cDesc,
+                id = "carnival_setup_day3",
+                day = 3,
+                title = $"Karnaval fener ve süslemelerini as ({decorDone}/3)",
+                shortTitle = "Karnaval fener ve süslemelerini as",
+                description = "Meydan kemerini, bayrak iplerini ve fenerleri as [E].",
                 reward = "Karnaval hazırlığı",
                 lockedHint = "",
-                progress = cDone,
+                progress = decorDone,
                 target = 3,
                 unlocked = true,
-                done = cDone >= 3
+                done = decorDone >= 3
+            });
+        }
+
+        // 4. Gün: Mini-oyun ödüllerini iyileşen Küçük Kız'a hediye etme (isteğe bağlı hikâye hedefi)
+        if (gm.currentDay >= 4 && CarnivalRewardManager.GetEarnedCount() > 0)
+        {
+            int gifted = CarnivalRewardManager.GetGiftedCount();
+            int total = CarnivalRewardManager.TotalRewardCount;
+            list.Add(new SideQuest
+            {
+                id = "carnival_girl_gifts",
+                day = 4,
+                title = $"Karnaval ödüllerini Küçük Kız'a hediye et ({gifted}/{total})",
+                shortTitle = $"Küçük Kız'a hediye ver ({gifted}/{total})",
+                description = "Karnaval mini-oyunlarından kazandığın ödülleri meydandaki iyileşen Küçük Kız'a götür [E].",
+                reward = "İsteğe bağlı · 4. gün hatırası",
+                lockedHint = "",
+                progress = gifted,
+                target = total,
+                unlocked = true,
+                done = gifted >= total
             });
         }
 

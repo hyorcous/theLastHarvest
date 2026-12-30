@@ -55,6 +55,8 @@ public class GameManager : MonoBehaviour
     public List<string> sideSteps = new List<string>();      // Yeni yan görevlerde yapılan adımlar ("trees:0" gibi)
     public List<string> sideQuestsDone = new List<string>(); // Ödülü verilmiş yeni yan görevler
     public List<string> completedCarnivalSpots = new List<string>(); // Karnaval meydanı kurulum noktaları (Gün 1-3)
+    public List<string> earnedCarnivalRewards = new List<string>();  // 4. gün mini-oyunlarından kazanılan ödüller
+    public List<string> giftedCarnivalRewards = new List<string>();  // Küçük Kız'a hediye edilen karnaval ödülleri
     public List<SaveSystem.AnimalCareSaveEntry> animalCareRecords = new List<SaveSystem.AnimalCareSaveEntry>();
 
     [Header("Kayıt Ayarları")]
@@ -476,11 +478,13 @@ public class GameManager : MonoBehaviour
         bool sleeping = SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping;
         if (!sleeping && !PauseMenuManager.isPaused)
         {
+            NoticeBoardUI.ForceCloseSilent();
             NPCDialogue.isDialogueActive = false;
             PauseMenuManager.isPaused = false;
             PlayerToolController.isInventoryOpen = false;
             Time.timeScale = 1f;
         }
+        PlayerToolController.RefreshCursorLockState();
     }
 
     void Update()
@@ -514,7 +518,7 @@ public class GameManager : MonoBehaviour
         if (PauseMenuManager.isPaused)
             return false;
 
-        if (NPCDialogue.isDialogueActive || CozyDialogueUI.IsOpen)
+        if (NPCDialogue.isDialogueActive || CozyDialogueUI.IsOpen || NoticeBoardUI.IsOpen)
             return false;
 
         if (SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping)
@@ -688,6 +692,8 @@ public class GameManager : MonoBehaviour
         sideSteps = new List<string>();
         sideQuestsDone = new List<string>();
         completedCarnivalSpots = new List<string>();
+        earnedCarnivalRewards = new List<string>();
+        giftedCarnivalRewards = new List<string>();
         animalCareRecords = new List<SaveSystem.AnimalCareSaveEntry>();
 
         soilTileStates.Clear();
@@ -1040,11 +1046,14 @@ public class GameManager : MonoBehaviour
             completedCarnivalSpots.Add(spotId);
     }
 
-    public int GetCarnivalConstructionCountForDay(int day)
+    public int GetCarnivalConstructionCountForDay(int stage)
     {
-        if (currentDay > day) return 3;
+        // Aşama 1 (temizlik) ve Aşama 2 (stant iskeleti) Gün 2'de sıralı yapılır; Gün 3+'ta otomatik tamamlanmış sayılır.
+        // Aşama 3 (fener/süsleme) Gün 3'te yapılır; Gün 4+'ta otomatik tamamlanmış sayılır.
+        int autoCompleteFromDay = stage <= 2 ? 3 : (stage + 1);
+        if (currentDay >= autoCompleteFromDay) return 3;
         if (completedCarnivalSpots == null) return 0;
-        string prefix = "day" + day + "_spot";
+        string prefix = "day" + stage + "_spot";
         int count = 0;
         for (int i = 0; i < completedCarnivalSpots.Count; i++)
         {
@@ -1057,7 +1066,10 @@ public class GameManager : MonoBehaviour
 
     public bool IsCarnivalDayConstructionComplete(int day)
     {
-        return GetCarnivalConstructionCountForDay(day) >= 3;
+        if (day <= 1) return true; // 1. günde köprü kapalı — karnaval görevi yok
+        if (day == 2) return GetCarnivalConstructionCountForDay(1) >= 3 && GetCarnivalConstructionCountForDay(2) >= 3;
+        if (day == 3) return GetCarnivalConstructionCountForDay(3) >= 3;
+        return true;
     }
 
     string PlantForTomorrowObjective(string prefix, CropType crop)

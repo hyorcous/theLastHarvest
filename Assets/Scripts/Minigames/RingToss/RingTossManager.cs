@@ -467,6 +467,11 @@ public class RingTossManager : MonoBehaviour
             col = new Color(1f, 0.68f, 0.45f, 1f);
         }
 
+        if (!endedByEscape && CurrentScore >= 60)
+        {
+            CarnivalRewardManager.TryAwardMinigameReward(CarnivalRewardManager.RingTossId);
+        }
+
         if (ui != null)
         {
             ui.ShowResultPanel(title, col, CurrentScore, RingsScored, maxRings);
