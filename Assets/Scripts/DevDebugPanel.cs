@@ -106,6 +106,13 @@ public class DevDebugPanel : MonoBehaviour
         SetStatus($"Gün {gm.currentDay} uygulandı (Atmosfer + HUD yenilendi).");
     }
 
+    void ApplyTimeShortcut(int hour, int minute, string label)
+    {
+        GameManager gm = GameManager.EnsureInstance();
+        gm.SetTimeOfDay(hour, minute);
+        SetStatus($"Saat {gm.GetTimeString()} ({label}) olarak ayarlandı.");
+    }
+
     void TriggerQuickSleep()
     {
         GameManager gm = GameManager.EnsureInstance();
@@ -256,6 +263,18 @@ public class DevDebugPanel : MonoBehaviour
             GameManager.EnsureInstance().NextDay();
             SetStatus($"NextDay() çağrıldı -> Gün {GameManager.Instance.currentDay}");
         }
+        GUILayout.EndHorizontal();
+
+        // 2b. Zaman / Saat Kısayolları
+        GUILayout.Space(6f);
+        GUILayout.Label("— Zaman / Saat —", sectionStyle);
+        GUILayout.BeginHorizontal();
+        if (GUILayout.Button("Sabah (06:30)", btnStyle, GUILayout.Height(25f))) ApplyTimeShortcut(6, 30, "Sabah");
+        if (GUILayout.Button("Günbatımı (18:15)", btnStyle, GUILayout.Height(25f))) ApplyTimeShortcut(18, 15, "Günbatımı");
+        GUILayout.EndHorizontal();
+        GUILayout.BeginHorizontal();
+        if (GUILayout.Button("Akşam (20:30)", btnStyle, GUILayout.Height(25f))) ApplyTimeShortcut(20, 30, "Akşam");
+        if (GUILayout.Button("Geç Gece (23:45)", btnStyle, GUILayout.Height(25f))) ApplyTimeShortcut(23, 45, "Geç Gece");
         GUILayout.EndHorizontal();
 
         // 3. Envanter

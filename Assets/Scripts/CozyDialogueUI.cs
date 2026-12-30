@@ -539,6 +539,17 @@ public class CozyDialogueUI : MonoBehaviour
         currentSpeaker = speakerName ?? "";
         currentLineHasWords = HasSpokenWords(body);
 
+        // Hasta küçük kız konuşurken veya satırda öksürük geçiyorsa anlık öksürük çal (4. gün kilitli)
+        if ((!string.IsNullOrEmpty(body) &&
+                (body.IndexOf("öksür", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                 body.IndexOf("cough", System.StringComparison.OrdinalIgnoreCase) >= 0)) ||
+            (!string.IsNullOrEmpty(speakerName) &&
+                (speakerName.IndexOf("Kız", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                 speakerName.IndexOf("Girl", System.StringComparison.OrdinalIgnoreCase) >= 0)))
+        {
+            GirlCoughAudio.TryPlayActiveCoughOnce(0.90f);
+        }
+
         // Konuşmacı etiketine göre Anne / Küçük Kız / Ölüm portrelerini otomatik eşleştir
         ApplyAutoPortraitsForSpeaker(speakerName);
 

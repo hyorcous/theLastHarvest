@@ -1664,6 +1664,11 @@ public class CozyHUDManager : MonoBehaviour
         UpdateCenterReticle();
     }
 
+    public void RefreshClockNow()
+    {
+        UpdateGauges();
+    }
+
     void UpdateGauges()
     {
         GameManager gm = GameManager.Instance;

@@ -21,22 +21,36 @@ public class IslandNightLightingController : MonoBehaviour
         public Color originalEmissionColor;
     }
 
+    [Serializable]
+    public class HouseWindowGroup
+    {
+        public string houseName;
+        public Renderer[] windowRenderers;
+        public Light spillLight;
+        [Range(0f, 24f)] public float turnOnHour = 17.5f;
+        [Range(0f, 24f)] public float turnOffHour = 23.0f;
+        [Min(0f)] public float maxSpillIntensity = 0.85f;
+        [HideInInspector] public float currentFactor;
+        [HideInInspector] public bool initialized;
+    }
+
     public static IslandNightLightingController Instance { get; private set; }
 
     private static readonly List<NightLightNode> registeredNodes = new List<NightLightNode>();
     private static readonly int EmissionColorPropId = Shader.PropertyToID("_EmissionColor");
+    private static readonly int BaseColorPropId = Shader.PropertyToID("_BaseColor");
 
     [Header("Gün / Gece Açılma-Kapanma Saatleri (0..24)")]
-    [Range(0f, 24f)] public float duskStartHour = 18.0f;  // 18:00 yanmaya başlar
-    [Range(0f, 24f)] public float duskFullHour = 20.0f;   // 20:00 tam parlaklık
-    [Range(0f, 24f)] public float dawnStartHour = 5.0f;   // 05:00 sönmeye başlar
-    [Range(0f, 24f)] public float dawnOffHour = 6.0f;     // 06:00 tamamen kapalı
+    [Range(0f, 24f)] public float duskStartHour = 17.0f;  // 17:00 yanmaya başlar
+    [Range(0f, 24f)] public float duskFullHour = 18.5f;   // 18:30 tam parlaklık
+    [Range(0f, 24f)] public float dawnStartHour = 5.5f;   // 05:30 sönmeye başlar
+    [Range(0f, 24f)] public float dawnOffHour = 6.5f;     // 06:30 tamamen kapalı
 
     [Header("Kesin Gündüz Kapalı Aralığı & Yumuşak Geçiş")]
-    [Tooltip("Açıkken gündoğumu-günbatımı aralığında (06:00-18:00) tüm yapay lambalar kesin olarak kapalı kalır (sahnedeki eski 07:30 ayarını geçersiz kılar).")]
+    [Tooltip("Açıkken gündüz aralığında (06:30-17:00) tüm yapay lambalar kesin olarak kapalı kalır.")]
     [SerializeField] private bool enforceStrictDaytimeCutoff = true;
-    [Range(0f, 12f)] [SerializeField] private float strictDayStartHour = 6.0f;
-    [Range(12f, 24f)] [SerializeField] private float strictDayEndHour = 18.0f;
+    [Range(0f, 12f)] [SerializeField] private float strictDayStartHour = 6.5f;
+    [Range(12f, 24f)] [SerializeField] private float strictDayEndHour = 17.0f;
     [Tooltip("Akşam/gece geçişinde lambaların hedef şiddete yumuşak çıkış hızı (Mathf.Lerp).")]
     [Min(0.1f)] [SerializeField] private float transitionLerpSpeed = 2.5f;
 
@@ -46,6 +60,24 @@ public class IslandNightLightingController : MonoBehaviour
     [Header("Editor Gece Önizleme (0 = Gündüz, 1 = Tam Gece)")]
     [Tooltip("Editör'de gece ışıklarını anlık test etmek için 0..1 arası kaydırın.")]
     [Range(0f, 1f)] public float editorPreviewNight = 0f;
+    [Tooltip("Editör saat önizlemesi (-1 = kapalı/editorPreviewNight kullanır; 0..24 = verilen saatte hem fener hem camları önizler).")]
+    [Range(-1f, 24f)] public float editorPreviewHour = -1f;
+
+    [Header("Ev Camları Zamanlaması (HouseWindowGroup)")]
+    [Range(0f, 24f)] public float defaultWindowOnHour = 17.5f;
+    [Range(0f, 24f)] public float defaultWindowOffHour = 23.0f;
+    [Range(0f, 12f)] public float windowDayStartHour = 6.0f;
+    [Min(0.05f)] public float windowFadeDuration = 0.4f;
+    public Color windowLitBaseColor = new Color(0.95f, 0.72f, 0.36f, 1f);
+    public Color windowNightOffBaseColor = new Color(0.08f, 0.13f, 0.22f, 1f);
+    [ColorUsage(false, true)] public Color windowLitEmissionColor = new Color(2.10f, 1.54f, 0.81f, 1f);
+    public Color windowSpillLightColor = new Color(1.00f, 0.737f, 0.388f, 1f);
+    public List<HouseWindowGroup> houseWindowGroups = new List<HouseWindowGroup>();
+
+    [Header("Baca Dumanları (Gece Geç Saatte Hafif Seyrekleşme)")]
+    public List<ParticleSystem> chimneySmokeSystems = new List<ParticleSystem>();
+    [Min(0.1f)] public float smokeDayEveningRate = 3.0f;
+    [Min(0.1f)] public float smokeLateNightRate = 1.6f;
 
     [Header("Durum (Salt Okunur)")]
     [SerializeField] private float currentNightFactor = 0f;
@@ -233,11 +265,13 @@ public class IslandNightLightingController : MonoBehaviour
     void OnValidate()
     {
         editorPreviewNight = Mathf.Clamp01(editorPreviewNight);
+        if (editorPreviewHour >= 0f) editorPreviewHour = Mathf.Clamp(editorPreviewHour, 0f, 24f);
         duskFullHour = Mathf.Max(duskStartHour + 0.1f, duskFullHour);
         dawnOffHour = Mathf.Max(dawnStartHour + 0.1f, dawnOffHour);
         strictDayStartHour = Mathf.Clamp(strictDayStartHour, 0f, 12f);
         strictDayEndHour = Mathf.Clamp(strictDayEndHour, 12f, 24f);
         transitionLerpSpeed = Mathf.Max(0.1f, transitionLerpSpeed);
+        windowFadeDuration = Mathf.Max(0.05f, windowFadeDuration);
 
         if (!Application.isPlaying && gameObject.scene.IsValid() && gameObject.scene.isLoaded)
         {
@@ -298,6 +332,17 @@ public class IslandNightLightingController : MonoBehaviour
                 modelLessCount++;
         }
 
+        // Ev camı dışarı sızma ışıklarını standalone/model-less listelerinden hariç tut
+        if (houseWindowGroups != null)
+        {
+            for (int i = 0; i < houseWindowGroups.Count; i++)
+            {
+                HouseWindowGroup grp = houseWindowGroups[i];
+                if (grp != null && grp.spillLight != null)
+                    nodeOwnedLights.Add(grp.spillLight);
+            }
+        }
+
         // NightLightNode bileşeni olmayan tüm Point / Spot ışıkları da tarayıp model kontrolünden geçir
         Light[] sceneLights = FindObjectsByType<Light>(FindObjectsInactive.Include, FindObjectsSortMode.None);
         for (int i = 0; i < sceneLights.Length; i++)
@@ -350,9 +395,12 @@ public class IslandNightLightingController : MonoBehaviour
     public void ApplyAllNow(bool snapImmediate = false)
     {
         currentActiveDay = ResolveActiveDay();
+        float activeHour = Application.isPlaying
+            ? ResolveCurrentHour()
+            : (editorPreviewHour >= 0f ? Mathf.Repeat(editorPreviewHour, 24f) : (editorPreviewNight >= 0.5f ? 20.5f : 12.0f));
         float targetFactor = Application.isPlaying
-            ? EvaluateNightFactorForHour(ResolveCurrentHour())
-            : Mathf.Clamp01(editorPreviewNight);
+            ? EvaluateNightFactorForHour(activeHour)
+            : (editorPreviewHour >= 0f ? EvaluateNightFactorForHour(activeHour) : Mathf.Clamp01(editorPreviewNight));
 
         float dt = Application.isPlaying ? Mathf.Min(Time.deltaTime, 0.05f) : 0f;
 
@@ -436,6 +484,103 @@ public class IslandNightLightingController : MonoBehaviour
         managedNodeCount = validNodeCount;
         managedStandaloneLampCount = standaloneLamps.Count;
         disabledModelLessLightCount = modelLessCount;
+
+        ApplyHouseWindows(activeHour, dt, snapImmediate);
+        ApplyChimneySmokeRate(activeHour);
+    }
+
+    void ApplyChimneySmokeRate(float hour)
+    {
+        if (chimneySmokeSystems == null || chimneySmokeSystems.Count == 0) return;
+        float h = Mathf.Repeat(hour, 24f);
+        bool lateNight = (h >= 23.5f || h < 6.0f);
+        float targetRate = lateNight ? smokeLateNightRate : smokeDayEveningRate;
+        for (int i = 0; i < chimneySmokeSystems.Count; i++)
+        {
+            ParticleSystem ps = chimneySmokeSystems[i];
+            if (ps == null) continue;
+            var em = ps.emission;
+            em.rateOverTime = targetRate;
+        }
+    }
+
+    void ApplyHouseWindows(float hour, float dt, bool snapImmediate)
+    {
+        if (houseWindowGroups == null || houseWindowGroups.Count == 0)
+            return;
+
+        if (sharedPropBlock == null) sharedPropBlock = new MaterialPropertyBlock();
+
+        float h = Mathf.Repeat(hour, 24f);
+        float maxStep = windowFadeDuration > 0.001f ? (dt / windowFadeDuration) : 1f;
+
+        for (int i = 0; i < houseWindowGroups.Count; i++)
+        {
+            HouseWindowGroup grp = houseWindowGroups[i];
+            if (grp == null) continue;
+
+            float onH = Mathf.Repeat(grp.turnOnHour, 24f);
+            float offH = Mathf.Repeat(grp.turnOffHour, 24f);
+
+            bool isLit;
+            if (onH <= offH)
+                isLit = (h >= onH && h < offH);
+            else
+                isLit = (h >= onH || h < offH);
+
+            bool isDaytime = (h >= windowDayStartHour && h < onH);
+            float target = isLit ? 1f : 0f;
+
+            if (snapImmediate || !Application.isPlaying || !grp.initialized)
+            {
+                grp.currentFactor = target;
+                grp.initialized = true;
+            }
+            else
+            {
+                grp.currentFactor = Mathf.MoveTowards(grp.currentFactor, target, maxStep);
+            }
+
+            float f = Mathf.Clamp01(grp.currentFactor);
+
+            // Overlay renderer kontrolü: gündüz kapalıken doğal gündüz cam dokusu görünür; gece kapalıyken koyu gece camı görünür
+            bool hideOverlayForDay = isDaytime && f <= 0.001f;
+            if (grp.windowRenderers != null)
+            {
+                Color baseCol = Color.Lerp(windowNightOffBaseColor, windowLitBaseColor, f);
+                Color emCol = windowLitEmissionColor * f;
+                for (int rIdx = 0; rIdx < grp.windowRenderers.Length; rIdx++)
+                {
+                    Renderer r = grp.windowRenderers[rIdx];
+                    if (r == null) continue;
+                    bool shouldEnable = !hideOverlayForDay;
+                    if (r.enabled != shouldEnable)
+                        r.enabled = shouldEnable;
+                    if (shouldEnable)
+                    {
+                        r.GetPropertyBlock(sharedPropBlock);
+                        sharedPropBlock.SetColor(BaseColorPropId, baseCol);
+                        sharedPropBlock.SetColor(EmissionColorPropId, emCol);
+                        r.SetPropertyBlock(sharedPropBlock);
+                    }
+                }
+            }
+
+            if (grp.spillLight != null)
+            {
+                if (f <= 0.001f)
+                {
+                    grp.spillLight.intensity = 0f;
+                    if (grp.spillLight.enabled) grp.spillLight.enabled = false;
+                }
+                else
+                {
+                    if (!grp.spillLight.enabled) grp.spillLight.enabled = true;
+                    grp.spillLight.color = windowSpillLightColor;
+                    grp.spillLight.intensity = grp.maxSpillIntensity * f;
+                }
+            }
+        }
     }
 
     void ApplyStandaloneLamp(ManagedStandaloneLamp entry, float factor, float dt, bool snapImmediate)

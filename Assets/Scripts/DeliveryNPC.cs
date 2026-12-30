@@ -242,6 +242,7 @@ public class DeliveryNPC : MonoBehaviour
     void StartLines(string[] lines)
     {
         isInConversation = true;
+        GirlCoughAudio.TryPlayActiveCoughOnce(0.95f);
         CozyDialogueUI.ShowWithPortraits(
             lines,
             onComplete: null,

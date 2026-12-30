@@ -763,6 +763,43 @@ public class GameManager : MonoBehaviour
         return string.Format("{0:00}:{1:00}", totalHours, minutes);
     }
 
+    public void SetTimeOfDay(int hour, int minute)
+    {
+        float clampedHour = Mathf.Clamp(hour, 0, 23);
+        float clampedMinute = Mathf.Clamp(minute, 0, 59);
+        SetHour(clampedHour + (clampedMinute / 60f));
+    }
+
+    public void SetHour(float hour)
+    {
+        float safeHour = Mathf.Clamp(hour, 0f, 23.98f);
+        timeOfDay = Mathf.Clamp(safeHour / 24f, 0f, 0.999f);
+
+        if (DayNightCycle.Instance != null)
+            DayNightCycle.Instance.SyncFromGameManager();
+
+        CozySkyboxController cozySky = FindAnyObjectByType<CozySkyboxController>();
+        if (cozySky != null) cozySky.ApplyNow(forceGIUpdate: false);
+
+        SkyboxController stdSky = FindAnyObjectByType<SkyboxController>();
+        if (stdSky != null) stdSky.ApplyNow(forceGIUpdate: false);
+
+        FarmDayOneFogController fogCtrl = FindAnyObjectByType<FarmDayOneFogController>();
+        if (fogCtrl != null) fogCtrl.ApplyImmediateState(currentDay == 1);
+
+        CozySkyboxController.SyncActiveSkyboxHorizonFog();
+        SkyboxController.SyncActiveSkyboxHorizonFog();
+
+        IslandNightLightingController nightCtrl = IslandNightLightingController.Instance != null
+            ? IslandNightLightingController.Instance
+            : FindAnyObjectByType<IslandNightLightingController>();
+        if (nightCtrl != null)
+            nightCtrl.ApplyAllNow(snapImmediate: true);
+
+        if (CozyHUDManager.Instance != null)
+            CozyHUDManager.Instance.RefreshClockNow();
+    }
+
     public void AddCrop(int amount = 1)
     {
         CropType fallbackType = selectedSeed != CropType.None ? selectedSeed : CropType.Pumpkin;

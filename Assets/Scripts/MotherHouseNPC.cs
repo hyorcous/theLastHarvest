@@ -233,6 +233,10 @@ public class MotherHouseNPC : MonoBehaviour
         }
 
         isInConversation = true;
+        if (day < 4)
+        {
+            GirlCoughAudio.TryPlayActiveCoughOnce(0.95f);
+        }
         CozyDialogueUI.ShowWithPortraits(
             chosenLines,
             onComplete: () =>
