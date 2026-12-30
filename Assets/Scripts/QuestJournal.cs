@@ -288,6 +288,43 @@ public static class QuestJournal
             });
         }
 
+        // Karnaval Meydanı Kurulumu (Gün 1-3, günlük 3 nokta)
+        if (gm.currentDay >= 1 && gm.currentDay <= 3)
+        {
+            int cDay = gm.currentDay;
+            int cDone = gm.GetCarnivalConstructionCountForDay(cDay);
+            string cTitle = cDay == 1
+                ? $"Karnaval meydanını temizle ({cDone}/3)"
+                : (cDay == 2
+                    ? $"Karnaval stant iskeletlerini kur ({cDone}/3)"
+                    : $"Karnaval fener ve süslemelerini as ({cDone}/3)");
+            string cShort = cDay == 1
+                ? "Karnaval meydanını temizle"
+                : (cDay == 2
+                    ? "Karnaval stant iskeletlerini kur"
+                    : "Karnaval fener ve süslemelerini as");
+            string cDesc = cDay == 1
+                ? "Kasaba meydanındaki enkazı ve kütükleri temizle [E]."
+                : (cDay == 2
+                    ? "Stantların ahşap iskeletlerini ve tezgâhlarını kur [E]."
+                    : "Meydan kemerini, bayrak iplerini ve fenerleri as [E].");
+
+            list.Add(new SideQuest
+            {
+                id = "carnival_setup_day" + cDay,
+                day = cDay,
+                title = cTitle,
+                shortTitle = cShort,
+                description = cDesc,
+                reward = "Karnaval hazırlığı",
+                lockedHint = "",
+                progress = cDone,
+                target = 3,
+                unlocked = true,
+                done = cDone >= 3
+            });
+        }
+
         // İsteğe bağlı akşam kasaba keşfi (uyku kilidini ve zorunlu görevleri etkilemez)
         if (NightTownGuideController.IsGuideActive)
         {

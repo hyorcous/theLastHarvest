@@ -83,6 +83,7 @@ public static class SaveSystem
         public bool villagerQuestDone = false;
         public List<string> sideSteps = new List<string>();
         public List<string> sideQuestsDone = new List<string>();
+        public List<string> completedCarnivalSpots = new List<string>();
         public List<AnimalCareSaveEntry> animalCareRecords = new List<AnimalCareSaveEntry>();
 
         // Su kabı seviyesi
@@ -210,6 +211,9 @@ public static class SaveSystem
                 data.villagerQuestDone = gm.villagerQuestDone;
                 data.sideSteps = new List<string>(gm.sideSteps);
                 data.sideQuestsDone = new List<string>(gm.sideQuestsDone);
+                data.completedCarnivalSpots = gm.completedCarnivalSpots != null
+                    ? new List<string>(gm.completedCarnivalSpots)
+                    : new List<string>();
                 data.animalCareRecords = gm.animalCareRecords != null
                     ? new List<AnimalCareSaveEntry>(gm.animalCareRecords)
                     : new List<AnimalCareSaveEntry>();
@@ -373,6 +377,7 @@ public static class SaveSystem
             gm.villagerQuestDone = data.villagerQuestDone;
             gm.sideSteps = data.sideSteps != null ? new List<string>(data.sideSteps) : new List<string>();
             gm.sideQuestsDone = data.sideQuestsDone != null ? new List<string>(data.sideQuestsDone) : new List<string>();
+            gm.completedCarnivalSpots = data.completedCarnivalSpots != null ? new List<string>(data.completedCarnivalSpots) : new List<string>();
             gm.animalCareRecords = data.animalCareRecords != null
                 ? new List<AnimalCareSaveEntry>(data.animalCareRecords)
                 : new List<AnimalCareSaveEntry>();
@@ -479,6 +484,7 @@ public static class SaveSystem
 
         int loadedDay = GameManager.Instance != null ? GameManager.Instance.currentDay : data.currentDay;
         WorldProgressionManager.EnsureInstance().ApplyDayAtmosphere(loadedDay);
+        CarnivalConstructionManager.RefreshActiveInstance(snapLights: true);
     }
 
     static string ResolveLoadableSceneName(string requestedScene)

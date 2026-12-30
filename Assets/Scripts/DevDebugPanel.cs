@@ -105,6 +105,7 @@ public class DevDebugPanel : MonoBehaviour
         WorldProgressionManager.EnsureInstance().ApplyDayAtmosphere(gm.currentDay);
         NightTownGuideController.ResetProgress();
         NightTownGuideController.RefreshActiveInstance(snapImmediate: true);
+        CarnivalConstructionManager.RefreshActiveInstance(snapLights: true);
         SetStatus($"Gün {gm.currentDay} uygulandı (Atmosfer + HUD yenilendi).");
     }
 

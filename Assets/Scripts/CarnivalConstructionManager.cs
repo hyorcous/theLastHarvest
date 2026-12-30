@@ -1,0 +1,107 @@
+using UnityEngine;
+
+public class CarnivalConstructionManager : MonoBehaviour
+{
+    public static CarnivalConstructionManager Instance { get; private set; }
+    public static bool RequireForSleep => Instance != null && Instance.requireForSleep;
+
+    [Header("Uyku Kilidi (Soft-Lock Koruması)")]
+    [Tooltip("Kapalıyken (varsayılan) karnaval kurulumu uyku kilidini engellemez.")]
+    public bool requireForSleep = false;
+
+    [Header("Kurulum Noktaları (Gün 1-3, toplam 9 nokta)")]
+    public CarnivalSetupSpot[] spots;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics()
+    {
+        Instance = null;
+    }
+
+    public static void RefreshActiveInstance(bool snapLights = true)
+    {
+        CarnivalConstructionManager mgr = Instance != null
+            ? Instance
+            : FindAnyObjectByType<CarnivalConstructionManager>();
+        if (mgr != null)
+            mgr.ApplyCurrentState(snapLights);
+    }
+
+    void Awake()
+    {
+        Instance = this;
+    }
+
+    void OnEnable()
+    {
+        Instance = this;
+        WorldProgressionManager.OnDayAtmosphereApplied -= HandleDayApplied;
+        WorldProgressionManager.OnDayAtmosphereApplied += HandleDayApplied;
+        ApplyCurrentState(snapLights: true);
+    }
+
+    void Start()
+    {
+        Instance = this;
+        ApplyCurrentState(snapLights: true);
+    }
+
+    void OnDisable()
+    {
+        WorldProgressionManager.OnDayAtmosphereApplied -= HandleDayApplied;
+    }
+
+    void OnDestroy()
+    {
+        WorldProgressionManager.OnDayAtmosphereApplied -= HandleDayApplied;
+        if (Instance == this)
+            Instance = null;
+    }
+
+    void HandleDayApplied(int day)
+    {
+        ApplyCurrentState(snapLights: true);
+    }
+
+    public void ApplyCurrentState(bool snapLights = true)
+    {
+        if (spots == null || spots.Length == 0)
+            spots = GetComponentsInChildren<CarnivalSetupSpot>(true);
+
+        GameManager gm = GameManager.Instance;
+        int day = gm != null ? gm.currentDay : 1;
+
+        for (int i = 0; i < spots.Length; i++)
+        {
+            CarnivalSetupSpot spot = spots[i];
+            if (spot == null) continue;
+
+            bool completed = spot.IsCompletedForCurrentState(gm, day);
+            bool superseded = false;
+            if (!string.IsNullOrEmpty(spot.supersededBySpotId))
+            {
+                if (day > spot.requiredDay + 1)
+                    superseded = true;
+                else if (day == spot.requiredDay + 1 && gm != null && gm.IsCarnivalSpotDone(spot.supersededBySpotId))
+                    superseded = true;
+            }
+
+            bool showBefore = (day == spot.requiredDay) && !completed;
+            bool showAfter = completed && !superseded && !(day >= 4 && spot.hideAfterOnDay4);
+
+            spot.ApplyVisualState(showBefore, showAfter);
+        }
+
+        if (snapLights)
+        {
+            IslandNightLightingController nightCtrl = IslandNightLightingController.Instance != null
+                ? IslandNightLightingController.Instance
+                : FindAnyObjectByType<IslandNightLightingController>();
+            if (nightCtrl != null)
+            {
+                nightCtrl.RefreshNodeList();
+                nightCtrl.ApplyAllNow(snapImmediate: true);
+            }
+        }
+    }
+}

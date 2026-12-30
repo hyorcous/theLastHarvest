@@ -54,6 +54,7 @@ public class GameManager : MonoBehaviour
     public bool villagerQuestDone = false;
     public List<string> sideSteps = new List<string>();      // Yeni yan görevlerde yapılan adımlar ("trees:0" gibi)
     public List<string> sideQuestsDone = new List<string>(); // Ödülü verilmiş yeni yan görevler
+    public List<string> completedCarnivalSpots = new List<string>(); // Karnaval meydanı kurulum noktaları (Gün 1-3)
     public List<SaveSystem.AnimalCareSaveEntry> animalCareRecords = new List<SaveSystem.AnimalCareSaveEntry>();
 
     [Header("Kayıt Ayarları")]
@@ -642,6 +643,8 @@ public class GameManager : MonoBehaviour
             WorldProgressionManager.Instance.ApplyDayAtmosphere(currentDay);
         }
 
+        CarnivalConstructionManager.RefreshActiveInstance(snapLights: true);
+
         if (SoilTile.allTiles != null)
         {
             foreach (SoilTile tile in SoilTile.allTiles)
@@ -684,6 +687,7 @@ public class GameManager : MonoBehaviour
         villagerQuestDone = false;
         sideSteps = new List<string>();
         sideQuestsDone = new List<string>();
+        completedCarnivalSpots = new List<string>();
         animalCareRecords = new List<SaveSystem.AnimalCareSaveEntry>();
 
         soilTileStates.Clear();
@@ -716,6 +720,8 @@ public class GameManager : MonoBehaviour
         {
             WorldProgressionManager.Instance.ApplyDayAtmosphere(currentDay);
         }
+
+        CarnivalConstructionManager.RefreshActiveInstance(snapLights: true);
     }
 
     public void ClearSoilTileStates()
@@ -1007,6 +1013,9 @@ public class GameManager : MonoBehaviour
     // Bugünün ana görevleri ve yarının ekimi tamam mı? (erken uyku uyarısı kullanır)
     public bool IsTodaysWorkDone()
     {
+        if (CarnivalConstructionManager.RequireForSleep && currentDay <= 3 && !IsCarnivalDayConstructionComplete(currentDay))
+            return false;
+
         if (NeedsPlantingForTomorrow(out _)) return false;
         switch (Mathf.Min(currentDay, 4))
         {
@@ -1015,6 +1024,40 @@ public class GameManager : MonoBehaviour
             case 3: return hasResolvedFlourArgument;
             default: return hasStartedCarnival;
         }
+    }
+
+    public bool IsCarnivalSpotDone(string spotId)
+    {
+        if (string.IsNullOrEmpty(spotId) || completedCarnivalSpots == null) return false;
+        return completedCarnivalSpots.Contains(spotId);
+    }
+
+    public void MarkCarnivalSpotDone(string spotId)
+    {
+        if (string.IsNullOrEmpty(spotId)) return;
+        if (completedCarnivalSpots == null) completedCarnivalSpots = new List<string>();
+        if (!completedCarnivalSpots.Contains(spotId))
+            completedCarnivalSpots.Add(spotId);
+    }
+
+    public int GetCarnivalConstructionCountForDay(int day)
+    {
+        if (currentDay > day) return 3;
+        if (completedCarnivalSpots == null) return 0;
+        string prefix = "day" + day + "_spot";
+        int count = 0;
+        for (int i = 0; i < completedCarnivalSpots.Count; i++)
+        {
+            string id = completedCarnivalSpots[i];
+            if (!string.IsNullOrEmpty(id) && id.StartsWith(prefix))
+                count++;
+        }
+        return Mathf.Clamp(count, 0, 3);
+    }
+
+    public bool IsCarnivalDayConstructionComplete(int day)
+    {
+        return GetCarnivalConstructionCountForDay(day) >= 3;
     }
 
     string PlantForTomorrowObjective(string prefix, CropType crop)
