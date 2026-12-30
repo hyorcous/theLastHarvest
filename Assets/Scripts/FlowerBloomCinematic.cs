@@ -26,8 +26,8 @@ public class FlowerBloomCinematic : MonoBehaviour
     public Transform postCinematicLushRoot;
     [Tooltip("Zeminin kurudan canlı yeşile SmoothStep geçiş süresi (sn).")]
     [Range(1.5f, 6.0f)] public float groundLushDuration = 3.8f;
-    [Tooltip("Sinematik sırasında zeminin ulaşacağı canlı yeşil _LushProgress değeri.")]
-    [Range(0.4f, 1.0f)] public float targetCinematicLush = 0.72f;
+    [Tooltip("Sinematik sırasında zeminin ulaşacağı ilk yeşerme _LushProgress değeri.")]
+    [Range(0.15f, 1.0f)] public float targetCinematicLush = 0.30f;
 
     [Header("Zamanlama (Saniye)")]
     public float startDelay = 0.35f;
@@ -242,6 +242,8 @@ public class FlowerBloomCinematic : MonoBehaviour
 
     void SetLushTargetsFullyGrown()
     {
+        if (postCinematicLushRoot != null && !postCinematicLushRoot.gameObject.activeSelf)
+            postCinematicLushRoot.gameObject.SetActive(true);
         for (int i = 0; i < lushTargets.Count; i++)
         {
             if (lushTargets[i] == null) continue;
@@ -340,7 +342,7 @@ public class FlowerBloomCinematic : MonoBehaviour
         {
             FarmGroundStoryProgression gp = groundProgressions[g];
             if (gp == null) continue;
-            float startVal = !markAsSeen ? 0.16f : Mathf.Min(gp.CurrentLushProgress, 0.20f);
+            float startVal = !markAsSeen ? 0.04f : Mathf.Min(gp.CurrentLushProgress, 0.06f);
             startLushValues[g] = startVal;
             gp.SetCinematicProgressOverride(startVal);
         }
@@ -461,6 +463,9 @@ public class FlowerBloomCinematic : MonoBehaviour
                 resolvedTargets[i].gameObject.SetActive(true);
                 EnableTargetVisuals(resolvedTargets[i]);
             }
+
+            if (postCinematicLushRoot != null && !postCinematicLushRoot.gameObject.activeSelf)
+                postCinematicLushRoot.gameObject.SetActive(true);
 
             for (int i = 0; i < lushTargets.Count; i++)
             {

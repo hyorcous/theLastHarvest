@@ -419,7 +419,7 @@ public class StoryAmbienceManager : MonoBehaviour
         int stageIdx = Mathf.Clamp(activeStage - 1, 0, 3);
         bool postBloomBoost = (activeStage <= 2) &&
             (forcePostCinematicAmbienceBoost || (GameManager.Instance != null && GameManager.Instance.hasSeenFlowerBloomCinematic));
-        float boostBlend = postBloomBoost ? 0.75f : 0f;
+        float boostBlend = postBloomBoost ? 0.32f : 0f;
         int targetIdx = postBloomBoost ? 2 : stageIdx;
 
         // 1. Soğuk rüzgâr (Gün 1 yüksek -> Gün 4 tamamen 0; gece boğuk low-pass)

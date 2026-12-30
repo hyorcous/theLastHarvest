@@ -7,60 +7,94 @@ Shader "Custom/StylizedFarmGroundBlend"
         _BoundsMinXZ ("Farm Bounds Min XZ", Vector) = (-19.37, -13.95, 0, 0)
         _BoundsSizeXZ ("Farm Bounds Size XZ", Vector) = (41.80, 33.73, 0, 0)
 
-        [Header(Story Ground Colors)]
-        _DrySoilColor ("Dry Soil Color (Day 1)", Color) = (0.59, 0.44, 0.31, 1)
-        _DrySoilAccentColor ("Dry Soil Subtle Accent", Color) = (0.51, 0.37, 0.26, 1)
-        _LushGrassColor ("Lush Grass Color (Day 4)", Color) = (0.28, 0.64, 0.21, 1)
-        _LushGrassAccentColor ("Lush Grass Sunlit Accent", Color) = (0.43, 0.76, 0.26, 1)
-        _PathColor ("Path Color (Packed Sandy Earth)", Color) = (0.87, 0.76, 0.59, 1)
-        _PathWarmthByProgress ("Path Warmth Lift by Progress", Range(0.0, 0.35)) = 0.12
+        [Header(Story Lush Transition)]
+        _LushProgress ("Lush Progress (0=Dry, 0.30=First Moss, 1=Lush)", Range(0.0, 1.0)) = 0.0
+        _GrowthEdgeSoftness ("Growth Edge Softness", Range(0.03, 0.35)) = 0.13
+        _MossLeadAmount ("Moss Transition Lead", Range(0.05, 0.45)) = 0.24
 
-        [Header(Optional Layer PBR Maps)]
+        [Header(Cozy Painterly Stylization)]
+        _TextureStylizeBlur ("Texture Blur Mip Bias (Painterly)", Range(0.0, 2.5)) = 1.2
+        _ToonDetailPosterize ("Soft Toon Posterize", Range(0.0, 1.0)) = 0.35
+        _ToonPosterizeSteps ("Toon Tone Bands", Range(2.0, 8.0)) = 4.5
+        _PaletteRemapStrength ("Cozy Palette Remap Strength", Range(0.0, 1.0)) = 0.75
+        _StylizedLightingSoftness ("Stylized Light Softness", Range(0.0, 1.0)) = 0.45
+        _ShadowTint ("Cozy Shadow Tint", Color) = (0.58, 0.57, 0.70, 1)
+        _SpecularStrength ("Matte Sun Sheen", Range(0.0, 0.5)) = 0.08
+
+        [Header(Layer 1 Dry Cracked Soil)]
         _DrySoilTex ("Dry Soil Albedo", 2D) = "white" {}
         [Normal] _DrySoilBumpMap ("Dry Soil Normal", 2D) = "bump" {}
-        _DrySoilScale ("Dry Soil World Scale", Range(0.02, 2.0)) = 0.28
-        _DrySoilBumpScale ("Dry Soil Normal Strength", Range(0.0, 2.0)) = 1.0
-        _DrySoilSmoothness ("Dry Soil Smoothness", Range(0.0, 1.0)) = 0.12
+        _DrySoilRoughMap ("Dry Soil Roughness", 2D) = "white" {}
+        _DrySoilColor ("Dry Soil Light Color (Day 1)", Color) = (0.56, 0.42, 0.30, 1)
+        _DrySoilAccentColor ("Dry Soil Dark Color (Day 1)", Color) = (0.36, 0.25, 0.17, 1)
+        _DrySoilScale ("Dry Soil World Scale", Range(0.02, 2.0)) = 0.32
+        _DrySoilBumpScale ("Dry Soil Normal Strength", Range(0.0, 2.5)) = 0.34
+        _DrySoilRoughness ("Dry Soil Roughness", Range(0.05, 1.0)) = 0.94
 
-        _LushGrassTex ("Lush Grass Albedo", 2D) = "white" {}
-        [Normal] _LushGrassBumpMap ("Lush Grass Normal", 2D) = "bump" {}
-        _LushGrassScale ("Lush Grass World Scale", Range(0.02, 2.0)) = 0.24
-        _LushGrassBumpScale ("Lush Grass Normal Strength", Range(0.0, 2.0)) = 1.0
-        _GrassSmoothness ("Lush Grass Smoothness", Range(0.0, 1.0)) = 0.18
-
+        [Header(Layer 2 Packed Dirt and Gravel Path)]
         _PathTex ("Path Albedo", 2D) = "white" {}
         [Normal] _PathBumpMap ("Path Normal", 2D) = "bump" {}
-        _PathScale ("Path World Scale", Range(0.02, 2.0)) = 0.30
-        _PathBumpScale ("Path Normal Strength", Range(0.0, 2.0)) = 1.0
-        _PathSmoothness ("Path Smoothness", Range(0.0, 1.0)) = 0.16
+        _PathRoughMap ("Path Roughness", 2D) = "white" {}
+        _PathColor ("Path Light Color", Color) = (0.80, 0.69, 0.52, 1)
+        _PathGravelColor ("Path Dark Color", Color) = (0.56, 0.47, 0.35, 1)
+        _PathScale ("Path World Scale", Range(0.02, 2.0)) = 0.36
+        _PathBumpScale ("Path Normal Strength", Range(0.0, 2.5)) = 0.36
+        _PathRoughness ("Path Roughness", Range(0.05, 1.0)) = 0.90
+        _PathWarmthByProgress ("Path Warmth Lift by Progress", Range(0.0, 0.30)) = 0.10
 
-        [Header(Story Lush Transition)]
-        _LushProgress ("Lush Progress (0=Dry, 1=Lush)", Range(0.0, 1.0)) = 0.0
-        _GrowthEdgeSoftness ("Growth Edge Softness", Range(0.03, 0.40)) = 0.16
+        [Header(Layer 3 Moss and First Sprouts Transition)]
+        _MossTex ("Moss Albedo", 2D) = "white" {}
+        [Normal] _MossBumpMap ("Moss Normal", 2D) = "bump" {}
+        _MossRoughMap ("Moss Roughness", 2D) = "white" {}
+        _MossColor ("Moss Dark Color (Damp Olive)", Color) = (0.28, 0.37, 0.16, 1)
+        _MossAccentColor ("Moss Light Color (Sprout)", Color) = (0.45, 0.54, 0.24, 1)
+        _MossScale ("Moss World Scale", Range(0.02, 2.0)) = 0.34
+        _MossBumpScale ("Moss Normal Strength", Range(0.0, 2.5)) = 0.32
+        _MossRoughness ("Moss Roughness", Range(0.05, 1.0)) = 0.86
+
+        [Header(Layer 4 Lush Layered Grass)]
+        _LushGrassTex ("Lush Grass Albedo", 2D) = "white" {}
+        [Normal] _LushGrassBumpMap ("Lush Grass Normal", 2D) = "bump" {}
+        _LushGrassRoughMap ("Lush Grass Roughness", 2D) = "white" {}
+        _LushGrassColor ("Lush Grass Dark Color", Color) = (0.24, 0.49, 0.17, 1)
+        _LushGrassAccentColor ("Lush Grass Light Color", Color) = (0.43, 0.68, 0.25, 1)
+        _LushGrassScale ("Lush Grass World Scale", Range(0.02, 2.0)) = 0.30
+        _LushGrassBumpScale ("Lush Grass Normal Strength", Range(0.0, 2.5)) = 0.30
+        _LushGrassRoughness ("Lush Grass Roughness", Range(0.05, 1.0)) = 0.88
+
+        [Header(Layer 5 Stone and Shore Edges)]
+        _StoneTex ("Stone Albedo", 2D) = "white" {}
+        [Normal] _StoneBumpMap ("Stone Normal", 2D) = "bump" {}
+        _StoneRoughMap ("Stone Roughness", 2D) = "white" {}
+        _StoneColor ("Stone Light Color", Color) = (0.64, 0.61, 0.55, 1)
+        _StoneDarkColor ("Stone Dark Color", Color) = (0.39, 0.37, 0.35, 1)
+        _StoneScale ("Stone World Scale", Range(0.02, 2.0)) = 0.28
+        _StoneBumpScale ("Stone Normal Strength", Range(0.0, 2.5)) = 0.42
+        _StoneRoughness ("Stone Roughness", Range(0.05, 1.0)) = 0.78
+        _StoneEdgeAmount ("Stone Shoreline/Slope Amount", Range(0.0, 1.0)) = 0.32
 
         [Header(Dual Scale Anti Tiling)]
-        _FarTileRatio ("Far Tile Scale Ratio", Range(0.10, 0.65)) = 0.27
-        _DualScaleBlend ("Dual Scale Blend", Range(0.0, 1.0)) = 0.42
+        _FarTileRatio ("Far Tile Scale Ratio", Range(0.10, 0.65)) = 0.29
+        _DualScaleBlend ("Dual Scale Blend", Range(0.0, 1.0)) = 0.44
 
-        [Header(Height Blend and Macro Variation)]
-        _EdgeNoiseScale ("Edge Noise Scale", Range(0.05, 4.0)) = 0.55
-        _EdgeNoiseStrength ("Edge Noise Strength", Range(0.0, 1.0)) = 0.35
-        _HeightBlendContrast ("Height Blend Contrast", Range(0.0, 1.0)) = 0.38
-        _EdgeAOStrength ("Transition Edge AO", Range(0.0, 0.5)) = 0.16
-        _MacroScale ("Macro Patch Scale (18-24m)", Range(0.015, 0.15)) = 0.048
-        _MacroVariationStrength ("Macro Color Variation", Range(0.0, 0.75)) = 0.28
-        _GrassWarmTint ("Grass Sunlit Warm Tint", Color) = (1.14, 1.12, 0.80, 1)
-        _GrassCoolTint ("Grass Shaded Emerald Tint", Color) = (0.76, 0.90, 0.78, 1)
-        _DirtOchreTint ("Dirt Warm Ochre Tint", Color) = (1.06, 0.92, 0.78, 1)
+        [Header(Height Blend Crevice AO and Macro Variation)]
+        _EdgeNoiseScale ("Edge Noise Scale", Range(0.10, 4.0)) = 0.82
+        _EdgeNoiseStrength ("Edge Noise Strength", Range(0.0, 1.0)) = 0.48
+        _HeightBlendContrast ("Height Blend Contrast", Range(0.0, 1.0)) = 0.72
+        _PathEdgeAOStrength ("Path Edge Crevice AO", Range(0.0, 0.75)) = 0.34
+        _CreviceAOStrength ("Micro Crevice AO", Range(0.0, 0.75)) = 0.38
+        _MacroScale ("Macro Patch Scale (18-24m)", Range(0.015, 0.15)) = 0.052
+        _MacroVariationStrength ("Macro Color Variation", Range(0.0, 0.75)) = 0.34
+        _GrassWarmTint ("Grass Sunlit Warm Tint", Color) = (1.14, 1.12, 0.82, 1)
+        _GrassCoolTint ("Grass Shaded Emerald Tint", Color) = (0.72, 0.88, 0.74, 1)
+        _DirtOchreTint ("Dirt Warm Ochre Tint", Color) = (1.07, 0.91, 0.76, 1)
 
-        [Header(Surface Detail and Lighting)]
-        _ProceduralDetailStrength ("Procedural Surface Detail", Range(0.0, 0.5)) = 0.18
-        _ProceduralNormalStrength ("Procedural Normal Relief", Range(0.0, 1.5)) = 0.55
-        _ProceduralNormalScale ("Procedural Normal Scale", Range(0.5, 8.0)) = 3.2
-        _DiffuseWrap ("Stylized Diffuse Softness", Range(0.0, 1.0)) = 0.50
-        _SpecularStrength ("Surface Specular Strength", Range(0.0, 1.0)) = 0.32
-        _SpecularColor ("Surface Specular Tint", Color) = (1.0, 0.96, 0.88, 1)
-        _ShadowTint ("Shadow Tint Color", Color) = (0.56, 0.54, 0.67, 1)
+        [Header(Procedural PBR Micro Relief)]
+        _ProceduralDetailStrength ("Procedural Grain Contrast", Range(0.0, 0.75)) = 0.34
+        _ProceduralNormalStrength ("Procedural Normal Relief", Range(0.0, 2.0)) = 0.95
+        _ProceduralNormalScale ("Procedural Normal Scale", Range(1.0, 10.0)) = 4.6
+        _CrackStrength ("Dry Soil Crack Strength", Range(0.0, 1.0)) = 0.62
+        _GravelStrength ("Path Gravel Strength", Range(0.0, 1.0)) = 0.58
     }
 
     SubShader
@@ -79,27 +113,49 @@ Shader "Custom/StylizedFarmGroundBlend"
             float4 _BoundsMinXZ;
             float4 _BoundsSizeXZ;
 
-            float4 _DrySoilColor;
-            float4 _DrySoilAccentColor;
-            float4 _LushGrassColor;
-            float4 _LushGrassAccentColor;
-            float4 _PathColor;
-            float  _PathWarmthByProgress;
-
-            float  _DrySoilScale;
-            float  _DrySoilBumpScale;
-            float  _DrySoilSmoothness;
-
-            float  _LushGrassScale;
-            float  _LushGrassBumpScale;
-            float  _GrassSmoothness;
-
-            float  _PathScale;
-            float  _PathBumpScale;
-            float  _PathSmoothness;
-
             float  _LushProgress;
             float  _GrowthEdgeSoftness;
+            float  _MossLeadAmount;
+
+            float  _TextureStylizeBlur;
+            float  _ToonDetailPosterize;
+            float  _ToonPosterizeSteps;
+            float  _PaletteRemapStrength;
+            float  _StylizedLightingSoftness;
+            float4 _ShadowTint;
+            float  _SpecularStrength;
+
+            float4 _DrySoilColor;
+            float4 _DrySoilAccentColor;
+            float  _DrySoilScale;
+            float  _DrySoilBumpScale;
+            float  _DrySoilRoughness;
+
+            float4 _PathColor;
+            float4 _PathGravelColor;
+            float  _PathScale;
+            float  _PathBumpScale;
+            float  _PathRoughness;
+            float  _PathWarmthByProgress;
+
+            float4 _MossColor;
+            float4 _MossAccentColor;
+            float  _MossScale;
+            float  _MossBumpScale;
+            float  _MossRoughness;
+
+            float4 _LushGrassColor;
+            float4 _LushGrassAccentColor;
+            float  _LushGrassScale;
+            float  _LushGrassBumpScale;
+            float  _LushGrassRoughness;
+
+            float4 _StoneColor;
+            float4 _StoneDarkColor;
+            float  _StoneScale;
+            float  _StoneBumpScale;
+            float  _StoneRoughness;
+            float  _StoneEdgeAmount;
 
             float  _FarTileRatio;
             float  _DualScaleBlend;
@@ -107,7 +163,8 @@ Shader "Custom/StylizedFarmGroundBlend"
             float  _EdgeNoiseScale;
             float  _EdgeNoiseStrength;
             float  _HeightBlendContrast;
-            float  _EdgeAOStrength;
+            float  _PathEdgeAOStrength;
+            float  _CreviceAOStrength;
             float  _MacroScale;
             float  _MacroVariationStrength;
             float4 _GrassWarmTint;
@@ -117,15 +174,13 @@ Shader "Custom/StylizedFarmGroundBlend"
             float  _ProceduralDetailStrength;
             float  _ProceduralNormalStrength;
             float  _ProceduralNormalScale;
-            float  _DiffuseWrap;
-            float  _SpecularStrength;
-            float4 _SpecularColor;
-            float4 _ShadowTint;
+            float  _CrackStrength;
+            float  _GravelStrength;
         CBUFFER_END
         ENDHLSL
 
         // =====================================================================
-        // PASS 1: UNIVERSAL FORWARD
+        // PASS 1: UNIVERSAL FORWARD (True URP PBR)
         // =====================================================================
         Pass
         {
@@ -144,19 +199,38 @@ Shader "Custom/StylizedFarmGroundBlend"
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
+            #pragma multi_compile_fragment _ _REFLECTION_PROBE_BLENDING
+            #pragma multi_compile_fragment _ _REFLECTION_PROBE_BOX_PROJECTION
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
+            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
-            TEXTURE2D(_FarmMask);         SAMPLER(sampler_FarmMask);
-            TEXTURE2D(_DrySoilTex);       SAMPLER(sampler_DrySoilTex);
-            TEXTURE2D(_DrySoilBumpMap);   SAMPLER(sampler_DrySoilBumpMap);
-            TEXTURE2D(_LushGrassTex);     SAMPLER(sampler_LushGrassTex);
-            TEXTURE2D(_LushGrassBumpMap); SAMPLER(sampler_LushGrassBumpMap);
-            TEXTURE2D(_PathTex);          SAMPLER(sampler_PathTex);
-            TEXTURE2D(_PathBumpMap);      SAMPLER(sampler_PathBumpMap);
+            // 2-sampler architecture (safe under DX11 16-sampler limit)
+            TEXTURE2D(_FarmMask);        SAMPLER(sampler_FarmMask);
+            TEXTURE2D(_DrySoilTex);      SAMPLER(sampler_DrySoilTex); // shared linear-repeat sampler
+
+            TEXTURE2D(_DrySoilBumpMap);
+            TEXTURE2D(_DrySoilRoughMap);
+
+            TEXTURE2D(_PathTex);
+            TEXTURE2D(_PathBumpMap);
+            TEXTURE2D(_PathRoughMap);
+
+            TEXTURE2D(_MossTex);
+            TEXTURE2D(_MossBumpMap);
+            TEXTURE2D(_MossRoughMap);
+
+            TEXTURE2D(_LushGrassTex);
+            TEXTURE2D(_LushGrassBumpMap);
+            TEXTURE2D(_LushGrassRoughMap);
+
+            TEXTURE2D(_StoneTex);
+            TEXTURE2D(_StoneBumpMap);
+            TEXTURE2D(_StoneRoughMap);
 
             struct Attributes
             {
@@ -181,6 +255,13 @@ Shader "Custom/StylizedFarmGroundBlend"
                 return frac(p.x * p.y);
             }
 
+            float2 Hash22(float2 p)
+            {
+                float3 p3 = frac(float3(p.xyx) * float3(0.1031, 0.1030, 0.0973));
+                p3 += dot(p3, p3.yzx + 33.33);
+                return frac((p3.xx + p3.yz) * p3.zy);
+            }
+
             float SmoothNoise2D(float2 p)
             {
                 float2 i = floor(p);
@@ -191,7 +272,6 @@ Shader "Custom/StylizedFarmGroundBlend"
                 float b = Hash21(i + float2(1.0, 0.0));
                 float c = Hash21(i + float2(0.0, 1.0));
                 float d = Hash21(i + float2(1.0, 1.0));
-
                 return lerp(lerp(a, b, u.x), lerp(c, d, u.x), u.y);
             }
 
@@ -203,10 +283,40 @@ Shader "Custom/StylizedFarmGroundBlend"
                 for (int i = 0; i < 3; i++)
                 {
                     v += a * SmoothNoise2D(p);
-                    p = mul(rot, p) * 2.03 + float2(11.3, 23.7);
+                    p = mul(rot, p) * 2.05 + float2(11.3, 23.7);
                     a *= 0.48;
                 }
                 return v;
+            }
+
+            // Cellular distance-to-edge for dry soil cracks and gravel cobbles
+            float VoronoiEdge(float2 x)
+            {
+                float2 n = floor(x);
+                float2 f = frac(x);
+
+                float md1 = 8.0;
+                float md2 = 8.0;
+                for (int j = -1; j <= 1; j++)
+                {
+                    for (int i = -1; i <= 1; i++)
+                    {
+                        float2 g = float2((float)i, (float)j);
+                        float2 o = Hash22(n + g);
+                        float2 r = g + o - f;
+                        float d = dot(r, r);
+                        if (d < md1)
+                        {
+                            md2 = md1;
+                            md1 = d;
+                        }
+                        else if (d < md2)
+                        {
+                            md2 = d;
+                        }
+                    }
+                }
+                return sqrt(md2) - sqrt(md1);
             }
 
             float2 RotateUV(float2 uv, float c, float s)
@@ -218,39 +328,92 @@ Shader "Custom/StylizedFarmGroundBlend"
             {
                 float2 uvNear = posXZ * scale;
                 float2 uvFar = RotateUV(posXZ * (scale * _FarTileRatio), 0.80, 0.60) + rotOffset;
-                float3 nearCol = SAMPLE_TEXTURE2D(tex, samp, uvNear).rgb;
-                float3 farCol = SAMPLE_TEXTURE2D(tex, samp, uvFar).rgb;
-                float blendAmt = saturate(_DualScaleBlend * lerp(0.65, 1.15, macroMask));
+                float3 nearCol = SAMPLE_TEXTURE2D_BIAS(tex, samp, uvNear, _TextureStylizeBlur).rgb;
+                float3 farCol = SAMPLE_TEXTURE2D_BIAS(tex, samp, uvFar, _TextureStylizeBlur).rgb;
+                float blendAmt = saturate(_DualScaleBlend * lerp(0.60, 1.10, macroMask));
                 return lerp(nearCol, farCol, blendAmt);
+            }
+
+            float SampleDualRough(TEXTURE2D_PARAM(tex, samp), float2 posXZ, float scale, float scalarRough, float macroMask, float2 rotOffset)
+            {
+                float2 uvNear = posXZ * scale;
+                float2 uvFar = RotateUV(posXZ * (scale * _FarTileRatio), 0.80, 0.60) + rotOffset;
+                float rNear = SAMPLE_TEXTURE2D_BIAS(tex, samp, uvNear, _TextureStylizeBlur * 0.75).r;
+                float rFar = SAMPLE_TEXTURE2D_BIAS(tex, samp, uvFar, _TextureStylizeBlur * 0.75).r;
+                float blendAmt = saturate(_DualScaleBlend * lerp(0.60, 1.10, macroMask));
+                return saturate(lerp(rNear, rFar, blendAmt) * scalarRough);
             }
 
             float3 SampleDualNormalTS(TEXTURE2D_PARAM(tex, samp), float2 posXZ, float scale, float bumpScale, float macroMask, float2 rotOffset)
             {
                 float2 uvNear = posXZ * scale;
                 float2 uvFar = RotateUV(posXZ * (scale * _FarTileRatio), 0.80, 0.60) + rotOffset;
-                float3 nNear = UnpackNormalScale(SAMPLE_TEXTURE2D(tex, samp, uvNear), bumpScale);
-                float3 nFar = UnpackNormalScale(SAMPLE_TEXTURE2D(tex, samp, uvFar), bumpScale * 0.75);
-                float blendAmt = saturate(_DualScaleBlend * lerp(0.60, 1.05, macroMask));
+                float3 nNear = UnpackNormalScale(SAMPLE_TEXTURE2D_BIAS(tex, samp, uvNear, _TextureStylizeBlur * 0.85), bumpScale);
+                float3 nFar = UnpackNormalScale(SAMPLE_TEXTURE2D_BIAS(tex, samp, uvFar, _TextureStylizeBlur * 0.85), bumpScale * 0.70);
+                float blendAmt = saturate(_DualScaleBlend * lerp(0.55, 1.0, macroMask));
                 return normalize(lerp(nNear, nFar, blendAmt));
             }
 
-            float SampleSurfaceHeight(float2 p, float freq, float ridgeMix)
+            float SoftPosterize(float v, float strength, float steps)
             {
-                float n1 = SmoothNoise2D(p * freq);
-                float n2 = SmoothNoise2D(p * (freq * 2.17) + float2(13.7, 7.1));
-                float ridge = 1.0 - abs(n2 * 2.0 - 1.0);
-                return lerp(n1 * 0.65 + n2 * 0.35, n1 * 0.50 + ridge * 0.50, ridgeMix);
+                if (strength <= 0.001) return v;
+                float s = max(2.0, steps);
+                float scaled = saturate(v) * s;
+                float band = floor(scaled);
+                float f = frac(scaled);
+                float smoothF = smoothstep(0.18, 0.82, f);
+                return lerp(v, (band + smoothF) / s, strength);
             }
 
-            float3 PerturbNormalProcedural(float2 posXZ, float freq, float strength, float ridgeMix)
+            float3 StylizeLayerColor(float3 rawTex, float3 darkCol, float3 lightCol)
             {
-                float eps = 0.08;
-                float hC = SampleSurfaceHeight(posXZ, freq, ridgeMix);
-                float hX = SampleSurfaceHeight(posXZ + float2(eps, 0.0), freq, ridgeMix);
-                float hZ = SampleSurfaceHeight(posXZ + float2(0.0, eps), freq, ridgeMix);
-                float dx = (hC - hX) * strength;
-                float dz = (hC - hZ) * strength;
-                return normalize(float3(dx, dz, 1.0));
+                float isUnassignedWhite = step(0.996, min(rawTex.r, min(rawTex.g, rawTex.b)));
+                float luma = dot(rawTex, float3(0.299, 0.587, 0.114));
+                float normTone = lerp(saturate((luma - 0.12) / 0.74), 0.58, isUnassignedWhite);
+                float toonTone = SoftPosterize(normTone, _ToonDetailPosterize, _ToonPosterizeSteps);
+                float3 paletteCol = lerp(darkCol, lightCol, toonTone);
+                float3 photoTinted = rawTex * lerp(darkCol, lightCol, 0.78);
+                return lerp(photoTinted, paletteCol, _PaletteRemapStrength);
+            }
+
+            float LayerMicroHeight(float2 p, float wDry, float wPath, float wMoss, float wGrass, float wStone)
+            {
+                float freq = _ProceduralNormalScale;
+                float h = 0.0;
+
+                if (wDry > 0.01)
+                {
+                    float2 dryWarp = float2(SmoothNoise2D(p * 1.4), SmoothNoise2D(p * 1.4 + float2(9.1, 4.3))) - 0.5;
+                    float crack = smoothstep(0.01, 0.11, VoronoiEdge(p * (freq * 0.48) + dryWarp * 0.75));
+                    float grit = SmoothNoise2D(p * (freq * 2.2));
+                    float clump = SmoothNoise2D(p * (freq * 0.85) + float2(4.2, 9.1));
+                    h += wDry * (lerp(clump * 0.55 + grit * 0.45, (clump * 0.48 + grit * 0.32) * (0.62 + 0.38 * crack), _CrackStrength));
+                }
+                if (wPath > 0.01)
+                {
+                    float peb = 1.0 - smoothstep(0.03, 0.28, VoronoiEdge(p * (freq * 0.85) + float2(11.4, 3.7)));
+                    float dust = SmoothNoise2D(p * (freq * 2.4) + float2(2.1, 14.3));
+                    h += wPath * lerp(dust, (0.45 * peb + 0.55 * dust), _GravelStrength);
+                }
+                if (wMoss > 0.01)
+                {
+                    float tuft = SmoothNoise2D(p * (freq * 1.65) + float2(7.7, 5.2));
+                    float fine = SmoothNoise2D(p * (freq * 3.2) + float2(19.1, 12.6));
+                    h += wMoss * (tuft * 0.62 + fine * 0.38);
+                }
+                if (wGrass > 0.01)
+                {
+                    float blade = SmoothNoise2D(p * (freq * 2.65) + float2(13.3, 8.8));
+                    float clump = SmoothNoise2D(p * (freq * 0.95) + float2(1.9, 17.4));
+                    h += wGrass * (clump * 0.45 + blade * 0.55);
+                }
+                if (wStone > 0.01)
+                {
+                    float facet = smoothstep(0.04, 0.32, VoronoiEdge(p * (freq * 0.50) + float2(23.5, 6.4)));
+                    float grain = SmoothNoise2D(p * (freq * 2.1) + float2(9.9, 2.7));
+                    h += wStone * (facet * 0.72 + grain * 0.28);
+                }
+                return h;
             }
 
             Varyings vert(Attributes input)
@@ -276,111 +439,202 @@ Shader "Custom/StylizedFarmGroundBlend"
                 float3 posWS = input.positionWS;
                 float3 geomNormalWS = normalize(input.normalWS);
 
-                // 1. Exact Farm/Town world-space UV
+                // 1. World-space Farm/Town mask
                 float2 safeSize = max(_BoundsSizeXZ.xy, float2(0.001, 0.001));
                 float2 maskUV = saturate((posWS.xz - _BoundsMinXZ.xy) / safeSize);
-
-                // R = Path, G = Grass Eligibility, B = Organic Growth Order
                 float3 farmMask = SAMPLE_TEXTURE2D(_FarmMask, sampler_FarmMask, maskUV).rgb;
-                float pathW = farmMask.r;
+                float pathRaw = farmMask.r;
                 float grassEligibility = farmMask.g;
                 float growthOrder = farmMask.b;
 
-                // 18-24m macro patch variation
+                // Macro 18-24m variation
                 float macroPatch = SoftFbm2D(posWS.xz * _MacroScale);
                 float macroSigned = (macroPatch - 0.5) * 2.0;
 
-                // 2. Optional dual-scale layer textures (white/flat fallback if unassigned)
-                float3 rawDry = SampleDualAlbedo(TEXTURE2D_ARGS(_DrySoilTex, sampler_DrySoilTex), posWS.xz, _DrySoilScale, macroPatch, float2(3.1, 7.7));
-                float3 rawGrass = SampleDualAlbedo(TEXTURE2D_ARGS(_LushGrassTex, sampler_LushGrassTex), posWS.xz, _LushGrassScale, macroPatch, float2(11.4, 2.3));
-                float3 rawPath = SampleDualAlbedo(TEXTURE2D_ARGS(_PathTex, sampler_PathTex), posWS.xz, _PathScale, macroPatch, float2(5.9, 14.2));
-
-                // 3. Organic edge breakup along transitions + Height-Blend tuft masking
+                // Edge & detail noises
                 float edgeNoiseA = (SoftFbm2D(posWS.xz * _EdgeNoiseScale) - 0.5) * 2.0;
-                float edgeNoiseB = (SoftFbm2D(posWS.xz * (_EdgeNoiseScale * 1.37) + float2(19.4, 7.2)) - 0.5) * 2.0;
-                float edgeNoiseC = (SoftFbm2D(posWS.xz * (_EdgeNoiseScale * 0.65) + float2(37.2, 13.9)) - 0.5) * 2.0;
+                float edgeNoiseB = (SoftFbm2D(posWS.xz * (_EdgeNoiseScale * 1.43) + float2(19.4, 7.2)) - 0.5) * 2.0;
+                float edgeNoiseC = (SoftFbm2D(posWS.xz * (_EdgeNoiseScale * 0.85) + float2(37.2, 13.9)) - 0.5) * 2.0;
+                float gritNoise = SmoothNoise2D(posWS.xz * 4.8 + float2(5.1, 13.7));
+                float microNoise = SmoothNoise2D(posWS.xz * 8.6 + float2(21.3, 4.9));
+
+                // 2. Dual-scale Albedo + Roughness sampling across 5 layers
+                float3 rawDry   = SampleDualAlbedo(TEXTURE2D_ARGS(_DrySoilTex, sampler_DrySoilTex), posWS.xz, _DrySoilScale, macroPatch, float2(3.1, 7.7));
+                float3 rawPath  = SampleDualAlbedo(TEXTURE2D_ARGS(_PathTex, sampler_DrySoilTex), posWS.xz, _PathScale, macroPatch, float2(5.9, 14.2));
+                float3 rawMoss  = SampleDualAlbedo(TEXTURE2D_ARGS(_MossTex, sampler_DrySoilTex), posWS.xz, _MossScale, macroPatch, float2(14.7, 6.3));
+                float3 rawGrass = SampleDualAlbedo(TEXTURE2D_ARGS(_LushGrassTex, sampler_DrySoilTex), posWS.xz, _LushGrassScale, macroPatch, float2(11.4, 2.3));
+                float3 rawStone = SampleDualAlbedo(TEXTURE2D_ARGS(_StoneTex, sampler_DrySoilTex), posWS.xz, _StoneScale, macroPatch, float2(22.5, 9.8));
+
+                float roughDry   = SampleDualRough(TEXTURE2D_ARGS(_DrySoilRoughMap, sampler_DrySoilTex), posWS.xz, _DrySoilScale, _DrySoilRoughness, macroPatch, float2(3.1, 7.7));
+                float roughPath  = SampleDualRough(TEXTURE2D_ARGS(_PathRoughMap, sampler_DrySoilTex), posWS.xz, _PathScale, _PathRoughness, macroPatch, float2(5.9, 14.2));
+                float roughMoss  = SampleDualRough(TEXTURE2D_ARGS(_MossRoughMap, sampler_DrySoilTex), posWS.xz, _MossScale, _MossRoughness, macroPatch, float2(14.7, 6.3));
+                float roughGrass = SampleDualRough(TEXTURE2D_ARGS(_LushGrassRoughMap, sampler_DrySoilTex), posWS.xz, _LushGrassScale, _LushGrassRoughness, macroPatch, float2(11.4, 2.3));
+                float roughStone = SampleDualRough(TEXTURE2D_ARGS(_StoneRoughMap, sampler_DrySoilTex), posWS.xz, _StoneScale, _StoneRoughness, macroPatch, float2(22.5, 9.8));
+
+                // Procedural height signals per layer (drives crisp organic Height-Blend)
+                float2 warp = float2(SoftFbm2D(posWS.xz * 1.9 + float2(3.4, 9.2)), SoftFbm2D(posWS.xz * 1.9 + float2(14.7, 2.1))) - 0.5;
+                float crackEdge = VoronoiEdge(posWS.xz * 2.15 + warp * 0.85);
+                float crackMask = 1.0 - smoothstep(0.008, 0.065, crackEdge);
+                crackMask *= smoothstep(0.28, 0.72, SoftFbm2D(posWS.xz * 0.95 + float2(5.1, 1.3)));
+                float gravelCell = VoronoiEdge(posWS.xz * 3.8 + float2(8.2, 4.1));
+                float gravelSpeck = smoothstep(0.18, 0.42, gravelCell);
 
                 float3 lumaVec = float3(0.299, 0.587, 0.114);
-                float hDry = dot(rawDry, lumaVec) * 0.45 + SoftFbm2D(posWS.xz * 1.25 + float2(2.7, 8.1)) * 0.55;
-                float hGrass = dot(rawGrass, lumaVec) * 0.45 + SoftFbm2D(posWS.xz * 1.50 + float2(15.3, 4.4)) * 0.55;
-                float hPath = dot(rawPath, lumaVec) * 0.45 + SmoothNoise2D(posWS.xz * 1.15 + float2(9.1, 18.2)) * 0.55;
+                float hDry   = dot(rawDry, lumaVec) * 0.35 + (1.0 - crackMask * _CrackStrength) * 0.45 + SoftFbm2D(posWS.xz * 1.8) * 0.20;
+                float hPath  = dot(rawPath, lumaVec) * 0.35 + lerp(0.5, gravelSpeck, _GravelStrength) * 0.40 + gritNoise * 0.25;
+                float hMoss  = dot(rawMoss, lumaVec) * 0.35 + SoftFbm2D(posWS.xz * 2.3 + float2(7.1, 15.9)) * 0.45 + microNoise * 0.20;
+                float hGrass = dot(rawGrass, lumaVec) * 0.35 + SoftFbm2D(posWS.xz * 1.9 + float2(15.3, 4.4)) * 0.45 + microNoise * 0.20;
+                float hStone = dot(rawStone, lumaVec) * 0.45 + SmoothNoise2D(posWS.xz * 1.2 + float2(27.1, 6.2)) * 0.55;
 
+                // 3. Organic, high-contrast Dirt Path border breakup (no blurry airbrush fade)
+                float pathW = pathRaw;
                 if (_EdgeNoiseStrength > 0.001)
                 {
-                    float s = _EdgeNoiseStrength * 0.42;
-                    pathW = saturate(pathW + edgeNoiseA * s * (4.0 * pathW * (1.0 - pathW)));
-                    grassEligibility = saturate(grassEligibility + edgeNoiseB * s * (4.0 * grassEligibility * (1.0 - grassEligibility)));
+                    float s = _EdgeNoiseStrength * 0.58;
+                    pathW = saturate(pathW + (edgeNoiseA * 0.72 + (gritNoise - 0.5) * 0.55) * s * (4.0 * pathW * (1.0 - pathW)));
+                    grassEligibility = saturate(grassEligibility + edgeNoiseB * (s * 0.65) * (4.0 * grassEligibility * (1.0 - grassEligibility)));
                 }
 
-                // Height-blend path border so grass encroaches in natural tufts
-                float pathTransition = 4.0 * pathW * (1.0 - pathW);
-                if (_HeightBlendContrast > 0.001 && pathTransition > 0.01)
+                float pathEdgeZone = saturate(4.0 * pathW * (1.0 - pathW));
+                if (_HeightBlendContrast > 0.001 && pathEdgeZone > 0.01)
                 {
-                    float hDelta = (hPath - hGrass) * _HeightBlendContrast * 0.55;
-                    pathW = saturate(pathW + hDelta * pathTransition);
+                    float sharpen = lerp(1.0, 2.8, _HeightBlendContrast);
+                    float hBias = (hPath - lerp(hDry, hGrass, saturate(_LushProgress))) * _HeightBlendContrast * 0.75;
+                    pathW = saturate((pathW - 0.5 + hBias) * sharpen + 0.5);
                 }
 
-                // 4. Story Lush Spread (0.0 = 100% dry brown, 1.0 = full eligible meadow) with height breakup
+                // 4. Two-stage organic greening: Moss/First Sprouts leads, Lush Grass follows
+                //    - Day 1 (0.00): 100% Dry cracked soil
+                //    - Day 2 Pre-Cinematic (0.04): tiny damp hints only
+                //    - Day 2 Post-Cinematic (0.30): distinct patchy damp MossTransition + subtle sprout cores
+                //    - Day 3 (0.68): expanding LushGrass meadows rimmed by moss
+                //    - Day 4 (1.00): full vibrant LushGrass
                 float progress = saturate(_LushProgress);
-                float grassWeight = 0.0;
-                if (progress > 0.001)
+                float mossCoverage = 0.0;
+                float lushCoverage = 0.0;
+                if (progress > 0.002)
                 {
-                    float softness = max(_GrowthEdgeSoftness, 0.02);
-                    float tuftOffset = (hGrass - hDry) * (_HeightBlendContrast * 0.22);
-                    float perturbedOrder = clamp(growthOrder + edgeNoiseC * (_EdgeNoiseStrength * 0.16) - tuftOffset, 0.02, 0.98);
-                    float threshold = lerp(-softness, 1.0 + softness, progress);
-                    float organicSpread = 1.0 - smoothstep(threshold - softness, threshold + softness, perturbedOrder);
-                    grassWeight = saturate(organicSpread) * grassEligibility;
+                    float softness = max(_GrowthEdgeSoftness, 0.03);
+                    float speckBreakup = (edgeNoiseC * 0.16 + (SoftFbm2D(posWS.xz * 2.15 + float2(3.7, 11.2)) - 0.5) * 0.24) * _EdgeNoiseStrength;
+                    float perturbedOrder = clamp(growthOrder + speckBreakup - (hMoss - hDry) * (_HeightBlendContrast * 0.18), 0.02, 0.98);
+
+                    // Stage A: MossTransition pushes ahead strongly around progress 0.15 - 0.45
+                    float mossProgress = saturate(progress * 1.18 + 0.03);
+                    float mossThreshold = lerp(-softness, 1.0 + softness, mossProgress);
+                    mossCoverage = (1.0 - smoothstep(mossThreshold - softness, mossThreshold + softness, perturbedOrder)) * grassEligibility;
+
+                    // Stage B: LushGrass trails behind moss by _MossLeadAmount
+                    float grassProgress = saturate((progress - _MossLeadAmount) / max(0.05, 1.0 - _MossLeadAmount));
+                    if (grassProgress > 0.001)
+                    {
+                        float grassSoft = softness * 1.10;
+                        float grassOrder = clamp(perturbedOrder - (hGrass - hMoss) * (_HeightBlendContrast * 0.16), 0.02, 0.98);
+                        float grassThreshold = lerp(-grassSoft, 1.0 + grassSoft, grassProgress);
+                        lushCoverage = (1.0 - smoothstep(grassThreshold - grassSoft, grassThreshold + grassSoft, grassOrder)) * grassEligibility;
+                    }
                 }
 
-                // 5. Macro warm/cool colors + dirt ochre warmth + procedural micro detail
-                float3 drySoilCol = lerp(_DrySoilAccentColor.rgb, _DrySoilColor.rgb, smoothstep(0.2, 0.8, macroPatch)) * rawDry;
-                drySoilCol *= lerp(float3(1.0, 1.0, 1.0), _DirtOchreTint.rgb, _MacroVariationStrength * (0.4 + 0.6 * macroPatch));
+                // 5. Stone along steep slopes & outer island shoreline edges
+                float slopeMask = smoothstep(0.08, 0.28, 1.0 - saturate(geomNormalWS.y));
+                float borderDist = min(min(maskUV.x, 1.0 - maskUV.x), min(maskUV.y, 1.0 - maskUV.y));
+                float shoreMask = (1.0 - smoothstep(0.01, 0.075, borderDist)) * (1.0 - grassEligibility * 0.7);
+                float stoneW = saturate((slopeMask * 1.1 + shoreMask * 0.65) * _StoneEdgeAmount + (hStone - 0.5) * 0.22 * step(0.02, slopeMask + shoreMask));
 
-                float3 lushGrassCol = lerp(_LushGrassColor.rgb, _LushGrassAccentColor.rgb, smoothstep(0.22, 0.80, macroPatch)) * rawGrass;
+                // Normalize 5 layer weights cleanly
+                float greenArea = 1.0 - pathW;
+                float wGrass = lushCoverage * greenArea;
+                float wMoss  = saturate(mossCoverage - lushCoverage * 0.85) * greenArea;
+                float wDry   = saturate(1.0 - mossCoverage) * greenArea;
+                float wPath  = pathW;
+                float wStone = stoneW;
+
+                float baseSum = max(wDry + wPath + wMoss + wGrass, 0.0001);
+                float invBase = (1.0 - wStone) / baseSum;
+                wDry *= invBase;
+                wPath *= invBase;
+                wMoss *= invBase;
+                wGrass *= invBase;
+
+                // Optional crisp height-blend refinement across all 5 active layers
+                if (_HeightBlendContrast > 0.001)
+                {
+                    float depth = lerp(0.42, 0.09, _HeightBlendContrast);
+                    float hwDry   = (wDry   > 0.001) ? (wDry   + hDry   * 0.26) : -1.0;
+                    float hwPath  = (wPath  > 0.001) ? (wPath  + hPath  * 0.28) : -1.0;
+                    float hwMoss  = (wMoss  > 0.001) ? (wMoss  + hMoss  * 0.27) : -1.0;
+                    float hwGrass = (wGrass > 0.001) ? (wGrass + hGrass * 0.26) : -1.0;
+                    float hwStone = (wStone > 0.001) ? (wStone + hStone * 0.30) : -1.0;
+
+                    float maxH = max(max(max(hwDry, hwPath), max(hwMoss, hwGrass)), hwStone) - depth;
+                    wDry   = max(hwDry   - maxH, 0.0);
+                    wPath  = max(hwPath  - maxH, 0.0);
+                    wMoss  = max(hwMoss  - maxH, 0.0);
+                    wGrass = max(hwGrass - maxH, 0.0);
+                    wStone = max(hwStone - maxH, 0.0);
+
+                    float wSum = max(wDry + wPath + wMoss + wGrass + wStone, 0.0001);
+                    float invW = 1.0 / wSum;
+                    wDry *= invW; wPath *= invW; wMoss *= invW; wGrass *= invW; wStone *= invW;
+                }
+
+                // 6. Cozy Painterly Palette-Remapped Albedos
+                float d = _ProceduralDetailStrength;
+
+                // Dry Soil: remap photo luminance between DarkColor (_DrySoilAccentColor) and LightColor (_DrySoilColor)
+                float3 dryCol = StylizeLayerColor(rawDry, _DrySoilAccentColor.rgb, _DrySoilColor.rgb);
+                dryCol = lerp(dryCol, _DrySoilAccentColor.rgb, saturate(crackMask * _CrackStrength * 0.55));
+                dryCol *= lerp(float3(1.0, 1.0, 1.0), _DirtOchreTint.rgb, _MacroVariationStrength * (0.35 + 0.65 * macroPatch));
+                dryCol *= (1.0 + ((gritNoise - 0.5) * 0.45 + macroSigned * 0.30) * d);
+
+                // Packed Dirt / Gravel Path
+                float3 pathCol = StylizeLayerColor(rawPath, _PathGravelColor.rgb, _PathColor.rgb);
+                pathCol *= (1.0 + progress * _PathWarmthByProgress * float3(1.0, 0.85, 0.52));
+                pathCol = lerp(pathCol, _PathGravelColor.rgb, saturate(gravelSpeck * _GravelStrength * 0.30));
+                pathCol *= lerp(float3(1.0, 1.0, 1.0), _DirtOchreTint.rgb, _MacroVariationStrength * 0.35);
+                pathCol *= (1.0 + (gritNoise - 0.5) * 0.35 * d);
+
+                // Moss / First Sprouts Transition
+                float3 mossCol = StylizeLayerColor(rawMoss, _MossColor.rgb, _MossAccentColor.rgb);
+                float mossMottle = SoftFbm2D(posWS.xz * 2.2 + float2(13.1, 4.7));
+                mossCol = lerp(mossCol * 0.92, mossCol * 1.08, smoothstep(0.32, 0.76, mossMottle));
+                mossCol *= (1.0 + (microNoise - 0.5) * 0.32 * d);
+
+                // Lush Layered Grass
+                float3 grassCol = StylizeLayerColor(rawGrass, _LushGrassColor.rgb, _LushGrassAccentColor.rgb);
                 float3 grassMacroTint = lerp(_GrassCoolTint.rgb, _GrassWarmTint.rgb, smoothstep(0.22, 0.78, macroPatch));
-                lushGrassCol *= lerp(float3(1.0, 1.0, 1.0), grassMacroTint, _MacroVariationStrength);
+                grassCol *= lerp(float3(1.0, 1.0, 1.0), grassMacroTint, _MacroVariationStrength);
+                grassCol *= (1.0 + ((microNoise - 0.5) * 0.32 + macroSigned * 0.36) * d);
 
-                float3 day1Path = _PathColor.rgb * float3(0.91, 0.90, 0.88);
-                float3 lushPath = _PathColor.rgb * (1.0 + _PathWarmthByProgress * float3(1.0, 0.82, 0.48));
-                float3 pathCol = lerp(day1Path, lushPath, progress) * rawPath;
-                pathCol *= lerp(float3(1.0, 1.0, 1.0), _DirtOchreTint.rgb, _MacroVariationStrength * 0.45);
+                // Stone / Shore Rock
+                float3 stoneCol = StylizeLayerColor(rawStone, _StoneDarkColor.rgb, _StoneColor.rgb);
+                float stoneSpeck = SmoothNoise2D(posWS.xz * 2.6 + float2(17.4, 21.8));
+                stoneCol *= (0.93 + 0.14 * stoneSpeck);
 
-                if (_ProceduralDetailStrength > 0.001)
-                {
-                    float microGrass = (SmoothNoise2D(posWS.xz * 1.75) - 0.5) * 2.0;
-                    float microDirt = (SmoothNoise2D(posWS.xz * 2.45 + float2(7.1, 3.3)) - 0.5) * 2.0;
-                    float microPath = (SmoothNoise2D(posWS.xz * 2.85 + float2(17.4, 9.2)) - 0.5) * 2.0;
+                float3 albedo = dryCol * wDry + pathCol * wPath + mossCol * wMoss + grassCol * wGrass + stoneCol * wStone;
 
-                    float d = _ProceduralDetailStrength;
-                    drySoilCol *= (1.0 + (macroSigned * 0.40 + microDirt * 0.60) * d);
-                    lushGrassCol *= (1.0 + (macroSigned * 0.45 + microGrass * 0.55) * d);
-                    pathCol *= (1.0 + (macroSigned * 0.30 + microPath * 0.55) * d);
-                }
+                // Crevice & moist path-edge AO
+                float crackAO = 1.0 - crackMask * _CrackStrength * wDry * _CreviceAOStrength * 1.15;
+                float mossRimAO = 1.0 - saturate(4.0 * wMoss * (1.0 - wMoss)) * 0.14;
+                float pathRimAO = 1.0 - pathEdgeZone * _PathEdgeAOStrength;
+                float microAO = lerp(1.0, saturate(0.72 + 0.38 * (wDry * hDry + wPath * hPath + wMoss * hMoss + wGrass * hGrass + wStone * hStone)), _CreviceAOStrength);
+                float occlusion = saturate(crackAO * mossRimAO * pathRimAO * microAO);
+                albedo *= lerp(1.0, occlusion, 0.58);
 
-                float wDry = (1.0 - grassWeight) * (1.0 - pathW);
-                float wGrass = grassWeight * (1.0 - pathW);
-                float wPath = pathW;
-
-                float3 groundCol = lerp(drySoilCol, lushGrassCol, grassWeight);
-                float3 albedo = lerp(groundCol, pathCol, pathW);
-
-                // Subtle AO along grass/soil and path borders
-                float borderMask = saturate(pathTransition * 0.75 + 4.0 * grassWeight * (1.0 - grassWeight) * 0.55);
-                float edgeAO = 1.0 - borderMask * _EdgeAOStrength * (0.4 + 0.6 * (1.0 - hGrass));
-                albedo *= saturate(edgeAO);
-
-                // 6. Normal maps + Procedural micro-normal relief
-                float3 nDry = SampleDualNormalTS(TEXTURE2D_ARGS(_DrySoilBumpMap, sampler_DrySoilBumpMap), posWS.xz, _DrySoilScale, _DrySoilBumpScale, macroPatch, float2(3.1, 7.7));
-                float3 nGrass = SampleDualNormalTS(TEXTURE2D_ARGS(_LushGrassBumpMap, sampler_LushGrassBumpMap), posWS.xz, _LushGrassScale, _LushGrassBumpScale, macroPatch, float2(11.4, 2.3));
-                float3 nPath = SampleDualNormalTS(TEXTURE2D_ARGS(_PathBumpMap, sampler_PathBumpMap), posWS.xz, _PathScale, _PathBumpScale, macroPatch, float2(5.9, 14.2));
-                float3 normalTS = normalize(nDry * wDry + nGrass * wGrass + nPath * wPath);
+                // 7. Dual-scale Normal Maps + strong procedural micro-normal relief
+                float3 nDry   = SampleDualNormalTS(TEXTURE2D_ARGS(_DrySoilBumpMap, sampler_DrySoilTex), posWS.xz, _DrySoilScale, _DrySoilBumpScale, macroPatch, float2(3.1, 7.7));
+                float3 nPath  = SampleDualNormalTS(TEXTURE2D_ARGS(_PathBumpMap, sampler_DrySoilTex), posWS.xz, _PathScale, _PathBumpScale, macroPatch, float2(5.9, 14.2));
+                float3 nMoss  = SampleDualNormalTS(TEXTURE2D_ARGS(_MossBumpMap, sampler_DrySoilTex), posWS.xz, _MossScale, _MossBumpScale, macroPatch, float2(14.7, 6.3));
+                float3 nGrass = SampleDualNormalTS(TEXTURE2D_ARGS(_LushGrassBumpMap, sampler_DrySoilTex), posWS.xz, _LushGrassScale, _LushGrassBumpScale, macroPatch, float2(11.4, 2.3));
+                float3 nStone = SampleDualNormalTS(TEXTURE2D_ARGS(_StoneBumpMap, sampler_DrySoilTex), posWS.xz, _StoneScale, _StoneBumpScale, macroPatch, float2(22.5, 9.8));
+                float3 normalTS = normalize(nDry * wDry + nPath * wPath + nMoss * wMoss + nGrass * wGrass + nStone * wStone);
 
                 if (_ProceduralNormalStrength > 0.001)
                 {
-                    float ridgeMix = saturate(wPath * 0.55 + wDry * 0.35);
-                    float layerRelief = wDry * 0.95 + wGrass * 0.85 + wPath * 0.75;
-                    float3 procTS = PerturbNormalProcedural(posWS.xz, _ProceduralNormalScale, _ProceduralNormalStrength * layerRelief, ridgeMix);
+                    float eps = 0.065;
+                    float hC = LayerMicroHeight(posWS.xz, wDry, wPath, wMoss, wGrass, wStone);
+                    float hX = LayerMicroHeight(posWS.xz + float2(eps, 0.0), wDry, wPath, wMoss, wGrass, wStone);
+                    float hZ = LayerMicroHeight(posWS.xz + float2(0.0, eps), wDry, wPath, wMoss, wGrass, wStone);
+                    float3 procTS = normalize(float3((hC - hX) * _ProceduralNormalStrength * 2.2, (hC - hZ) * _ProceduralNormalStrength * 2.2, 1.0));
                     normalTS = normalize(float3(normalTS.xy + procTS.xy, normalTS.z * procTS.z));
                 }
 
@@ -389,43 +643,51 @@ Shader "Custom/StylizedFarmGroundBlend"
                 float3 bitangentWS = cross(geomNormalWS, tangentWS);
                 float3 normalWS = normalize(tangentWS * normalTS.x + bitangentWS * normalTS.y + geomNormalWS * normalTS.z);
 
-                // 7. Per-layer Smoothness + URP Main Light + Shadow + View Specular + Ambient
-                float smoothness = _DrySoilSmoothness * wDry + _GrassSmoothness * wGrass + _PathSmoothness * wPath;
+                // 8. Matte Roughness -> Clamped Low-Glint Smoothness
+                float roughness = roughDry * wDry + roughPath * wPath + roughMoss * wMoss + roughGrass * wGrass + roughStone * wStone;
+                roughness = saturate(roughness - pathEdgeZone * 0.04 - wMoss * 0.02);
+                float smoothness = saturate(1.0 - roughness) * 0.45;
 
+                // 9. Soft Stylized Cozy Lighting (soft wrapped sun + colored shadows + matte sheen)
                 float4 shadowCoord = TransformWorldToShadowCoord(posWS);
                 Light mainLight = GetMainLight(shadowCoord);
-                float3 viewDirWS = normalize(GetWorldSpaceViewDir(posWS));
+                float3 viewDirWS = GetWorldSpaceNormalizeViewDir(posWS);
 
                 float ndl = dot(normalWS, mainLight.direction);
-                float wrappedDiffuse = saturate(ndl * (1.0 - _DiffuseWrap * 0.5) + _DiffuseWrap * 0.5);
+                float wrap = _StylizedLightingSoftness * 0.55;
+                float softNdl = saturate((ndl + wrap) / (1.0 + wrap));
+                softNdl = lerp(softNdl, smoothstep(0.05, 0.85, softNdl), _StylizedLightingSoftness * 0.45);
                 float shadowAtten = mainLight.shadowAttenuation * mainLight.distanceAttenuation;
-                float litTerm = wrappedDiffuse * shadowAtten;
+                float litTerm = softNdl * shadowAtten;
 
-                float3 shadeColor = lerp(_ShadowTint.rgb, float3(1.0, 1.0, 1.0), litTerm);
-                float3 directLight = albedo * mainLight.color * shadeColor;
+                float3 lightShade = lerp(_ShadowTint.rgb, float3(1.0, 1.0, 1.0), litTerm);
+                float3 directLight = albedo * mainLight.color * lightShade;
 
                 float3 halfVec = normalize(mainLight.direction + viewDirWS);
-                float specPower = lerp(6.0, 96.0, smoothness * smoothness);
                 float ndh = saturate(dot(normalWS, halfVec));
-                float specTerm = pow(ndh, specPower) * smoothness * _SpecularStrength * shadowAtten * saturate(ndl + 0.15);
-                float3 specular = mainLight.color * _SpecularColor.rgb * specTerm;
+                float specPow = lerp(8.0, 32.0, smoothness);
+                float specTerm = pow(ndh, specPow) * smoothness * _SpecularStrength * shadowAtten * saturate(ndl + 0.1);
+                float3 specular = mainLight.color * specTerm;
 
-                float3 ambient = SampleSH(normalWS) * albedo * 0.52;
-                float3 finalColor = directLight + specular + ambient;
+                float3 ambient = SampleSH(normalWS) * albedo * occlusion * 0.62;
+                float3 finalRgb = directLight + specular + ambient;
 
                 #ifdef _ADDITIONAL_LIGHTS
+                InputData inputData = (InputData)0;
+                inputData.positionWS = posWS;
+                inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionCS);
                 uint pixelLightCount = GetAdditionalLightsCount();
-                for (uint lightIndex = 0u; lightIndex < pixelLightCount; ++lightIndex)
-                {
+                LIGHT_LOOP_BEGIN(pixelLightCount)
                     Light addLight = GetAdditionalLight(lightIndex, posWS);
-                    float addNdl = saturate(dot(normalWS, addLight.direction) * 0.65 + 0.35);
+                    float addNdl = saturate((dot(normalWS, addLight.direction) + wrap) / (1.0 + wrap));
                     float addAtten = addLight.distanceAttenuation * addLight.shadowAttenuation;
-                    finalColor += albedo * addLight.color * (addNdl * addAtten);
-                }
+                    finalRgb += albedo * addLight.color * (addNdl * addAtten * 0.85);
+                LIGHT_LOOP_END
                 #endif
 
-                finalColor = MixFog(finalColor, input.fogFactor);
-                return half4(finalColor, 1.0);
+                float fogCoord = InitializeInputDataFog(float4(posWS, 1.0), input.fogFactor);
+                finalRgb = MixFog(finalRgb, fogCoord);
+                return half4(finalRgb, 1.0);
             }
             ENDHLSL
         }

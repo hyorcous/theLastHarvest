@@ -24,11 +24,15 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _DrySoilBumpMap:
-        m_Texture: {fileID: 0}
+        m_Texture: {fileID: 2800000, guid: a2c485381aece8f4487b52e4e2000822, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _DrySoilRoughMap:
+        m_Texture: {fileID: 2800000, guid: 6037866943695904d8c7319838d8a6e1, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _DrySoilTex:
-        m_Texture: {fileID: 0}
+        m_Texture: {fileID: 2800000, guid: 890110c7d5365664ba178c7fc3202a95, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _FarmMask:
@@ -36,60 +40,117 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _LushGrassBumpMap:
-        m_Texture: {fileID: 0}
+        m_Texture: {fileID: 2800000, guid: d442b44bc29001b45a518535c67a1cf6, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LushGrassRoughMap:
+        m_Texture: {fileID: 2800000, guid: 988c08b15fd824149b1785c933db55a8, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _LushGrassTex:
-        m_Texture: {fileID: 0}
+        m_Texture: {fileID: 2800000, guid: cd07d6a799e125842af2050b55fc6544, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MossBumpMap:
+        m_Texture: {fileID: 2800000, guid: ae5d4a29ff786e54189c44c9f8e4be6b, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MossRoughMap:
+        m_Texture: {fileID: 2800000, guid: 01482cbcde5f6214f99e2665bc47c8f5, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MossTex:
+        m_Texture: {fileID: 2800000, guid: b5d7cb642e465e04890841a6def5b691, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _PathBumpMap:
-        m_Texture: {fileID: 0}
+        m_Texture: {fileID: 2800000, guid: b6689499d14a54241bf439b2c6f04ce4, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _PathRoughMap:
+        m_Texture: {fileID: 2800000, guid: 3996bbf2655bffe45becb5bbb6a1fa5a, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _PathTex:
-        m_Texture: {fileID: 0}
+        m_Texture: {fileID: 2800000, guid: 6ad1add267cfd2643a6d48fe12866457, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _StoneBumpMap:
+        m_Texture: {fileID: 2800000, guid: 7413cf90a7b7dbf43a961eba1a07894a, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _StoneRoughMap:
+        m_Texture: {fileID: 2800000, guid: c267c47e67e63b240a37aeece6db7f56, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _StoneTex:
+        m_Texture: {fileID: 2800000, guid: 44f3abe8cdddbcc479b564e5d3d3b2cb, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _CrackStrength: 0.1
+    - _CreviceAOStrength: 0.38
     - _DiffuseWrap: 0.55
-    - _DrySoilBumpScale: 1
-    - _DrySoilScale: 0.28
+    - _DrySoilBumpScale: 0.34
+    - _DrySoilRoughness: 0.94
+    - _DrySoilScale: 0.32
     - _DrySoilSmoothness: 0.12
     - _DualScaleBlend: 0.44
     - _EdgeAOStrength: 0.18
-    - _EdgeNoiseScale: 0.55
-    - _EdgeNoiseStrength: 0.35
+    - _EdgeNoiseScale: 0.82
+    - _EdgeNoiseStrength: 0.48
     - _FarTileRatio: 0.27
     - _GrassSmoothness: 0.18
-    - _GrowthEdgeSoftness: 0.14
-    - _HeightBlendContrast: 0.42
-    - _LushGrassBumpScale: 1
-    - _LushGrassScale: 0.24
+    - _GravelStrength: 0.12
+    - _GrowthEdgeSoftness: 0.13
+    - _HeightBlendContrast: 0.72
+    - _LushGrassBumpScale: 0.3
+    - _LushGrassRoughness: 0.88
+    - _LushGrassScale: 0.3
     - _LushProgress: 0
-    - _MacroScale: 0.048
-    - _MacroVariationStrength: 0.3
-    - _PathBumpScale: 1
-    - _PathScale: 0.3
+    - _MacroScale: 0.052
+    - _MacroVariationStrength: 0.34
+    - _MossBumpScale: 0.32
+    - _MossLeadAmount: 0.24
+    - _MossRoughness: 0.86
+    - _MossScale: 0.34
+    - _PaletteRemapStrength: 0.75
+    - _PathBumpScale: 0.36
+    - _PathEdgeAOStrength: 0.34
+    - _PathRoughness: 0.9
+    - _PathScale: 0.36
     - _PathSmoothness: 0.16
     - _PathWarmthByProgress: 0.12
-    - _ProceduralDetailStrength: 0.2
-    - _ProceduralNormalScale: 3.4
-    - _ProceduralNormalStrength: 0.62
-    - _SpecularStrength: 0.32
+    - _ProceduralDetailStrength: 0.14
+    - _ProceduralNormalScale: 4.6
+    - _ProceduralNormalStrength: 0.18
+    - _SpecularStrength: 0.08
+    - _StoneBumpScale: 0.42
+    - _StoneEdgeAmount: 0.32
+    - _StoneRoughness: 0.78
+    - _StoneScale: 0.28
+    - _StylizedLightingSoftness: 0.45
+    - _TextureStylizeBlur: 1.2
+    - _ToonDetailPosterize: 0.35
+    - _ToonPosterizeSteps: 4.5
     m_Colors:
     - _BoundsMinXZ: {r: -15.268572, g: -13.952724, b: 0, a: 0}
     - _BoundsSizeXZ: {r: 37.69934, g: 33.733845, b: 0, a: 0}
     - _DirtOchreTint: {r: 1.06, g: 0.92, b: 0.78, a: 1}
-    - _DrySoilAccentColor: {r: 0.52, g: 0.38, b: 0.27, a: 1}
-    - _DrySoilColor: {r: 0.6, g: 0.45, b: 0.32, a: 1}
+    - _DrySoilAccentColor: {r: 0.36, g: 0.25, b: 0.17, a: 1}
+    - _DrySoilColor: {r: 0.56, g: 0.42, b: 0.3, a: 1}
     - _GrassCoolTint: {r: 0.76, g: 0.9, b: 0.78, a: 1}
     - _GrassWarmTint: {r: 1.14, g: 1.12, b: 0.8, a: 1}
-    - _LushGrassAccentColor: {r: 0.48, g: 0.72, b: 0.27, a: 1}
-    - _LushGrassColor: {r: 0.31, g: 0.59, b: 0.22, a: 1}
-    - _PathColor: {r: 0.83, g: 0.7, b: 0.52, a: 1}
-    - _ShadowTint: {r: 0.56, g: 0.54, b: 0.67, a: 1}
+    - _LushGrassAccentColor: {r: 0.43, g: 0.68, b: 0.25, a: 1}
+    - _LushGrassColor: {r: 0.24, g: 0.49, b: 0.17, a: 1}
+    - _MossAccentColor: {r: 0.45, g: 0.54, b: 0.24, a: 1}
+    - _MossColor: {r: 0.28, g: 0.37, b: 0.16, a: 1}
+    - _PathColor: {r: 0.8, g: 0.69, b: 0.52, a: 1}
+    - _PathGravelColor: {r: 0.56, g: 0.47, b: 0.35, a: 1}
+    - _ShadowTint: {r: 0.58, g: 0.57, b: 0.7, a: 1}
     - _SpecularColor: {r: 1, g: 0.96, b: 0.88, a: 1}
+    - _StoneColor: {r: 0.64, g: 0.61, b: 0.55, a: 1}
+    - _StoneDarkColor: {r: 0.39, g: 0.37, b: 0.35, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

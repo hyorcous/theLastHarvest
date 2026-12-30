@@ -9,11 +9,11 @@ public class FarmGroundStoryProgression : MonoBehaviour
 
     [Header("Gün Bazlı Taban Yeşerme (0 = Kuru Kahverengi, 1 = Tam Yemyeşil)")]
     [Range(0f, 1f)] public float day1Lush = 0.00f;
-    [Range(0f, 1f)] public float day2Lush = 0.16f;
-    [Range(0f, 1f)] public float day3Lush = 0.70f;
+    [Range(0f, 1f)] public float day2Lush = 0.04f;
+    [Range(0f, 1f)] public float day3Lush = 0.68f;
     [Range(0f, 1f)] public float day4Lush = 1.00f;
-    [Tooltip("2. gün çiçek açma sinematiği tamamlandığında zeminin ulaşacağı canlı yeşil seviye.")]
-    [Range(0f, 1f)] public float postFlowerCinematicLush = 0.72f;
+    [Tooltip("2. gün çiçek açma sinematiği tamamlandığında zeminin ulaşacağı ilk yeşerme seviyesi.")]
+    [Range(0f, 1f)] public float postFlowerCinematicLush = 0.30f;
 
     [Header("Hikâye / Görev Bayrak Katkıları (Opsiyonel)")]
     public bool useStoryFlagBonuses = true;
@@ -167,34 +167,37 @@ public class FarmGroundStoryProgression : MonoBehaviour
     public float CalculateLushProgress(int day, bool includeStoryFlags)
     {
         int clampedDay = Mathf.Clamp(day, 1, 4);
-        float baseVal;
-        switch (clampedDay)
+
+        if (clampedDay == 1)
         {
-            case 1: baseVal = day1Lush; break;
-            case 2: baseVal = day2Lush; break;
-            case 3: baseVal = day3Lush; break;
-            default: baseVal = day4Lush; break;
+            return Mathf.Clamp01(day1Lush);
         }
 
-        float bonus = 0f;
-        if (includeStoryFlags && GameManager.Instance != null)
+        if (clampedDay == 2)
         {
-            GameManager gm = GameManager.Instance;
-            if (gm.hasSeenFlowerBloomCinematic && (clampedDay == 2 || clampedDay == 3))
+            if (includeStoryFlags && GameManager.Instance != null && GameManager.Instance.hasSeenFlowerBloomCinematic)
             {
-                baseVal = Mathf.Max(baseVal, postFlowerCinematicLush);
+                return Mathf.Clamp01(postFlowerCinematicLush);
             }
-
-            if (useStoryFlagBonuses)
-            {
-                if (gm.weedQuestDone) bonus += weedQuestBonus;
-                if (gm.hasSeenFlowerBloomCinematic) bonus += pumpkinsDeliveredBonus;
-                if (gm.hasResolvedFlourArgument) bonus += flourArgumentResolvedBonus;
-                if (gm.hasStartedCarnival) bonus += carnivalStartedBonus;
-            }
+            return Mathf.Clamp01(day2Lush);
         }
 
-        return Mathf.Clamp01(baseVal + bonus);
+        if (clampedDay == 3)
+        {
+            float val = day3Lush;
+            if (includeStoryFlags && useStoryFlagBonuses && GameManager.Instance != null && GameManager.Instance.hasResolvedFlourArgument)
+            {
+                val += flourArgumentResolvedBonus;
+            }
+            return Mathf.Clamp01(val);
+        }
+
+        float day4Val = day4Lush;
+        if (includeStoryFlags && useStoryFlagBonuses && GameManager.Instance != null && GameManager.Instance.hasStartedCarnival)
+        {
+            day4Val += carnivalStartedBonus;
+        }
+        return Mathf.Clamp01(day4Val);
     }
 
     int GetActiveDay()
@@ -248,7 +251,7 @@ public class FarmGroundStoryProgression : MonoBehaviour
 #endif
     }
 
-    [ContextMenu("Preview Day 2 (0.35 - İlk Öbekler)")]
+    [ContextMenu("Preview Day 2 (0.04 - Sinematik Öncesi)")]
     public void PreviewDay2()
     {
         ApplyImmediateForDay(2, includeStoryFlags: false);
@@ -257,7 +260,18 @@ public class FarmGroundStoryProgression : MonoBehaviour
 #endif
     }
 
-    [ContextMenu("Preview Day 3 (0.70 - Yayılan Yeşil)")]
+    [ContextMenu("Preview Day 2 Post-Cinematic (0.30 - İlk Yeşermeler)")]
+    public void PreviewDay2PostCinematic()
+    {
+        targetLushProgress = Mathf.Clamp01(postFlowerCinematicLush);
+        currentLushProgress = targetLushProgress;
+        ApplyPropertyBlock(currentLushProgress);
+#if UNITY_EDITOR
+        UnityEditor.SceneView.RepaintAll();
+#endif
+    }
+
+    [ContextMenu("Preview Day 3 (0.68 - Yayılan Yeşil)")]
     public void PreviewDay3()
     {
         ApplyImmediateForDay(3, includeStoryFlags: false);

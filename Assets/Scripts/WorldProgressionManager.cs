@@ -262,7 +262,7 @@ public class WorldProgressionManager : MonoBehaviour
         DayAtmosphereProfile day3 = GetProfileForDay(3);
         if (day3 == null) return baseProfile;
 
-        const float blend = 0.72f;
+        const float blend = 0.32f;
         return new DayAtmosphereProfile
         {
             label = baseProfile.label + " (Çiçek Sonrası)",
