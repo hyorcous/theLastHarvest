@@ -278,6 +278,7 @@ public class PauseMenuManager : MonoBehaviour
         feedbackMessage = "";
         feedbackTimer = 0f;
         Time.timeScale = 1f;
+        PlayerToolController.RefreshCursorLockState();
     }
 
     public void ReturnToMainMenu()
@@ -287,6 +288,9 @@ public class PauseMenuManager : MonoBehaviour
         isPaused = false;
         Time.timeScale = 1f;
         NPCDialogue.isDialogueActive = false;
+        PlayerToolController.isInventoryOpen = false;
+        QuestJournalUI.ShowJournal = false;
+        NoticeBoardUI.ForceCloseSilent();
         Cursor.visible = true;
         Cursor.lockState = CursorLockMode.None;
         SceneManager.LoadScene("MainMenu");

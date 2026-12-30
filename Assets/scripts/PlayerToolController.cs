@@ -253,7 +253,7 @@ public class PlayerToolController : MonoBehaviour
         CancelHarvestPull();
         if (Cursor.lockState != CursorLockMode.None)
             Cursor.lockState = CursorLockMode.None;
-        if (!DuckShootingManager.IsAnyPlaying)
+        if (!Cursor.visible)
             Cursor.visible = true;
     }
 
@@ -586,7 +586,7 @@ public class PlayerToolController : MonoBehaviour
                SceneManager.GetSceneByName("WhackAMoleScene").isLoaded;
     }
 
-    public static bool IsFreeCursorHoldActive => !IsGameplayBlockedForCursor() && Input.GetKey(KeyCode.LeftAlt);
+    public static bool IsFreeCursorHoldActive => true;
 
     public static bool IsGameplayBlockedForCursor()
     {
@@ -614,54 +614,19 @@ public class PlayerToolController : MonoBehaviour
         return false;
     }
 
-    public static bool ShouldUnlockCursor()
-    {
-        return IsGameplayBlockedForCursor() || Input.GetKey(KeyCode.LeftAlt);
-    }
+    public static bool ShouldUnlockCursor() => true;
 
     public static void RefreshCursorLockState()
     {
-        if (Instance != null)
-        {
-            Instance.UpdateCursorLockState();
-            return;
-        }
-
-        if (ShouldUnlockCursor())
-        {
-            if (Cursor.lockState != CursorLockMode.None)
-                Cursor.lockState = CursorLockMode.None;
-            if (!IsDuckShootingAimingOnly() && !Cursor.visible)
-                Cursor.visible = true;
-        }
-    }
-
-    static bool IsDuckShootingAimingOnly()
-    {
-        if (!DuckShootingManager.IsAnyPlaying) return false;
-        if (PauseMenuManager.isPaused) return false;
-#if UNITY_EDITOR
-        if (DevDebugPanel.IsOpen) return false;
-#endif
-        return true;
+        if (Cursor.lockState != CursorLockMode.None)
+            Cursor.lockState = CursorLockMode.None;
+        if (!Cursor.visible)
+            Cursor.visible = true;
     }
 
     void UpdateCursorLockState()
     {
-        if (ShouldUnlockCursor())
-        {
-            if (Cursor.lockState != CursorLockMode.None)
-                Cursor.lockState = CursorLockMode.None;
-            if (!IsDuckShootingAimingOnly() && !Cursor.visible)
-                Cursor.visible = true;
-        }
-        else
-        {
-            if (Cursor.lockState != CursorLockMode.Locked)
-                Cursor.lockState = CursorLockMode.Locked;
-            if (Cursor.visible)
-                Cursor.visible = false;
-        }
+        RefreshCursorLockState();
     }
 
     public FarmActionTimingProfile GetTimingProfile(FarmActionType actionType)
@@ -1184,7 +1149,7 @@ public class PlayerToolController : MonoBehaviour
             ShowNotification($"Aktif Tohum: {seedName} ({seedCount})");
         }
 
-        if (!ShouldUnlockCursor() && Cursor.lockState == CursorLockMode.Locked)
+        if (!IsGameplayBlockedForCursor() && Input.GetMouseButton(1))
         {
             float mouseX = Input.GetAxis("Mouse X");
             float mouseY = Input.GetAxis("Mouse Y");
@@ -1251,9 +1216,7 @@ public class PlayerToolController : MonoBehaviour
 
     Vector3 GetCurrentAimScreenPoint()
     {
-        return Cursor.lockState == CursorLockMode.Locked
-            ? new Vector3(Screen.width * 0.5f, Screen.height * 0.5f, 0f)
-            : Input.mousePosition;
+        return Input.mousePosition;
     }
 
     bool TryRaycastFarmTarget(out SoilTile targetTile, out ClearableWeed targetWeed, bool requireWithinRange)
@@ -1261,8 +1224,7 @@ public class PlayerToolController : MonoBehaviour
         targetTile = null;
         targetWeed = null;
 
-        if (Cursor.lockState != CursorLockMode.Locked &&
-            EventSystem.current != null &&
+        if (EventSystem.current != null &&
             EventSystem.current.IsPointerOverGameObject())
         {
             return false;
@@ -1329,8 +1291,7 @@ public class PlayerToolController : MonoBehaviour
 
     void TryUseActiveToolWithRaycast()
     {
-        if (Cursor.lockState != CursorLockMode.Locked &&
-            EventSystem.current != null &&
+        if (EventSystem.current != null &&
             EventSystem.current.IsPointerOverGameObject())
         {
             string blockingUI = GetPointerBlockingUIName();

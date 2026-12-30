@@ -34,31 +34,38 @@ public static class StoneWellGenerator
         Transform oldCylinderTf = wellRoot.transform.Find("Cylinder");
         MeshRenderer oldCylinderRend = oldCylinderTf != null ? oldCylinderTf.GetComponent<MeshRenderer>() : null;
 
-        // Mevcut kuyu silindirinin gerçek dünya ölçülerini al (yoksa güvenli varsayılan)
-        Vector3 worldCenter;
-        float baseY;
-        float radius;
-        float height;
-
-        if (oldCylinderRend != null)
-        {
-            bool wasEnabled = oldCylinderRend.enabled;
-            oldCylinderRend.enabled = true;
-            Bounds b = oldCylinderRend.bounds;
-            oldCylinderRend.enabled = wasEnabled;
-
-            worldCenter = new Vector3(b.center.x, b.min.y, b.center.z);
-            baseY = b.min.y;
-            radius = Mathf.Clamp((b.extents.x + b.extents.z) * 0.5f, 0.55f, 1.35f);
-            height = Mathf.Clamp(b.size.y, 0.65f, 1.35f);
-        }
+        // Mevcut kuyu gövdesinin gerçek dünya merkezini ve zemin yüksekliğini al
+        MeshRenderer wellRootRend = wellRoot.GetComponent<MeshRenderer>();
+        Vector3 centerSource;
+        if (wellRootRend != null)
+            centerSource = wellRootRend.bounds.center;
+        else if (oldCylinderRend != null)
+            centerSource = oldCylinderRend.bounds.center;
         else
+            centerSource = wellRoot.transform.position;
+
+        float groundY = 0f;
+        RaycastHit[] hits = Physics.RaycastAll(new Vector3(centerSource.x, 3f, centerSource.z), Vector3.down, 10f);
+        float bestY = float.NegativeInfinity;
+        for (int i = 0; i < hits.Length; i++)
         {
-            worldCenter = wellRoot.transform.position;
-            baseY = worldCenter.y;
-            radius = 0.85f;
-            height = 0.92f;
+            Collider col = hits[i].collider;
+            if (col == null || col.isTrigger) continue;
+            if (col.transform == wellRoot.transform || col.transform.IsChildOf(wellRoot.transform)) continue;
+            if (hits[i].point.y > bestY)
+            {
+                bestY = hits[i].point.y;
+                groundY = bestY;
+            }
         }
+
+        float baseY = groundY - 0.04f; // zemine 4cm gömülü; havada kalma riski yok
+        Vector3 worldCenter = new Vector3(centerSource.x, baseY, centerSource.z);
+
+        // Well.fbx tuğla gövdesini (y=-0.06..0.96, r=0.690..0.917) dıştan, üstten ve içten
+        // Z-fighting olmadan tamamen saran ölçüler (ahşap çatı, direkler, çıkrık, ip ve kova korunur)
+        float radius = 0.98f;
+        float height = 1.01f;
 
         EnsureFolder(MeshFolder);
         EnsureFolder(MatFolder);
@@ -151,7 +158,7 @@ public static class StoneWellGenerator
         matC = SaveOrUpdateStoneMat(MatFolder + "/M_WellStone_C.mat", lit, albedo, normal, ao, new Color(0.76f, 0.70f, 0.61f, 1f), 0.25f);
 
         matMortar = LoadOrCreateMat(MatFolder + "/M_WellMortar.mat", lit);
-        SetLitColor(matMortar, new Color(0.24f, 0.22f, 0.20f, 1f));
+        SetLitColor(matMortar, new Color(0.36f, 0.33f, 0.29f, 1f));
         SetFloatIfHas(matMortar, "_Smoothness", 0.08f);
         SetFloatIfHas(matMortar, "_Metallic", 0f);
         EditorUtility.SetDirty(matMortar);
@@ -226,13 +233,12 @@ public static class StoneWellGenerator
 
         var rng = new System.Random(20261230);
 
-        float copingHeight = Mathf.Clamp(totalHeight * 0.14f, 0.10f, 0.16f);
+        float copingHeight = 0.13f;
         float wallHeight = Mathf.Max(0.45f, totalHeight - copingHeight);
         int rows = 6;
         int stonesPerRow = 13;
         float rowH = wallHeight / rows;
-        float stoneDepth = Mathf.Clamp(outerRadius * 0.28f, 0.16f, 0.26f);
-        float midRadius = outerRadius - stoneDepth * 0.42f;
+        float midRadius = outerRadius - 0.05f;
 
         // 6 sıra şaşırtmalı pahlı 3B taş örgüsü
         for (int r = 0; r < rows; r++)
@@ -243,54 +249,56 @@ public static class StoneWellGenerator
 
             for (int s = 0; s < stonesPerRow; s++)
             {
-                float ang = s * angleStep + stagger + NextRange(rng, -0.025f, 0.025f);
-                float arcLen = 2f * Mathf.PI * midRadius / stonesPerRow;
+                float ang = s * angleStep + stagger + NextRange(rng, -0.015f, 0.015f);
+                float outerArc = 2f * Mathf.PI * (midRadius + 0.07f) / stonesPerRow;
 
-                float w = arcLen * NextRange(rng, 0.87f, 0.96f);
-                float h = rowH * NextRange(rng, 0.88f, 0.97f);
-                float d = stoneDepth * NextRange(rng, 0.92f, 1.12f);
-                float radialJitter = NextRange(rng, -0.018f, 0.028f);
+                float w = outerArc * NextRange(rng, 0.96f, 1.03f);
+                float h = rowH * NextRange(rng, 0.93f, 1.01f);
+                float d = 0.16f * NextRange(rng, 0.94f, 1.12f);
+                float radialJitter = NextRange(rng, -0.008f, 0.022f);
 
                 Vector3 center = new Vector3(
                     Mathf.Sin(ang) * (midRadius + radialJitter),
-                    rowCenterY + NextRange(rng, -0.008f, 0.008f),
+                    rowCenterY + NextRange(rng, -0.005f, 0.005f),
                     Mathf.Cos(ang) * (midRadius + radialJitter)
                 );
 
                 Quaternion rot = Quaternion.Euler(
-                    NextRange(rng, -2.5f, 2.5f),
+                    NextRange(rng, -1.8f, 1.8f),
                     ang * Mathf.Rad2Deg,
-                    NextRange(rng, -2.2f, 2.2f)
+                    NextRange(rng, -1.5f, 1.5f)
                 );
 
                 int matIdx = rng.Next(0, 3);
-                AddBeveledBox(verts, norms, uvs, subTris[matIdx], center, rot, new Vector3(w, h, d), 0.16f);
+                Vector2 uvOff = new Vector2(NextRange(rng, 0f, 1f), NextRange(rng, 0f, 1f));
+                AddBeveledBox(verts, norms, uvs, subTris[matIdx], center, rot, new Vector3(w, h, d), 0.16f, uvOff);
             }
         }
 
-        // Üst kapak taş halkası (Coping Stones) — hafif dışa taşan yassı taşlar
+        // Üst kapak taş halkası (Coping Stones) — r=0.64..1.03 aralığını tam kapatan yassı taşlar
         int copingCount = 14;
         float copingStep = (Mathf.PI * 2f) / copingCount;
-        float copingDepth = stoneDepth * 1.28f;
-        float copingRadius = outerRadius + 0.03f - copingDepth * 0.42f;
+        float copingDepth = 0.39f;
+        float copingRadius = 0.835f;
         float copingCenterY = wallHeight + copingHeight * 0.5f;
 
         for (int c = 0; c < copingCount; c++)
         {
             float ang = c * copingStep;
-            float arcLen = 2f * Mathf.PI * copingRadius / copingCount;
-            float w = arcLen * 0.94f;
-            float h = copingHeight * NextRange(rng, 0.94f, 1.04f);
-            float d = copingDepth * NextRange(rng, 0.97f, 1.03f);
+            float outerArc = 2f * Mathf.PI * 1.03f / copingCount;
+            float w = outerArc * 0.99f;
+            float h = copingHeight * NextRange(rng, 0.97f, 1.03f);
+            float d = copingDepth;
 
             Vector3 center = new Vector3(
                 Mathf.Sin(ang) * copingRadius,
                 copingCenterY,
                 Mathf.Cos(ang) * copingRadius
             );
-            Quaternion rot = Quaternion.Euler(NextRange(rng, -1.0f, 1.0f), ang * Mathf.Rad2Deg, NextRange(rng, -1.0f, 1.0f));
+            Quaternion rot = Quaternion.Euler(NextRange(rng, -0.6f, 0.6f), ang * Mathf.Rad2Deg, NextRange(rng, -0.6f, 0.6f));
             int matIdx = (c % 3 == 0) ? 0 : rng.Next(0, 3);
-            AddBeveledBox(verts, norms, uvs, subTris[matIdx], center, rot, new Vector3(w, h, d), 0.14f);
+            Vector2 uvOff = new Vector2(NextRange(rng, 0f, 1f), NextRange(rng, 0f, 1f));
+            AddBeveledBox(verts, norms, uvs, subTris[matIdx], center, rot, new Vector3(w, h, d), 0.12f, uvOff);
         }
 
         Mesh mesh = new Mesh();
@@ -306,7 +314,7 @@ public static class StoneWellGenerator
     }
 
     // Pahlı (beveled) taş blok: 6 ana yüz + üst/alt kenar pahı için temiz flat-shaded/crisp normal'lı kutu
-    static void AddBeveledBox(List<Vector3> verts, List<Vector3> norms, List<Vector2> uvs, List<int> tris, Vector3 center, Quaternion rot, Vector3 size, float bevelFrac)
+    static void AddBeveledBox(List<Vector3> verts, List<Vector3> norms, List<Vector2> uvs, List<int> tris, Vector3 center, Quaternion rot, Vector3 size, float bevelFrac, Vector2 uvOffset)
     {
         float hx = size.x * 0.5f;
         float hy = size.y * 0.5f;
@@ -344,8 +352,8 @@ public static class StoneWellGenerator
         };
 
         // Üst & Alt yüzler
-        AddQuad(verts, norms, uvs, tris, center, rot, top[3], top[2], top[1], top[0], size.x, size.z);
-        AddQuad(verts, norms, uvs, tris, center, rot, bot[0], bot[1], bot[2], bot[3], size.x, size.z);
+        AddQuad(verts, norms, uvs, tris, center, rot, top[3], top[2], top[1], top[0], size.x, size.z, uvOffset);
+        AddQuad(verts, norms, uvs, tris, center, rot, bot[0], bot[1], bot[2], bot[3], size.x, size.z, uvOffset);
 
         // 4 yan yüz + üst/alt pah şeritleri
         for (int i = 0; i < 4; i++)
@@ -353,15 +361,15 @@ public static class StoneWellGenerator
             int next = (i + 1) % 4;
             float sideW = (i % 2 == 0) ? size.x : size.z;
             // Ana yan yüz
-            AddQuad(verts, norms, uvs, tris, center, rot, midBot[i], midTop[i], midTop[next], midBot[next], sideW, size.y - 2f * b);
+            AddQuad(verts, norms, uvs, tris, center, rot, midBot[i], midTop[i], midTop[next], midBot[next], sideW, size.y - 2f * b, uvOffset);
             // Üst pah
-            AddQuad(verts, norms, uvs, tris, center, rot, midTop[i], top[i], top[next], midTop[next], sideW, b * 1.4f);
+            AddQuad(verts, norms, uvs, tris, center, rot, midTop[i], top[i], top[next], midTop[next], sideW, b * 1.4f, uvOffset);
             // Alt pah
-            AddQuad(verts, norms, uvs, tris, center, rot, bot[i], midBot[i], midBot[next], bot[next], sideW, b * 1.4f);
+            AddQuad(verts, norms, uvs, tris, center, rot, bot[i], midBot[i], midBot[next], bot[next], sideW, b * 1.4f, uvOffset);
         }
     }
 
-    static void AddQuad(List<Vector3> verts, List<Vector3> norms, List<Vector2> uvs, List<int> tris, Vector3 center, Quaternion rot, Vector3 a, Vector3 b, Vector3 c, Vector3 d, float uScale, float vScale)
+    static void AddQuad(List<Vector3> verts, List<Vector3> norms, List<Vector2> uvs, List<int> tris, Vector3 center, Quaternion rot, Vector3 a, Vector3 b, Vector3 c, Vector3 d, float uScale, float vScale, Vector2 uvOffset)
     {
         Vector3 wa = center + rot * a;
         Vector3 wb = center + rot * b;
@@ -374,11 +382,12 @@ public static class StoneWellGenerator
         verts.Add(wa); verts.Add(wb); verts.Add(wc); verts.Add(wd);
         norms.Add(n); norms.Add(n); norms.Add(n); norms.Add(n);
 
-        float uvMult = 1.6f;
-        uvs.Add(new Vector2(0f, 0f));
-        uvs.Add(new Vector2(0f, vScale * uvMult));
-        uvs.Add(new Vector2(uScale * uvMult, vScale * uvMult));
-        uvs.Add(new Vector2(uScale * uvMult, 0f));
+        // Her taş bloğunda tek bir doğal taş dokusu okunsun (minik tuğla ızgarası yerine)
+        float uvMult = 0.28f;
+        uvs.Add(uvOffset + new Vector2(0f, 0f));
+        uvs.Add(uvOffset + new Vector2(0f, vScale * uvMult));
+        uvs.Add(uvOffset + new Vector2(uScale * uvMult, vScale * uvMult));
+        uvs.Add(uvOffset + new Vector2(uScale * uvMult, 0f));
 
         tris.Add(start + 0); tris.Add(start + 1); tris.Add(start + 2);
         tris.Add(start + 0); tris.Add(start + 2); tris.Add(start + 3);
@@ -392,9 +401,9 @@ public static class StoneWellGenerator
         var tris = new List<int>();
 
         int segs = 28;
-        float coreOuterR = outerRadius * 0.90f;
-        float coreInnerR = outerRadius * 0.72f;
-        float coreH = totalHeight * 0.93f;
+        float coreOuterR = 0.935f; // eski tuğla dışı (0.917) dışında, yeni taşlar (0.98) içinde
+        float coreInnerR = 0.660f; // eski tuğla içi (0.690) içinde
+        float coreH = totalHeight - 0.04f;
 
         // Dış harç silindiri (taş aralarından boşluk görünmesini engeller)
         AddCylinderWall(verts, norms, uvs, tris, coreOuterR, 0f, coreH, segs, outward: true);
@@ -439,13 +448,13 @@ public static class StoneWellGenerator
             int i3 = i0 + 3;
             if (outward)
             {
-                tris.Add(i0); tris.Add(i1); tris.Add(i3);
-                tris.Add(i0); tris.Add(i3); tris.Add(i2);
+                tris.Add(i0); tris.Add(i3); tris.Add(i1);
+                tris.Add(i0); tris.Add(i2); tris.Add(i3);
             }
             else
             {
-                tris.Add(i0); tris.Add(i3); tris.Add(i1);
-                tris.Add(i0); tris.Add(i2); tris.Add(i3);
+                tris.Add(i0); tris.Add(i1); tris.Add(i3);
+                tris.Add(i0); tris.Add(i3); tris.Add(i2);
             }
         }
     }
@@ -458,8 +467,8 @@ public static class StoneWellGenerator
         var tris = new List<int>();
 
         int segs = 28;
-        float r = outerRadius * 0.74f;
-        float y = totalHeight * 0.68f;
+        float r = 0.665f;
+        float y = totalHeight * 0.66f;
 
         verts.Add(new Vector3(0f, y, 0f));
         norms.Add(Vector3.up);

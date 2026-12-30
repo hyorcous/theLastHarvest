@@ -506,6 +506,14 @@ public class GameManager : MonoBehaviour
         }
     }
 
+    void LateUpdate()
+    {
+        if (PlayerToolController.Instance == null)
+        {
+            PlayerToolController.RefreshCursorLockState();
+        }
+    }
+
     public bool ShouldAdvanceTime()
     {
         if (Time.timeScale <= 0.0001f)

@@ -576,44 +576,8 @@ public class CozyHUDManager : MonoBehaviour
 
     void UpdateCenterReticle()
     {
-        if (centerReticleRoot == null) return;
-
-        bool show = ShouldShowHUD()
-            && !PauseMenuManager.isPaused
-            && !PlayerToolController.isInventoryOpen
-            && !NoticeBoardUI.IsOpen
-            && !QuestJournalUI.IsVisible
-            && !CarnivalManager.IsCelebrationScreenOpen
-            && !PlayerToolController.IsMinigameActive()
-            && Cursor.lockState == CursorLockMode.Locked;
-
-        if (centerReticleRoot.activeSelf != show)
-        {
-            centerReticleRoot.SetActive(show);
-        }
-
-        if (!show) return;
-
-        float dt = Mathf.Clamp01(Time.unscaledDeltaTime * 14f);
-        Vector3 targetScale = reticleHasTarget ? Vector3.one * 1.45f : Vector3.one;
-        centerReticleRect.localScale = Vector3.Lerp(centerReticleRect.localScale, targetScale, dt);
-
-        if (centerReticleDot != null)
-        {
-            centerReticleDot.color = Color.Lerp(
-                centerReticleDot.color,
-                reticleHasTarget ? ReticleTargetDotColor : ReticleIdleDotColor,
-                dt
-            );
-        }
-        if (centerReticleOuter != null)
-        {
-            centerReticleOuter.color = Color.Lerp(
-                centerReticleOuter.color,
-                reticleHasTarget ? ReticleTargetOutlineColor : ReticleIdleOutlineColor,
-                dt
-            );
-        }
+        if (centerReticleRoot != null && centerReticleRoot.activeSelf)
+            centerReticleRoot.SetActive(false);
     }
 
     void BuildHarvestPullUI(RectTransform parent)
@@ -1387,7 +1351,7 @@ public class CozyHUDManager : MonoBehaviour
 
     bool CanOpenSeedPopup()
     {
-        return ShouldShowHUD() && !PauseMenuManager.isPaused && !PlayerToolController.isInventoryOpen && Cursor.lockState != CursorLockMode.Locked;
+        return ShouldShowHUD() && !PauseMenuManager.isPaused && !PlayerToolController.isInventoryOpen && !NoticeBoardUI.IsOpen;
     }
 
     void CloseSeedPopup(bool instant = false)

@@ -118,7 +118,7 @@ public class UIFeedback : MonoBehaviour
         Selectable underPointer = null;
         bool overUI = false;
 
-        if (Cursor.visible || Cursor.lockState != CursorLockMode.Locked)
+        if (Cursor.visible)
         {
             if (pointerData == null || pointerDataSystem != es)
             {

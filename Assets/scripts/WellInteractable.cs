@@ -148,6 +148,8 @@ public class WellInteractable : MonoBehaviour
         if (PauseMenuManager.isPaused) return true;
         if (NPCDialogue.isDialogueActive) return true;
         if (PlayerToolController.isInventoryOpen) return true;
+        if (NoticeBoardUI.IsOpen) return true;
+        if (PlayerToolController.IsMinigameActive()) return true;
         if (SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping) return true;
         if (FlowerBloomCinematic.isCinematicActive) return true;
         if (EndingManager.isEndingActive) return true;

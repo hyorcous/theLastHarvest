@@ -37,6 +37,9 @@ public class MainMenuUI : MonoBehaviour
 
         PauseMenuManager.isPaused = false;
         NPCDialogue.isDialogueActive = false;
+        PlayerToolController.isInventoryOpen = false;
+        QuestJournalUI.ShowJournal = false;
+        NoticeBoardUI.ForceCloseSilent();
         EndingManager.isEndingActive = false;
         FlowerBloomCinematic.isCinematicActive = false;
         SceneDoor.lastUsedDoorID = "";

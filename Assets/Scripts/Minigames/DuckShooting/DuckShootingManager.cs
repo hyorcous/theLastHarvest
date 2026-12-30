@@ -225,7 +225,7 @@ public class DuckShootingManager : MonoBehaviour
         }
 
         Cursor.lockState = CursorLockMode.None;
-        Cursor.visible = false;
+        Cursor.visible = true;
 
         if (ui != null)
         {
