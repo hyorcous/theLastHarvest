@@ -13,13 +13,15 @@ Shader "Custom/StylizedFarmGroundBlend"
         _MossLeadAmount ("Moss Transition Lead", Range(0.05, 0.45)) = 0.24
 
         [Header(Cozy Painterly Stylization)]
-        _TextureStylizeBlur ("Texture Blur Mip Bias (Painterly)", Range(0.0, 2.5)) = 1.2
-        _ToonDetailPosterize ("Soft Toon Posterize", Range(0.0, 1.0)) = 0.35
+        _TextureStylizeBlur ("Texture Blur Mip Bias", Range(0.0, 2.5)) = 0.45
+        _ToonDetailPosterize ("Soft Toon Posterize", Range(0.0, 1.0)) = 0.15
         _ToonPosterizeSteps ("Toon Tone Bands", Range(2.0, 8.0)) = 4.5
-        _PaletteRemapStrength ("Cozy Palette Remap Strength", Range(0.0, 1.0)) = 0.75
+        _PaletteRemapStrength ("Cozy Palette Remap Strength", Range(0.0, 1.0)) = 0.25
+        _NormalStrength ("Global Normal Strength", Range(0.0, 2.0)) = 0.62
         _StylizedLightingSoftness ("Stylized Light Softness", Range(0.0, 1.0)) = 0.45
         _ShadowTint ("Cozy Shadow Tint", Color) = (0.58, 0.57, 0.70, 1)
         _SpecularStrength ("Matte Sun Sheen", Range(0.0, 0.5)) = 0.08
+        _PathAsTownStone ("Town Stone on Path/Plaza", Range(0.0, 1.0)) = 0.0
 
         [Header(Layer 1 Dry Cracked Soil)]
         _DrySoilTex ("Dry Soil Albedo", 2D) = "white" {}
@@ -28,7 +30,7 @@ Shader "Custom/StylizedFarmGroundBlend"
         _DrySoilColor ("Dry Soil Light Color (Day 1)", Color) = (0.56, 0.42, 0.30, 1)
         _DrySoilAccentColor ("Dry Soil Dark Color (Day 1)", Color) = (0.36, 0.25, 0.17, 1)
         _DrySoilScale ("Dry Soil World Scale", Range(0.02, 2.0)) = 0.32
-        _DrySoilBumpScale ("Dry Soil Normal Strength", Range(0.0, 2.5)) = 0.34
+        _DrySoilBumpScale ("Dry Soil Normal Strength", Range(0.0, 2.5)) = 1.00
         _DrySoilRoughness ("Dry Soil Roughness", Range(0.05, 1.0)) = 0.94
 
         [Header(Layer 2 Packed Dirt and Gravel Path)]
@@ -38,7 +40,7 @@ Shader "Custom/StylizedFarmGroundBlend"
         _PathColor ("Path Light Color", Color) = (0.80, 0.69, 0.52, 1)
         _PathGravelColor ("Path Dark Color", Color) = (0.56, 0.47, 0.35, 1)
         _PathScale ("Path World Scale", Range(0.02, 2.0)) = 0.36
-        _PathBumpScale ("Path Normal Strength", Range(0.0, 2.5)) = 0.36
+        _PathBumpScale ("Path Normal Strength", Range(0.0, 2.5)) = 1.00
         _PathRoughness ("Path Roughness", Range(0.05, 1.0)) = 0.90
         _PathWarmthByProgress ("Path Warmth Lift by Progress", Range(0.0, 0.30)) = 0.10
 
@@ -49,7 +51,7 @@ Shader "Custom/StylizedFarmGroundBlend"
         _MossColor ("Moss Dark Color (Damp Olive)", Color) = (0.28, 0.37, 0.16, 1)
         _MossAccentColor ("Moss Light Color (Sprout)", Color) = (0.45, 0.54, 0.24, 1)
         _MossScale ("Moss World Scale", Range(0.02, 2.0)) = 0.34
-        _MossBumpScale ("Moss Normal Strength", Range(0.0, 2.5)) = 0.32
+        _MossBumpScale ("Moss Normal Strength", Range(0.0, 2.5)) = 1.00
         _MossRoughness ("Moss Roughness", Range(0.05, 1.0)) = 0.86
 
         [Header(Layer 4 Lush Layered Grass)]
@@ -59,7 +61,7 @@ Shader "Custom/StylizedFarmGroundBlend"
         _LushGrassColor ("Lush Grass Dark Color", Color) = (0.24, 0.49, 0.17, 1)
         _LushGrassAccentColor ("Lush Grass Light Color", Color) = (0.43, 0.68, 0.25, 1)
         _LushGrassScale ("Lush Grass World Scale", Range(0.02, 2.0)) = 0.30
-        _LushGrassBumpScale ("Lush Grass Normal Strength", Range(0.0, 2.5)) = 0.30
+        _LushGrassBumpScale ("Lush Grass Normal Strength", Range(0.0, 2.5)) = 1.00
         _LushGrassRoughness ("Lush Grass Roughness", Range(0.05, 1.0)) = 0.88
 
         [Header(Layer 5 Stone and Shore Edges)]
@@ -68,8 +70,8 @@ Shader "Custom/StylizedFarmGroundBlend"
         _StoneRoughMap ("Stone Roughness", 2D) = "white" {}
         _StoneColor ("Stone Light Color", Color) = (0.64, 0.61, 0.55, 1)
         _StoneDarkColor ("Stone Dark Color", Color) = (0.39, 0.37, 0.35, 1)
-        _StoneScale ("Stone World Scale", Range(0.02, 2.0)) = 0.28
-        _StoneBumpScale ("Stone Normal Strength", Range(0.0, 2.5)) = 0.42
+        _StoneScale ("Stone World Scale", Range(0.02, 2.0)) = 0.38
+        _StoneBumpScale ("Stone Normal Strength", Range(0.0, 2.5)) = 1.10
         _StoneRoughness ("Stone Roughness", Range(0.05, 1.0)) = 0.78
         _StoneEdgeAmount ("Stone Shoreline/Slope Amount", Range(0.0, 1.0)) = 0.32
 
@@ -78,9 +80,13 @@ Shader "Custom/StylizedFarmGroundBlend"
         _DualScaleBlend ("Dual Scale Blend", Range(0.0, 1.0)) = 0.44
 
         [Header(Height Blend Crevice AO and Macro Variation)]
+        _MaskEdgeWarpStrength ("Mask UV Domain Warp Strength", Range(0.0, 0.08)) = 0.022
+        _MaskEdgeWarpScale ("Mask UV Domain Warp Scale", Range(0.05, 2.0)) = 0.38
+        _TownStoneTransitionX ("Town Stone World-X Ramp (Start,End,Noise,Enable)", Vector) = (19.2, 26.2, 2.0, 1.0)
+        _TownStoneMaxBlend ("Town Stone Max Blend", Range(0.0, 1.0)) = 0.88
         _EdgeNoiseScale ("Edge Noise Scale", Range(0.10, 4.0)) = 0.82
         _EdgeNoiseStrength ("Edge Noise Strength", Range(0.0, 1.0)) = 0.48
-        _HeightBlendContrast ("Height Blend Contrast", Range(0.0, 1.0)) = 0.72
+        _HeightBlendContrast ("Height Blend Contrast", Range(0.0, 1.0)) = 0.26
         _PathEdgeAOStrength ("Path Edge Crevice AO", Range(0.0, 0.75)) = 0.34
         _CreviceAOStrength ("Micro Crevice AO", Range(0.0, 0.75)) = 0.38
         _MacroScale ("Macro Patch Scale (18-24m)", Range(0.015, 0.15)) = 0.052
@@ -121,9 +127,11 @@ Shader "Custom/StylizedFarmGroundBlend"
             float  _ToonDetailPosterize;
             float  _ToonPosterizeSteps;
             float  _PaletteRemapStrength;
+            float  _NormalStrength;
             float  _StylizedLightingSoftness;
             float4 _ShadowTint;
             float  _SpecularStrength;
+            float  _PathAsTownStone;
 
             float4 _DrySoilColor;
             float4 _DrySoilAccentColor;
@@ -160,6 +168,10 @@ Shader "Custom/StylizedFarmGroundBlend"
             float  _FarTileRatio;
             float  _DualScaleBlend;
 
+            float  _MaskEdgeWarpStrength;
+            float  _MaskEdgeWarpScale;
+            float4 _TownStoneTransitionX;
+            float  _TownStoneMaxBlend;
             float  _EdgeNoiseScale;
             float  _EdgeNoiseStrength;
             float  _HeightBlendContrast;
@@ -348,8 +360,9 @@ Shader "Custom/StylizedFarmGroundBlend"
             {
                 float2 uvNear = posXZ * scale;
                 float2 uvFar = RotateUV(posXZ * (scale * _FarTileRatio), 0.80, 0.60) + rotOffset;
-                float3 nNear = UnpackNormalScale(SAMPLE_TEXTURE2D_BIAS(tex, samp, uvNear, _TextureStylizeBlur * 0.85), bumpScale);
-                float3 nFar = UnpackNormalScale(SAMPLE_TEXTURE2D_BIAS(tex, samp, uvFar, _TextureStylizeBlur * 0.85), bumpScale * 0.70);
+                float effBump = bumpScale * _NormalStrength;
+                float3 nNear = UnpackNormalScale(SAMPLE_TEXTURE2D_BIAS(tex, samp, uvNear, _TextureStylizeBlur * 0.75), effBump);
+                float3 nFar = UnpackNormalScale(SAMPLE_TEXTURE2D_BIAS(tex, samp, uvFar, _TextureStylizeBlur * 0.75), effBump * 0.70);
                 float blendAmt = saturate(_DualScaleBlend * lerp(0.55, 1.0, macroMask));
                 return normalize(lerp(nNear, nFar, blendAmt));
             }
@@ -369,11 +382,17 @@ Shader "Custom/StylizedFarmGroundBlend"
             {
                 float isUnassignedWhite = step(0.996, min(rawTex.r, min(rawTex.g, rawTex.b)));
                 float luma = dot(rawTex, float3(0.299, 0.587, 0.114));
-                float normTone = lerp(saturate((luma - 0.12) / 0.74), 0.58, isUnassignedWhite);
+                float normTone = lerp(saturate((luma - 0.08) / 0.80), 0.58, isUnassignedWhite);
                 float toonTone = SoftPosterize(normTone, _ToonDetailPosterize, _ToonPosterizeSteps);
                 float3 paletteCol = lerp(darkCol, lightCol, toonTone);
-                float3 photoTinted = rawTex * lerp(darkCol, lightCol, 0.78);
-                return lerp(photoTinted, paletteCol, _PaletteRemapStrength);
+
+                float toneRatio = (luma > 0.001) ? lerp(1.0, saturate(toonTone * 0.80 + 0.08) / luma, _ToonDetailPosterize * 0.65) : 1.0;
+                float3 midPalette = lerp(darkCol, lightCol, 0.65);
+                float midLuma = max(dot(midPalette, float3(0.299, 0.587, 0.114)), 0.05);
+                float3 normalizedWarmTint = clamp(midPalette / midLuma, 0.72, 1.35);
+                float3 photoNatural = lerp(rawTex * toneRatio * lerp(float3(1.0, 1.0, 1.0), normalizedWarmTint, 0.25), paletteCol, isUnassignedWhite);
+
+                return lerp(photoNatural, paletteCol, _PaletteRemapStrength);
             }
 
             float LayerMicroHeight(float2 p, float wDry, float wPath, float wMoss, float wGrass, float wStone)
@@ -439,9 +458,15 @@ Shader "Custom/StylizedFarmGroundBlend"
                 float3 posWS = input.positionWS;
                 float3 geomNormalWS = normalize(input.normalWS);
 
-                // 1. World-space Farm/Town mask
+                // 1. World-space Farm/Town mask with multi-scale FBM Domain Warp
                 float2 safeSize = max(_BoundsSizeXZ.xy, float2(0.001, 0.001));
-                float2 maskUV = saturate((posWS.xz - _BoundsMinXZ.xy) / safeSize);
+                float2 rawMaskUV = saturate((posWS.xz - _BoundsMinXZ.xy) / safeSize);
+                float2 warpNoise = float2(
+                    SoftFbm2D(posWS.xz * _MaskEdgeWarpScale + float2(3.7, 11.2)) - 0.5,
+                    SoftFbm2D(posWS.xz * _MaskEdgeWarpScale + float2(29.4, 5.8)) - 0.5
+                ) * 2.0;
+                float uvEdgeFade = smoothstep(0.0, 0.04, min(min(rawMaskUV.x, 1.0 - rawMaskUV.x), min(rawMaskUV.y, 1.0 - rawMaskUV.y)));
+                float2 maskUV = saturate(rawMaskUV + warpNoise * (_MaskEdgeWarpStrength * uvEdgeFade));
                 float3 farmMask = SAMPLE_TEXTURE2D(_FarmMask, sampler_FarmMask, maskUV).rgb;
                 float pathRaw = farmMask.r;
                 float grassEligibility = farmMask.g;
@@ -495,12 +520,23 @@ Shader "Custom/StylizedFarmGroundBlend"
                     grassEligibility = saturate(grassEligibility + edgeNoiseB * (s * 0.65) * (4.0 * grassEligibility * (1.0 - grassEligibility)));
                 }
 
+                // Shared world-space organic ramp between DirtPath (Farm) and TownStone (Bridge/Town)
+                float effPathAsStone = _PathAsTownStone;
+                if (_TownStoneTransitionX.w > 0.5)
+                {
+                    float rampWarp = (SoftFbm2D(posWS.xz * 0.48 + float2(7.3, 19.1)) - 0.5) * 2.0 * _TownStoneTransitionX.z;
+                    float stoneJointBias = (hStone - hPath) * 1.45;
+                    float worldRamp = smoothstep(_TownStoneTransitionX.x, _TownStoneTransitionX.y, posWS.x + rampWarp + stoneJointBias);
+                    effPathAsStone = worldRamp * _TownStoneMaxBlend;
+                }
+
                 float pathEdgeZone = saturate(4.0 * pathW * (1.0 - pathW));
                 if (_HeightBlendContrast > 0.001 && pathEdgeZone > 0.01)
                 {
-                    float sharpen = lerp(1.0, 2.8, _HeightBlendContrast);
-                    float hBias = (hPath - lerp(hDry, hGrass, saturate(_LushProgress))) * _HeightBlendContrast * 0.75;
-                    pathW = saturate((pathW - 0.5 + hBias) * sharpen + 0.5);
+                    float sharpen = lerp(1.0, 1.55, _HeightBlendContrast);
+                    float effPathH = lerp(hPath, hStone, effPathAsStone);
+                    float hBias = (effPathH - lerp(hDry, hGrass, saturate(_LushProgress))) * _HeightBlendContrast * 0.65;
+                    pathW = smoothstep(0.10, 0.90, saturate((pathW - 0.5 + hBias) * sharpen + 0.5));
                 }
 
                 // 4. Two-stage organic greening: Moss/First Sprouts leads, Lush Grass follows
@@ -534,31 +570,34 @@ Shader "Custom/StylizedFarmGroundBlend"
                     }
                 }
 
-                // 5. Stone along steep slopes & outer island shoreline edges
+                // 5. Stone along steep slopes & outer island shoreline edges (+ Town roads/plaza when _PathAsTownStone > 0)
                 float slopeMask = smoothstep(0.08, 0.28, 1.0 - saturate(geomNormalWS.y));
                 float borderDist = min(min(maskUV.x, 1.0 - maskUV.x), min(maskUV.y, 1.0 - maskUV.y));
                 float shoreMask = (1.0 - smoothstep(0.01, 0.075, borderDist)) * (1.0 - grassEligibility * 0.7);
-                float stoneW = saturate((slopeMask * 1.1 + shoreMask * 0.65) * _StoneEdgeAmount + (hStone - 0.5) * 0.22 * step(0.02, slopeMask + shoreMask));
+                float stoneEdgeW = saturate((slopeMask * 1.1 + shoreMask * 0.65) * _StoneEdgeAmount + (hStone - 0.5) * 0.22 * step(0.02, slopeMask + shoreMask));
+
+                float pathStoneW = pathW * effPathAsStone;
+                float pathDirtW = pathW * (1.0 - effPathAsStone);
 
                 // Normalize 5 layer weights cleanly
                 float greenArea = 1.0 - pathW;
                 float wGrass = lushCoverage * greenArea;
                 float wMoss  = saturate(mossCoverage - lushCoverage * 0.85) * greenArea;
                 float wDry   = saturate(1.0 - mossCoverage) * greenArea;
-                float wPath  = pathW;
-                float wStone = stoneW;
+                float wPath  = pathDirtW;
+                float wStone = saturate(stoneEdgeW + pathStoneW);
 
-                float baseSum = max(wDry + wPath + wMoss + wGrass, 0.0001);
-                float invBase = (1.0 - wStone) / baseSum;
-                wDry *= invBase;
-                wPath *= invBase;
-                wMoss *= invBase;
-                wGrass *= invBase;
+                float nonStoneSum = max(wDry + wPath + wMoss + wGrass, 0.0001);
+                float invNonStone = (1.0 - wStone) / nonStoneSum;
+                wDry *= invNonStone;
+                wPath *= invNonStone;
+                wMoss *= invNonStone;
+                wGrass *= invNonStone;
 
-                // Optional crisp height-blend refinement across all 5 active layers
+                // Soft balanced height-blend so soil grains infiltrate stone joints naturally
                 if (_HeightBlendContrast > 0.001)
                 {
-                    float depth = lerp(0.42, 0.09, _HeightBlendContrast);
+                    float depth = lerp(0.50, 0.16, _HeightBlendContrast);
                     float hwDry   = (wDry   > 0.001) ? (wDry   + hDry   * 0.26) : -1.0;
                     float hwPath  = (wPath  > 0.001) ? (wPath  + hPath  * 0.28) : -1.0;
                     float hwMoss  = (wMoss  > 0.001) ? (wMoss  + hMoss  * 0.27) : -1.0;

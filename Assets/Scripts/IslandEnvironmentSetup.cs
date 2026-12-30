@@ -390,6 +390,14 @@ public static class IslandEnvironmentSetup
             rail.transform.SetParent(holder, false);
             rail.transform.position = new Vector3(b.center.x, 1f, edge + side * 0.1f);
             rail.size = new Vector3(b.size.x - 1.2f, 2f, 0.2f);
+        }
+
+        // Sahnede kalıcı BridgeRocks varsa yalnızca korkulukları kur, taşları çiftleme
+        if (GameObject.Find("BridgeRocks") != null) return;
+
+        for (int side = -1; side <= 1; side += 2)
+        {
+            float edge = side < 0 ? b.min.z : b.max.z;
 
             for (int i = 0; i < count; i++)
             {

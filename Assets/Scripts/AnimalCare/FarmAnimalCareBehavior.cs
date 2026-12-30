@@ -17,6 +17,8 @@ public class FarmAnimalCareBehavior : MonoBehaviour
     public float turnSpeed = 4.5f;
     public float headHeightOffset = 1.55f;
     public float initialEatDuration = 9f;
+    [Tooltip("Ayak tabanını zemine tam oturtmak için küçük dikey düzeltme (negatif = hafifçe zemine basar).")]
+    public float footGroundOffset = -0.02f;
 
     public CareState CurrentState => currentState;
 
@@ -26,6 +28,7 @@ public class FarmAnimalCareBehavior : MonoBehaviour
 
     private Vector3 homePosition;
     private Quaternion homeRotation;
+    private float groundBaselineY;
 
     private Transform targetStandPoint;
     private Transform targetLookTarget;
@@ -39,7 +42,12 @@ public class FarmAnimalCareBehavior : MonoBehaviour
 
     void Awake()
     {
-        homePosition = transform.position;
+        groundBaselineY = SampleGroundY(transform.position, initializing: true);
+        Vector3 grounded = transform.position;
+        grounded.y = groundBaselineY + footGroundOffset;
+        transform.position = grounded;
+
+        homePosition = grounded;
         homeRotation = transform.rotation;
         animator = GetComponentInChildren<Animator>();
         farmAudio = GetComponent<FarmAnimalAudio>();
@@ -254,24 +262,62 @@ public class FarmAnimalCareBehavior : MonoBehaviour
         transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Mathf.Clamp01(Time.deltaTime * turnSpeed));
     }
 
-    float SampleGroundY(Vector3 pos)
+    float SampleGroundY(Vector3 pos, bool initializing = false)
     {
-        RaycastHit[] hits = Physics.RaycastAll(new Vector3(pos.x, pos.y + 3f, pos.z), Vector3.down, 8f, ~0, QueryTriggerInteraction.Ignore);
-        float bestY = homePosition.y;
-        float closestDist = float.MaxValue;
+        float refY = initializing ? pos.y : groundBaselineY;
+        RaycastHit[] hits = Physics.RaycastAll(new Vector3(pos.x, refY + 3f, pos.z), Vector3.down, 8f, ~0, QueryTriggerInteraction.Ignore);
+
+        bool foundNamedGround = false;
+        float bestNamedDist = float.MaxValue;
+        float bestNamedY = refY;
+
+        bool foundFallback = false;
+        float bestFallbackDist = float.MaxValue;
+        float bestFallbackY = refY;
 
         for (int i = 0; i < hits.Length; i++)
         {
-            Transform ht = hits[i].transform;
+            RaycastHit hit = hits[i];
+            Transform ht = hit.transform;
             if (ht == transform || ht.IsChildOf(transform)) continue;
-            if (ht.name.Contains("Trough") || ht.name.Contains("Feeder") || ht.name.Contains("Cow") || ht.name.Contains("Lamb")) continue;
-            if (hits[i].distance < closestDist && Mathf.Abs(hits[i].point.y - homePosition.y) < 1.2f)
+            if (hit.normal.y <= 0.85f) continue;
+
+            string n = ht.name;
+            if (n.Contains("Trough") || n.Contains("Feeder") || n.Contains("Cow") || n.Contains("Lamb") ||
+                n.Contains("Border") || n.Contains("Fence") || n.Contains("Barn") || n.Contains("Hay") ||
+                n.Contains("Bale") || n.Contains("Player") || n.Contains("Farmer") || n.Contains("Cat"))
+                continue;
+
+            float y = hit.point.y;
+            float diff = Mathf.Abs(y - refY);
+
+            if (n.Contains("Ground") || n.Contains("Terrain"))
             {
-                closestDist = hits[i].distance;
-                bestY = hits[i].point.y;
+                if (diff < bestNamedDist)
+                {
+                    bestNamedDist = diff;
+                    bestNamedY = y;
+                    foundNamedGround = true;
+                }
+            }
+            else if (diff <= 0.25f && diff < bestFallbackDist)
+            {
+                bestFallbackDist = diff;
+                bestFallbackY = y;
+                foundFallback = true;
             }
         }
-        return bestY;
+
+        if (initializing)
+        {
+            if (foundNamedGround) return bestNamedY;
+            if (foundFallback) return bestFallbackY;
+            return refY;
+        }
+
+        if (foundNamedGround) return bestNamedY + footGroundOffset;
+        if (foundFallback) return bestFallbackY + footGroundOffset;
+        return groundBaselineY + footGroundOffset;
     }
 
     void PlayAnim(string stateName, float fadeDuration)

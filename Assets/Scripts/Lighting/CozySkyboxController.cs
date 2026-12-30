@@ -3,6 +3,7 @@ using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 
 [ExecuteAlways]
+[DefaultExecutionOrder(60)]
 public class CozySkyboxController : MonoBehaviour
 {
     public static CozySkyboxController Instance { get; private set; }
@@ -94,6 +95,13 @@ public class CozySkyboxController : MonoBehaviour
     public bool updateDynamicGI = true;
     [Range(0.005f, 0.1f)] public float giUpdateTimeThreshold = 0.025f;
 
+    [Header("Ufuk Sisi Kaynaştırma (Fog-Skybox Senkronu)")]
+    [Tooltip("1. gün sisi aktif değilken (Gün 2-4) RenderSettings.fogColor değerini günün saatine göre ufuk rengiyle uyumlu tutar.")]
+    public bool syncFogColorWithTimeOfDay = true;
+    [Range(0.02f, 0.35f)] public float horizonFogHeight = 0.18f;
+    [Range(0f, 1f)] public float horizonFogStrength = 1.0f;
+    [Range(0f, 1f)] public float belowHorizonFog = 1.0f;
+
     // Shader Property ID'leri
     private static readonly int PropZenithColor = Shader.PropertyToID("_ZenithColor");
     private static readonly int PropMidSkyColor = Shader.PropertyToID("_MidSkyColor");
@@ -129,6 +137,11 @@ public class CozySkyboxController : MonoBehaviour
 
     private static readonly int PropDayFactor = Shader.PropertyToID("_DayFactor");
     private static readonly int PropSunsetFactor = Shader.PropertyToID("_SunsetFactor");
+
+    private static readonly int PropHorizonFogColor = Shader.PropertyToID("_HorizonFogColor");
+    private static readonly int PropHorizonFogHeight = Shader.PropertyToID("_HorizonFogHeight");
+    private static readonly int PropHorizonFogStrength = Shader.PropertyToID("_HorizonFogStrength");
+    private static readonly int PropBelowHorizonFog = Shader.PropertyToID("_BelowHorizonFog");
 
     private Material runtimeSkyboxInstance;
     private float lastGITimeOfDay = -10f;
@@ -208,6 +221,65 @@ public class CozySkyboxController : MonoBehaviour
         if (!IsManagingCurrentScene()) return;
 
         ApplySkyboxAndLighting(GetCurrentNormalizedTime(), GetCurrentStage(), forceGIUpdate: false);
+    }
+
+    void LateUpdate()
+    {
+        if (!IsManagingCurrentScene()) return;
+
+        SyncHorizonFogToMaterial(EnsureActiveSkyboxMaterial());
+    }
+
+    public static void SyncActiveSkyboxHorizonFog()
+    {
+        CozySkyboxController ctrl = Instance;
+        if (ctrl == null && !Application.isPlaying)
+        {
+            ctrl = FindAnyObjectByType<CozySkyboxController>();
+        }
+
+        if (ctrl != null && ctrl.IsManagingCurrentScene())
+        {
+            ctrl.SyncHorizonFogToMaterial(ctrl.EnsureActiveSkyboxMaterial());
+            return;
+        }
+
+        Material activeSky = RenderSettings.skybox;
+        if (activeSky != null && activeSky.HasProperty(PropHorizonFogColor))
+        {
+            activeSky.SetColor(PropHorizonFogColor, RenderSettings.fogColor);
+            if (activeSky.HasProperty(PropHorizonFogStrength))
+                activeSky.SetFloat(PropHorizonFogStrength, RenderSettings.fog ? 1.0f : 0.0f);
+            if (activeSky.HasProperty(PropBelowHorizonFog))
+                activeSky.SetFloat(PropBelowHorizonFog, RenderSettings.fog ? 1.0f : 0.0f);
+        }
+    }
+
+    bool IsDayOneFogControlling()
+    {
+        FarmDayOneFogController fogCtrl = FarmDayOneFogController.Instance;
+        if (fogCtrl == null && !Application.isPlaying)
+        {
+            fogCtrl = FindAnyObjectByType<FarmDayOneFogController>();
+        }
+
+        if (fogCtrl == null || !fogCtrl.isActiveAndEnabled) return false;
+        if (Application.isPlaying) return fogCtrl.IsFogActive;
+        return fogCtrl.previewInEditor && fogCtrl.IsDayOneFogRequired();
+    }
+
+    void SyncHorizonFogToMaterial(Material activeMat)
+    {
+        if (activeMat == null || !activeMat.HasProperty(PropHorizonFogColor)) return;
+
+        bool fogEnabled = RenderSettings.fog;
+        Color fogCol = RenderSettings.fogColor;
+        fogCol.a = 1f;
+
+        activeMat.SetColor(PropHorizonFogColor, fogCol);
+        activeMat.SetFloat(PropHorizonFogHeight, Mathf.Clamp(horizonFogHeight, 0.02f, 0.35f));
+        activeMat.SetFloat(PropHorizonFogStrength, fogEnabled ? Mathf.Clamp01(horizonFogStrength) : 0f);
+        activeMat.SetFloat(PropBelowHorizonFog, fogEnabled ? Mathf.Clamp01(belowHorizonFog) : 0f);
     }
 
     public bool IsManagingCurrentScene()
@@ -455,6 +527,32 @@ public class CozySkyboxController : MonoBehaviour
 
             activeMat.SetFloat(PropDayFactor, dayFactor);
             activeMat.SetFloat(PropSunsetFactor, sunsetFactor);
+
+            if (syncFogColorWithTimeOfDay && RenderSettings.fog && !IsDayOneFogControlling())
+            {
+                WorldProgressionManager wpm = WorldProgressionManager.Instance != null
+                    ? WorldProgressionManager.Instance
+                    : (!Application.isPlaying ? FindAnyObjectByType<WorldProgressionManager>() : null);
+
+                WorldProgressionManager.DayAtmosphereProfile profile = null;
+                if (wpm != null)
+                {
+                    wpm.TryGetActiveOutdoorProfile(out profile);
+                }
+
+                Color dayBase = (profile != null)
+                    ? Color.Lerp(profile.fogColor, dayHorizonColor * skyTintDay, 0.45f)
+                    : (dayHorizonColor * skyTintDay);
+                Color sunsetBase = Color.Lerp(sunsetHorizonColor * 0.90f, sunsetGlowColor, 0.25f) * skyTintDay;
+                Color nightBase = Color.Lerp(nightHorizonColor, nightGroundColor, 0.15f);
+
+                Color dynamicFog = Color.Lerp(nightBase, dayBase, dayFactor);
+                dynamicFog = Color.Lerp(dynamicFog, sunsetBase, sunsetFactor * 0.85f);
+                dynamicFog.a = 1f;
+                RenderSettings.fogColor = dynamicFog;
+            }
+
+            SyncHorizonFogToMaterial(activeMat);
         }
 
         // 5. Ambient kaynağı Skybox olarak koru ve DynamicGI'ı yumuşak aralıklarla güncelle

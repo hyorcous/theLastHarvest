@@ -25,6 +25,7 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
+    - _BelowHorizonFog: 1
     - _CloudCoverage: 0.68
     - _CloudRimIntensity: 0.68
     - _CloudScale: 1.95
@@ -32,6 +33,8 @@ Material:
     - _CloudSpeed: 0.012
     - _CrescentCurvature: 0.52
     - _DayFactor: 1
+    - _HorizonFogHeight: 0.18
+    - _HorizonFogStrength: 1
     - _MidSkyHeight: 0.28
     - _MoonGlow: 0.38
     - _MoonSize: 0.044
@@ -51,6 +54,7 @@ Material:
     - _CloudStageTint: {r: 0.84, g: 0.88, b: 0.94, a: 1}
     - _GroundColor: {r: 0.56, g: 0.55, b: 0.52, a: 1}
     - _HorizonColor: {r: 0.85536, g: 0.81718004, b: 0.78766996, a: 1}
+    - _HorizonFogColor: {r: 0.83, g: 0.82, b: 0.79, a: 1}
     - _MidSkyColor: {r: 0.55296, g: 0.79921997, b: 0.82563, a: 1}
     - _MoonColor: {r: 1.08, g: 1.04, b: 0.96, a: 1}
     - _SunColor: {r: 1.55, g: 1.34, b: 0.86, a: 1}

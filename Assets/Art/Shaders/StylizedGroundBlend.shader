@@ -12,10 +12,11 @@ Shader "Custom/StylizedGroundBlend"
         _MossLeadAmount ("Moss Transition Lead", Range(0.05, 0.45)) = 0.24
 
         [Header(Cozy Painterly Stylization)]
-        _TextureStylizeBlur ("Texture Blur Mip Bias (Painterly)", Range(0.0, 2.5)) = 1.2
-        _ToonDetailPosterize ("Soft Toon Posterize", Range(0.0, 1.0)) = 0.35
+        _TextureStylizeBlur ("Texture Blur Mip Bias", Range(0.0, 2.5)) = 0.45
+        _ToonDetailPosterize ("Soft Toon Posterize", Range(0.0, 1.0)) = 0.15
         _ToonPosterizeSteps ("Toon Tone Bands", Range(2.0, 8.0)) = 4.5
-        _PaletteRemapStrength ("Cozy Palette Remap Strength", Range(0.0, 1.0)) = 0.75
+        _PaletteRemapStrength ("Cozy Palette Remap Strength", Range(0.0, 1.0)) = 0.25
+        _NormalStrength ("Global Normal Strength", Range(0.0, 2.0)) = 0.62
         _StylizedLightingSoftness ("Stylized Light Softness", Range(0.0, 1.0)) = 0.45
         _ShadowTint ("Cozy Shadow Tint", Color) = (0.58, 0.57, 0.70, 1)
         _SpecularStrength ("Matte Sun Sheen", Range(0.0, 0.5)) = 0.08
@@ -27,7 +28,7 @@ Shader "Custom/StylizedGroundBlend"
         _DrySoilColor ("Dry Soil Light Color", Color) = (0.56, 0.42, 0.30, 1)
         _DrySoilAccentColor ("Dry Soil Dark Color", Color) = (0.36, 0.25, 0.17, 1)
         _DrySoilScale ("Dry Soil World Scale", Range(0.02, 2.0)) = 0.32
-        _DrySoilBumpScale ("Dry Soil Normal Strength", Range(0.0, 2.5)) = 0.34
+        _DrySoilBumpScale ("Dry Soil Normal Strength", Range(0.0, 2.5)) = 1.00
         _DrySoilRoughness ("Dry Soil Roughness", Range(0.05, 1.0)) = 0.94
 
         [Header(Layer 0B Moss and First Sprouts)]
@@ -37,14 +38,14 @@ Shader "Custom/StylizedGroundBlend"
         _MossColor ("Moss Dark Color (Damp Olive)", Color) = (0.28, 0.37, 0.16, 1)
         _MossAccentColor ("Moss Light Color (Sprout)", Color) = (0.45, 0.54, 0.24, 1)
         _MossScale ("Moss World Scale", Range(0.02, 2.0)) = 0.34
-        _MossBumpScale ("Moss Normal Strength", Range(0.0, 2.5)) = 0.32
+        _MossBumpScale ("Moss Normal Strength", Range(0.0, 2.5)) = 1.00
         _MossRoughness ("Moss Roughness", Range(0.05, 1.0)) = 0.86
 
         [Header(Layer 1 Base Grass)]
         _Layer1Tex ("Layer 1 Texture (Grass)", 2D) = "white" {}
         [Normal] _Layer1BumpMap ("Layer 1 Normal (Grass)", 2D) = "bump" {}
         _Layer1RoughMap ("Layer 1 Roughness (Grass)", 2D) = "white" {}
-        _Layer1BumpScale ("Layer 1 Normal Strength", Range(0.0, 2.5)) = 0.30
+        _Layer1BumpScale ("Layer 1 Normal Strength", Range(0.0, 2.5)) = 1.00
         _Layer1Color ("Layer 1 Light Color (Grass)", Color) = (0.43, 0.68, 0.25, 1)
         _Layer1DarkColor ("Layer 1 Dark Color (Grass)", Color) = (0.24, 0.49, 0.17, 1)
         _Layer1Scale ("Layer 1 World Scale", Range(0.02, 2.0)) = 0.30
@@ -54,7 +55,7 @@ Shader "Custom/StylizedGroundBlend"
         _Layer2Tex ("Layer 2 Texture (Dirt)", 2D) = "white" {}
         [Normal] _Layer2BumpMap ("Layer 2 Normal (Dirt)", 2D) = "bump" {}
         _Layer2RoughMap ("Layer 2 Roughness (Dirt)", 2D) = "white" {}
-        _Layer2BumpScale ("Layer 2 Normal Strength", Range(0.0, 2.5)) = 0.36
+        _Layer2BumpScale ("Layer 2 Normal Strength", Range(0.0, 2.5)) = 1.00
         _Layer2Color ("Layer 2 Light Color (Dirt)", Color) = (0.80, 0.69, 0.52, 1)
         _Layer2DarkColor ("Layer 2 Dark Color (Dirt)", Color) = (0.56, 0.47, 0.35, 1)
         _Layer2Scale ("Layer 2 World Scale", Range(0.02, 2.0)) = 0.36
@@ -64,20 +65,20 @@ Shader "Custom/StylizedGroundBlend"
         _Layer3Tex ("Layer 3 Texture (Stone)", 2D) = "white" {}
         [Normal] _Layer3BumpMap ("Layer 3 Normal (Stone)", 2D) = "bump" {}
         _Layer3RoughMap ("Layer 3 Roughness (Stone)", 2D) = "white" {}
-        _Layer3BumpScale ("Layer 3 Normal Strength", Range(0.0, 2.5)) = 0.42
+        _Layer3BumpScale ("Layer 3 Normal Strength", Range(0.0, 2.5)) = 1.10
         _Layer3Color ("Layer 3 Light Color (Stone)", Color) = (0.68, 0.65, 0.58, 1)
         _Layer3DarkColor ("Layer 3 Dark Color (Stone)", Color) = (0.42, 0.40, 0.38, 1)
-        _Layer3Scale ("Layer 3 World Scale", Range(0.02, 2.0)) = 0.28
+        _Layer3Scale ("Layer 3 World Scale", Range(0.02, 2.0)) = 0.38
         _Layer3Roughness ("Layer 3 Roughness (Stone)", Range(0.05, 1.0)) = 0.78
 
         [Header(Layer 4 B Beach Sand)]
         _Layer4Tex ("Layer 4 Texture (Sand)", 2D) = "white" {}
         [Normal] _Layer4BumpMap ("Layer 4 Normal (Sand)", 2D) = "bump" {}
         _Layer4RoughMap ("Layer 4 Roughness (Sand)", 2D) = "white" {}
-        _Layer4BumpScale ("Layer 4 Normal Strength", Range(0.0, 2.5)) = 0.28
+        _Layer4BumpScale ("Layer 4 Normal Strength", Range(0.0, 2.5)) = 0.95
         _Layer4Color ("Layer 4 Light Color (Sand)", Color) = (0.91, 0.82, 0.64, 1)
         _Layer4DarkColor ("Layer 4 Dark Color (Sand)", Color) = (0.68, 0.59, 0.44, 1)
-        _Layer4Scale ("Layer 4 World Scale", Range(0.02, 2.0)) = 0.32
+        _Layer4Scale ("Layer 4 World Scale", Range(0.02, 2.0)) = 0.34
         _Layer4Roughness ("Layer 4 Roughness (Sand)", Range(0.05, 1.0)) = 0.86
 
         [Header(Dual Scale Anti Tiling)]
@@ -85,9 +86,11 @@ Shader "Custom/StylizedGroundBlend"
         _DualScaleBlend ("Dual Scale Blend", Range(0.0, 1.0)) = 0.44
 
         [Header(Height Blend Crevice AO and Macro Variation)]
+        _MaskEdgeWarpStrength ("Mask UV Domain Warp Strength", Range(0.0, 0.08)) = 0.022
+        _MaskEdgeWarpScale ("Mask UV Domain Warp Scale", Range(0.05, 2.0)) = 0.38
         _EdgeNoiseScale ("Edge Noise Scale", Range(0.10, 4.0)) = 0.80
         _EdgeNoiseStrength ("Edge Noise Strength", Range(0.0, 1.0)) = 0.48
-        _HeightBlendContrast ("Height Blend Contrast", Range(0.0, 1.0)) = 0.72
+        _HeightBlendContrast ("Height Blend Contrast", Range(0.0, 1.0)) = 0.26
         _EdgeAOStrength ("Transition Edge Crevice AO", Range(0.0, 0.75)) = 0.34
         _CreviceAOStrength ("Micro Crevice AO", Range(0.0, 0.75)) = 0.36
         _MacroScale ("Macro Patch Scale (18-24m)", Range(0.015, 0.15)) = 0.052
@@ -127,6 +130,7 @@ Shader "Custom/StylizedGroundBlend"
             float  _ToonDetailPosterize;
             float  _ToonPosterizeSteps;
             float  _PaletteRemapStrength;
+            float  _NormalStrength;
             float  _StylizedLightingSoftness;
             float4 _ShadowTint;
             float  _SpecularStrength;
@@ -170,6 +174,8 @@ Shader "Custom/StylizedGroundBlend"
             float  _FarTileRatio;
             float  _DualScaleBlend;
 
+            float  _MaskEdgeWarpStrength;
+            float  _MaskEdgeWarpScale;
             float  _EdgeNoiseScale;
             float  _EdgeNoiseStrength;
             float  _HeightBlendContrast;
@@ -354,8 +360,9 @@ Shader "Custom/StylizedGroundBlend"
             {
                 float2 uvNear = posXZ * scale;
                 float2 uvFar = RotateUV(posXZ * (scale * _FarTileRatio), 0.80, 0.60) + rotOffset;
-                float3 nNear = UnpackNormalScale(SAMPLE_TEXTURE2D_BIAS(tex, samp, uvNear, _TextureStylizeBlur * 0.85), bumpScale);
-                float3 nFar = UnpackNormalScale(SAMPLE_TEXTURE2D_BIAS(tex, samp, uvFar, _TextureStylizeBlur * 0.85), bumpScale * 0.70);
+                float effBump = bumpScale * _NormalStrength;
+                float3 nNear = UnpackNormalScale(SAMPLE_TEXTURE2D_BIAS(tex, samp, uvNear, _TextureStylizeBlur * 0.75), effBump);
+                float3 nFar = UnpackNormalScale(SAMPLE_TEXTURE2D_BIAS(tex, samp, uvFar, _TextureStylizeBlur * 0.75), effBump * 0.70);
                 float blendAmt = saturate(_DualScaleBlend * lerp(0.55, 1.0, macroMask));
                 return normalize(lerp(nNear, nFar, blendAmt));
             }
@@ -375,11 +382,17 @@ Shader "Custom/StylizedGroundBlend"
             {
                 float isUnassignedWhite = step(0.996, min(rawTex.r, min(rawTex.g, rawTex.b)));
                 float luma = dot(rawTex, float3(0.299, 0.587, 0.114));
-                float normTone = lerp(saturate((luma - 0.12) / 0.74), 0.58, isUnassignedWhite);
+                float normTone = lerp(saturate((luma - 0.08) / 0.80), 0.58, isUnassignedWhite);
                 float toonTone = SoftPosterize(normTone, _ToonDetailPosterize, _ToonPosterizeSteps);
                 float3 paletteCol = lerp(darkCol, lightCol, toonTone);
-                float3 photoTinted = rawTex * lerp(darkCol, lightCol, 0.78);
-                return lerp(photoTinted, paletteCol, _PaletteRemapStrength);
+
+                float toneRatio = (luma > 0.001) ? lerp(1.0, saturate(toonTone * 0.80 + 0.08) / luma, _ToonDetailPosterize * 0.65) : 1.0;
+                float3 midPalette = lerp(darkCol, lightCol, 0.65);
+                float midLuma = max(dot(midPalette, float3(0.299, 0.587, 0.114)), 0.05);
+                float3 normalizedWarmTint = clamp(midPalette / midLuma, 0.72, 1.35);
+                float3 photoNatural = lerp(rawTex * toneRatio * lerp(float3(1.0, 1.0, 1.0), normalizedWarmTint, 0.25), paletteCol, isUnassignedWhite);
+
+                return lerp(photoNatural, paletteCol, _PaletteRemapStrength);
             }
 
             float LayerMicroHeight(float2 p, float wDry, float wMoss, float wGrass, float wDirt, float wStone, float wSand)
@@ -449,9 +462,15 @@ Shader "Custom/StylizedGroundBlend"
                 float3 posWS = input.positionWS;
                 float3 geomNormalWS = normalize(input.normalWS);
 
-                // 1. World-space Splatmap UV (R=Dirt, G=Stone, B=Sand, Base=Grass)
+                // 1. World-space Splatmap UV (R=Dirt, G=Stone, B=Sand, Base=Grass) with multi-scale FBM Domain Warp
                 float2 safeSize = max(_MapSizeXZ.xy, float2(0.001, 0.001));
-                float2 splatUV = saturate((posWS.xz - _MapOriginXZ.xy) / safeSize);
+                float2 rawSplatUV = saturate((posWS.xz - _MapOriginXZ.xy) / safeSize);
+                float2 warpNoise = float2(
+                    SoftFbm2D(posWS.xz * _MaskEdgeWarpScale + float2(3.7, 11.2)) - 0.5,
+                    SoftFbm2D(posWS.xz * _MaskEdgeWarpScale + float2(29.4, 5.8)) - 0.5
+                ) * 2.0;
+                float uvEdgeFade = smoothstep(0.0, 0.04, min(min(rawSplatUV.x, 1.0 - rawSplatUV.x), min(rawSplatUV.y, 1.0 - rawSplatUV.y)));
+                float2 splatUV = saturate(rawSplatUV + warpNoise * (_MaskEdgeWarpStrength * uvEdgeFade));
 
                 float3 splatRGB = SAMPLE_TEXTURE2D(_SplatMap, sampler_SplatMap, splatUV).rgb;
                 float sumRGB = splatRGB.r + splatRGB.g + splatRGB.b;
@@ -533,7 +552,7 @@ Shader "Custom/StylizedGroundBlend"
 
                 if (_HeightBlendContrast > 0.001)
                 {
-                    float depth = lerp(0.42, 0.09, _HeightBlendContrast);
+                    float depth = lerp(0.50, 0.16, _HeightBlendContrast);
                     float hwDry   = (wDry   > 0.001) ? (wDry   + hDry   * 0.26) : -1.0;
                     float hwMoss  = (wMoss  > 0.001) ? (wMoss  + hMoss  * 0.27) : -1.0;
                     float hwGrass = (wGrass > 0.001) ? (wGrass + hGrass * 0.26) : -1.0;

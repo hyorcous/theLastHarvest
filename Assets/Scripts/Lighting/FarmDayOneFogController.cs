@@ -8,6 +8,7 @@ using UnityEngine.SceneManagement;
 /// 2. güne (veya seçilen aşamaya) geçildiğinde yumuşakça kalkıp kontrolü WorldProgressionManager'a bırakır.
 /// </summary>
 [ExecuteAlways]
+[DefaultExecutionOrder(40)]
 public class FarmDayOneFogController : MonoBehaviour
 {
     public enum FogClearMode
@@ -40,9 +41,9 @@ public class FarmDayOneFogController : MonoBehaviour
     [Range(0.005f, 0.12f)] public float fallbackExpDensity = 0.055f;
 
     [Header("Gündüz / Gün Batımı / Gece Sis Renkleri")]
-    public Color dayFogColor = new Color(0.76f, 0.79f, 0.81f, 1f);
-    public Color sunsetFogColor = new Color(0.72f, 0.65f, 0.67f, 1f);
-    public Color nightFogColor = new Color(0.10f, 0.13f, 0.22f, 1f);
+    public Color dayFogColor = new Color(0.83f, 0.82f, 0.79f, 1f);
+    public Color sunsetFogColor = new Color(0.86f, 0.76f, 0.68f, 1f);
+    public Color nightFogColor = new Color(0.11f, 0.13f, 0.23f, 1f);
 
     [Header("Çiftlik Çevresi Sis Halkası (FarmPerimeterFogRing)")]
     public Transform perimeterFogRing;
@@ -353,6 +354,9 @@ public class FarmDayOneFogController : MonoBehaviour
 
         UpdatePerimeterRingVisuals(blend, finalColor, dayFactor);
         UpdateBarrierState(blend > 0.25f);
+
+        CozySkyboxController.SyncActiveSkyboxHorizonFog();
+        SkyboxController.SyncActiveSkyboxHorizonFog();
     }
 
     void HandBackToWorldProgression()
@@ -374,6 +378,9 @@ public class FarmDayOneFogController : MonoBehaviour
             RenderSettings.fogColor = profile.fogColor;
             RenderSettings.fogDensity = Mathf.Max(0f, profile.fogDensity);
         }
+
+        CozySkyboxController.SyncActiveSkyboxHorizonFog();
+        SkyboxController.SyncActiveSkyboxHorizonFog();
     }
 
     Color EvaluateTimeOfDayFogColor(out float dayFactor)

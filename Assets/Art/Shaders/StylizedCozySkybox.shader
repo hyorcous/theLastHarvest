@@ -42,6 +42,12 @@ Shader "Custom/StylizedCozySkybox"
         _DayFactor ("Day Factor", Range(0.0, 1.0)) = 1.0
         _SunsetFactor ("Sunset Factor", Range(0.0, 1.0)) = 0.0
         _StarVisibility ("Star Visibility", Range(0.0, 1.0)) = 0.0
+
+        [Header(Horizon Fog Seam Blending)]
+        _HorizonFogColor ("Horizon Fog Color", Color) = (0.76, 0.78, 0.80, 1)
+        _HorizonFogHeight ("Horizon Fog Height", Range(0.02, 0.35)) = 0.18
+        _HorizonFogStrength ("Horizon Fog Strength", Range(0.0, 1.0)) = 1.0
+        _BelowHorizonFog ("Below Horizon Fog Match", Range(0.0, 1.0)) = 1.0
     }
 
     SubShader
@@ -104,6 +110,11 @@ Shader "Custom/StylizedCozySkybox"
                 float _DayFactor;
                 float _SunsetFactor;
                 float _StarVisibility;
+
+                float4 _HorizonFogColor;
+                float _HorizonFogHeight;
+                float _HorizonFogStrength;
+                float _BelowHorizonFog;
             CBUFFER_END
 
             struct Attributes
@@ -322,6 +333,16 @@ Shader "Custom/StylizedCozySkybox"
                 {
                     float luma = dot(col, float3(0.2126, 0.7152, 0.0722));
                     col = lerp(col, luma.xxx, saturate(_SkyDesaturation));
+                }
+
+                // Seamless horizon fog band (applied LAST so clouds, sunset wash, and desaturation never break parity with unity_FogColor)
+                if (_HorizonFogStrength > 0.001)
+                {
+                    float upperT = smoothstep(0.0, max(_HorizonFogHeight, 0.02), saturate(up));
+                    float upperFogMask = (1.0 - upperT) * (1.0 - upperT);
+                    float belowFogMask = lerp(1.0, saturate(_BelowHorizonFog), smoothstep(0.0, -0.03, up));
+                    float horizonFogMask = (up >= 0.0 ? upperFogMask : belowFogMask) * saturate(_HorizonFogStrength);
+                    col = lerp(col, _HorizonFogColor.rgb, horizonFogMask);
                 }
 
                 return half4(col, 1.0);

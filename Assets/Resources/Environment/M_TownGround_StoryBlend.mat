@@ -89,10 +89,10 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _CrackStrength: 0.1
-    - _CreviceAOStrength: 0.38
+    - _CrackStrength: 0.06
+    - _CreviceAOStrength: 0.32
     - _DiffuseWrap: 0.55
-    - _DrySoilBumpScale: 0.34
+    - _DrySoilBumpScale: 1
     - _DrySoilRoughness: 0.94
     - _DrySoilScale: 0.32
     - _DrySoilSmoothness: 0.12
@@ -102,38 +102,43 @@ Material:
     - _EdgeNoiseStrength: 0.48
     - _FarTileRatio: 0.27
     - _GrassSmoothness: 0.18
-    - _GravelStrength: 0.12
+    - _GravelStrength: 0.08
     - _GrowthEdgeSoftness: 0.13
-    - _HeightBlendContrast: 0.72
-    - _LushGrassBumpScale: 0.3
+    - _HeightBlendContrast: 0.26
+    - _LushGrassBumpScale: 1
     - _LushGrassRoughness: 0.88
     - _LushGrassScale: 0.3
     - _LushProgress: 0
     - _MacroScale: 0.052
     - _MacroVariationStrength: 0.34
-    - _MossBumpScale: 0.32
+    - _MaskEdgeWarpScale: 0.38
+    - _MaskEdgeWarpStrength: 0.022
+    - _MossBumpScale: 1
     - _MossLeadAmount: 0.24
     - _MossRoughness: 0.86
     - _MossScale: 0.34
-    - _PaletteRemapStrength: 0.75
-    - _PathBumpScale: 0.36
-    - _PathEdgeAOStrength: 0.34
+    - _NormalStrength: 0.62
+    - _PaletteRemapStrength: 0.25
+    - _PathAsTownStone: 0.88
+    - _PathBumpScale: 1
+    - _PathEdgeAOStrength: 0.28
     - _PathRoughness: 0.9
     - _PathScale: 0.36
     - _PathSmoothness: 0.16
     - _PathWarmthByProgress: 0.12
-    - _ProceduralDetailStrength: 0.14
+    - _ProceduralDetailStrength: 0.1
     - _ProceduralNormalScale: 4.6
-    - _ProceduralNormalStrength: 0.18
+    - _ProceduralNormalStrength: 0.12
     - _SpecularStrength: 0.08
-    - _StoneBumpScale: 0.42
+    - _StoneBumpScale: 1.1
     - _StoneEdgeAmount: 0.32
     - _StoneRoughness: 0.78
-    - _StoneScale: 0.28
+    - _StoneScale: 0.38
     - _StylizedLightingSoftness: 0.45
-    - _TextureStylizeBlur: 1.2
-    - _ToonDetailPosterize: 0.35
+    - _TextureStylizeBlur: 0.45
+    - _ToonDetailPosterize: 0.15
     - _ToonPosterizeSteps: 4.5
+    - _TownStoneMaxBlend: 0.88
     m_Colors:
     - _BoundsMinXZ: {r: 21, g: -38.5, b: 0, a: 0}
     - _BoundsSizeXZ: {r: 70.5, g: 57.5, b: 0, a: 0}
@@ -152,5 +157,6 @@ Material:
     - _SpecularColor: {r: 1, g: 0.96, b: 0.88, a: 1}
     - _StoneColor: {r: 0.64, g: 0.61, b: 0.55, a: 1}
     - _StoneDarkColor: {r: 0.39, g: 0.37, b: 0.35, a: 1}
+    - _TownStoneTransitionX: {r: 19.2, g: 26.2, b: 2, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

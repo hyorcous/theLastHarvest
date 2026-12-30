@@ -388,6 +388,9 @@ public class WorldProgressionManager : MonoBehaviour
         RenderSettings.fogDensity = Mathf.Max(0f, profile.fogDensity);
         RenderSettings.ambientLight = profile.ambientSkyColor;
         RenderSettings.ambientSkyColor = profile.ambientSkyColor;
+
+        CozySkyboxController.SyncActiveSkyboxHorizonFog();
+        SkyboxController.SyncActiveSkyboxHorizonFog();
     }
 
     void ApplyFallbackDirectionalLight(DayAtmosphereProfile profile)

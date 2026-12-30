@@ -25,22 +25,37 @@ public class PlayerToolVisuals : MonoBehaviour
     public bool holsterScytheOnBackWhenUnequipped = true;
 
     [Header("Sağ El Tutuş Offsetleri (Play Mode'da Anlık Güncellenir)")]
-    public ToolTransformOffset hoeHandOffset = new ToolTransformOffset();
-    public ToolTransformOffset seedHandOffset = new ToolTransformOffset();
-    public ToolTransformOffset wateringCanHandOffset = new ToolTransformOffset();
+    public ToolTransformOffset hoeHandOffset = new ToolTransformOffset
+    {
+        position = new Vector3(-0.1147f, 0.1301f, 0.0020f),
+        rotation = new Vector3(302.5f, 321.4f, 142.0f),
+        scale = new Vector3(0.55f, 0.55f, 0.55f)
+    };
+    public ToolTransformOffset seedHandOffset = new ToolTransformOffset
+    {
+        position = new Vector3(0.0887f, 0.1723f, 0.0305f),
+        rotation = new Vector3(4.0f, 235.0f, 180.0f),
+        scale = new Vector3(0.31f, 0.31f, 0.31f)
+    };
+    public ToolTransformOffset wateringCanHandOffset = new ToolTransformOffset
+    {
+        position = new Vector3(0.0807f, 0.3530f, 0.0145f),
+        rotation = new Vector3(348.5f, 296.0f, 162.4f),
+        scale = new Vector3(0.55f, 0.55f, 0.55f)
+    };
     public ToolTransformOffset scytheHandOffset = new ToolTransformOffset
     {
-        position = new Vector3(0.02f, 0.04f, 0.02f),
-        rotation = new Vector3(0f, 0f, 0f),
-        scale = Vector3.one
+        position = new Vector3(-0.1309f, 0.0549f, -0.0053f),
+        rotation = new Vector3(337.2f, 199.8f, 214.8f),
+        scale = new Vector3(1.35f, 1.35f, 1.35f)
     };
 
     [Header("Tırpan Sırt Offseti (Play Mode'da Anlık Güncellenir)")]
     public ToolTransformOffset scytheBackOffset = new ToolTransformOffset
     {
-        position = new Vector3(0f, 0.05f, -0.18f),
-        rotation = new Vector3(0f, 180f, 32f),
-        scale = Vector3.one
+        position = new Vector3(0.032f, 0.030f, -0.130f),
+        rotation = new Vector3(2.8f, 180.0f, 26.0f),
+        scale = new Vector3(1.35f, 1.35f, 1.35f)
     };
 
     [Header("Opsiyonel Ayarlar")]

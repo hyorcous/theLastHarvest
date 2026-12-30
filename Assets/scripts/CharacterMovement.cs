@@ -288,11 +288,51 @@ public class CharacterMovement : MonoBehaviour
             delta = remaining - Vector3.Dot(remaining, normal) * normal;
         }
 
+        ResolveHorizontalOverlaps(ref pos, center - transform.position, bottomSphereY, topSphereY, radius);
         transform.position = pos;
     }
 
     readonly RaycastHit[] castHits = new RaycastHit[16];
+    readonly Collider[] overlapCols = new Collider[16];
     private float walkableMaxY;
+
+    void ResolveHorizontalOverlaps(ref Vector3 pos, Vector3 centerOffset, float bottomSphereY, float topSphereY, float radius)
+    {
+        if (bodyCapsule == null || !bodyCapsule.enabled) return;
+
+        Vector3 p1 = new Vector3(pos.x + centerOffset.x, bottomSphereY, pos.z + centerOffset.z);
+        Vector3 p2 = new Vector3(pos.x + centerOffset.x, topSphereY, pos.z + centerOffset.z);
+        int count = Physics.OverlapCapsuleNonAlloc(p1, p2, radius, overlapCols, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+        if (count <= 0) return;
+
+        Vector3 totalPush = Vector3.zero;
+        for (int i = 0; i < count; i++)
+        {
+            Collider col = overlapCols[i];
+            if (col == null || col == bodyCapsule || col.transform.IsChildOf(transform)) continue;
+
+            string n = col.name;
+            if (n == "Ground" || n == "Cube" || n == "bridge" || n == "Cube (6)" || n == "Cylinder (3)")
+                continue;
+
+            if (Physics.ComputePenetration(
+                bodyCapsule, pos + (bodyCapsule.transform.position - transform.position), bodyCapsule.transform.rotation,
+                col, col.transform.position, col.transform.rotation,
+                out Vector3 dir, out float dist))
+            {
+                if (dir.y > 0.5f || dist <= 0.001f) continue;
+                dir.y = 0f;
+                if (dir.sqrMagnitude < 1e-6f) continue;
+                totalPush += dir.normalized * dist;
+            }
+        }
+
+        if (totalPush.sqrMagnitude > 1e-6f)
+        {
+            totalPush = Vector3.ClampMagnitude(totalPush, 0.25f);
+            pos += totalPush;
+        }
+    }
 
     bool TryFindBlockingHit(Vector3 p1, Vector3 p2, float radius, Vector3 dir, float distance, out RaycastHit best)
     {

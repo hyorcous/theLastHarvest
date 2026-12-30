@@ -54,6 +54,7 @@ public class FarmerAI : MonoBehaviour
     private float waitTimer = 0f;
     private float travelTimer = 0f;
     private float stuckTimer = 0f;
+    private float playerYieldTimer = 0f;
     private float postDialogueTimer = 0f;
     private int currentPatrolIndex = -1;
 
@@ -379,6 +380,40 @@ public class FarmerAI : MonoBehaviour
             waitTimer = Random.Range(Mathf.Max(0.5f, minWaitTime), Mathf.Max(minWaitTime, maxWaitTime));
             UpdateAnimator(0f, false, false);
             return;
+        }
+
+        // Oyuncu tam önümüzde duruyorsa içinden geçmemek için nazikçe bekle, uzun sürerse yeni hedef seç
+        EnsurePlayerReference();
+        if (playerTransform != null)
+        {
+            Vector3 toPlayer = playerTransform.position - transform.position;
+            toPlayer.y = 0f;
+            float distToPlayer = toPlayer.magnitude;
+            Vector3 moveDir = agent.desiredVelocity;
+            moveDir.y = 0f;
+            if (moveDir.sqrMagnitude < 0.001f) moveDir = agent.velocity;
+            moveDir.y = 0f;
+            bool playerAhead = moveDir.sqrMagnitude > 0.001f && Vector3.Dot(toPlayer.normalized, moveDir.normalized) > 0.25f;
+
+            if (distToPlayer < 0.95f && playerAhead)
+            {
+                agent.isStopped = true;
+                UpdateAnimator(0f, false, false);
+                playerYieldTimer += Time.deltaTime;
+                if (playerYieldTimer >= 1.5f)
+                {
+                    playerYieldTimer = 0f;
+                    StopAgentCleanly();
+                    currentState = FarmerState.IdleWaiting;
+                    waitTimer = 0.6f;
+                }
+                return;
+            }
+            else
+            {
+                playerYieldTimer = 0f;
+                if (agent.isStopped) agent.isStopped = false;
+            }
         }
 
         agent.speed = EffectiveWalkSpeed();
