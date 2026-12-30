@@ -62,6 +62,7 @@ public class SleepDreamManager : MonoBehaviour
     private int currentLineIndex = 0;
     private bool showingText = false;
     private Coroutine activeSleepCoroutine;
+    private bool suppressNextSceneLoadReset = false;
 
     private static readonly Color NightPaperColor = new Color(0.80f, 0.77f, 0.74f, 1f);
     private CanvasGroup dreamScreen;
@@ -128,6 +129,12 @@ public class SleepDreamManager : MonoBehaviour
 
     void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
+        if (suppressNextSceneLoadReset)
+        {
+            suppressNextSceneLoadReset = false;
+            return;
+        }
+
         // Sahne geçişi sırasında yarım kalmış uyku sekansı varsa tüm kilitleri temizle
         if (isSleeping || fadeAlpha > 0f || showingText)
         {
@@ -137,6 +144,7 @@ public class SleepDreamManager : MonoBehaviour
 
     public void ForceResetSleepState()
     {
+        suppressNextSceneLoadReset = false;
         if (activeSleepCoroutine != null)
         {
             StopCoroutine(activeSleepCoroutine);
@@ -236,7 +244,7 @@ public class SleepDreamManager : MonoBehaviour
         }
     }
 
-    public void StartSleepSequence(int completedDay, Action onMidnightReached, Action onWakeUp = null)
+    public void StartSleepSequence(int completedDay, Action onMidnightReached, Action onWakeUp = null, string wakeSceneName = null)
     {
         if (isSleeping || EndingManager.isEndingActive) return;
 
@@ -249,10 +257,10 @@ public class SleepDreamManager : MonoBehaviour
             return;
         }
 
-        activeSleepCoroutine = StartCoroutine(SleepRoutine(completedDay, onMidnightReached, onWakeUp));
+        activeSleepCoroutine = StartCoroutine(SleepRoutine(completedDay, onMidnightReached, onWakeUp, wakeSceneName));
     }
 
-    IEnumerator SleepRoutine(int completedDay, Action onMidnightReached, Action onWakeUp)
+    IEnumerator SleepRoutine(int completedDay, Action onMidnightReached, Action onWakeUp, string wakeSceneName)
     {
         isSleeping = true;
         NPCDialogue.isDialogueActive = true; // Hareketi ve zamanı durdur
@@ -269,6 +277,27 @@ public class SleepDreamManager : MonoBehaviour
                 yield return null;
             }
             fadeAlpha = 1f;
+
+            // 1b. Farklı bir sahnede uyanılması gerekiyorsa ekran siyahken o sahneyi yükle
+            if (!string.IsNullOrEmpty(wakeSceneName) && SceneManager.GetActiveScene().name != wakeSceneName)
+            {
+                if (Application.CanStreamedLevelBeLoaded(wakeSceneName))
+                {
+                    suppressNextSceneLoadReset = true;
+                    AsyncOperation loadOp = SceneManager.LoadSceneAsync(wakeSceneName);
+                    if (loadOp != null)
+                    {
+                        while (!loadOp.isDone)
+                            yield return null;
+                    }
+                    suppressNextSceneLoadReset = false;
+                    yield return null; // Start() yerleşimleri için 1 kare bekle
+                }
+                else
+                {
+                    Debug.LogError($"[SleepDreamManager] '{wakeSceneName}' sahnesi Build Settings'te bulunamadı.");
+                }
+            }
 
             // 2. O geceye ait hikâye rüyasını görev koşuluna göre seç ve görüldü bayrağını
             //    NextDay() içindeki otomatik kayıttan hemen önce işaretle

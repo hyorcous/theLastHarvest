@@ -30,6 +30,11 @@ public class NightLightNode : MonoBehaviour
     [Tooltip("Negatifse dünya pozisyonundan otomatik benzersiz faz üretilir.")]
     public float phaseOffset = -1f;
 
+    [Header("Özel Kesin Kapalı Saat Aralığı (Opsiyonel)")]
+    public bool enforceCustomDayOffWindow = false;
+    [Range(0f, 12f)] public float customDayOffStartHour = 5.5f;
+    [Range(12f, 24f)] public float customDayOffEndHour = 17.5f;
+
     private MaterialPropertyBlock propBlock;
     private float resolvedPhase;
     private bool phaseInitialized = false;
@@ -132,6 +137,18 @@ public class NightLightNode : MonoBehaviour
 
         bool unlocked = !useStoryDayProgression || activeDay >= minDay;
         float effective = unlocked ? Mathf.Clamp01(nightFactor) : 0f;
+
+        if (enforceCustomDayOffWindow && effective > 0f)
+        {
+            float checkHour = -1f;
+            if (!Application.isPlaying && IslandNightLightingController.Instance != null && IslandNightLightingController.Instance.editorPreviewHour >= 0f)
+                checkHour = IslandNightLightingController.Instance.editorPreviewHour;
+            else if (GameManager.Instance != null)
+                checkHour = Mathf.Repeat(GameManager.Instance.timeOfDay, 1f) * 24f;
+
+            if (checkHour >= 0f && checkHour >= customDayOffStartHour && checkHour < customDayOffEndHour)
+                effective = 0f;
+        }
 
         float flick = 1f;
         if (effective > 0.01f && flickerAmount > 0.0001f && Application.isPlaying)

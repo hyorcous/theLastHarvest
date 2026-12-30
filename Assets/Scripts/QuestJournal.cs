@@ -288,6 +288,25 @@ public static class QuestJournal
             });
         }
 
+        // İsteğe bağlı akşam kasaba keşfi (uyku kilidini ve zorunlu görevleri etkilemez)
+        if (NightTownGuideController.IsGuideActive)
+        {
+            list.Add(new SideQuest
+            {
+                id = "evening_town_walk",
+                day = gm.currentDay,
+                title = NightTownGuideController.OptionalObjectiveText,
+                shortTitle = NightTownGuideController.OptionalObjectiveText,
+                description = "Akşam fenerleri yandı. Köprüden geçip akşam ışığında kasabayı gezebilirsin.",
+                reward = "İsteğe bağlı",
+                lockedHint = "",
+                progress = 0,
+                target = 1,
+                unlocked = true,
+                done = false
+            });
+        }
+
         // Önce yapılabilecekler (en yeni günün görevi üstte), sonra bitenler, en sonda kilitliler
         list = list.OrderBy(q => q.done ? 1 : q.unlocked ? 0 : 2).ThenBy(q => q.unlocked && !q.done ? -q.day : q.day).ToList();
 

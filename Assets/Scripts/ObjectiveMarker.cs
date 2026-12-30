@@ -146,6 +146,12 @@ public class ObjectiveMarker : MonoBehaviour
         switch (objective)
         {
             case ObjectiveTarget.None:
+                if (NightTownGuideController.IsGuideActive && NightTownGuideController.ActiveGuideTarget != null)
+                {
+                    target = NightTownGuideController.ActiveGuideTarget;
+                    nearDistance = 8f;
+                    hasTarget = true;
+                }
                 return;
             case ObjectiveTarget.Field:
                 if (FindField()) return;

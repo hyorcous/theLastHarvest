@@ -1930,8 +1930,13 @@ public class CozyHUDManager : MonoBehaviour
         foreach (QuestJournal.SideQuest q in QuestJournal.GetSideQuests())
         {
             if (!q.unlocked || q.done) continue;
+            if (q.id == "evening_town_walk") continue; // Aşağıda her zaman görünür şekilde eklenir
             if (++sideCount > 3) break; // hepsi günlükte [J]
             sideLines += $"\n<size=18><color=#E6DDCBF2>    ·  {q.shortTitle}  {q.progress}/{q.target}</color></size>";
+        }
+        if (NightTownGuideController.IsGuideActive)
+        {
+            sideLines += $"\n<size=18><color=#FFD888F2>    ·  {NightTownGuideController.OptionalObjectiveText}</color></size>";
         }
         string hint = sideLines.Length > 0 ? "   [H]  ·  Günlük [J]" : "   [H]";
         objectiveText.text = $"•  {singleLine}{hint}{sideLines}";

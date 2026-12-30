@@ -79,6 +79,12 @@ public class IslandNightLightingController : MonoBehaviour
     [Min(0.1f)] public float smokeDayEveningRate = 3.0f;
     [Min(0.1f)] public float smokeLateNightRate = 1.6f;
 
+    [Header("Akşam Fener Güveleri & Ateşböcekleri VFX")]
+    public List<ParticleSystem> lanternMothSystems = new List<ParticleSystem>();
+    public List<ParticleSystem> fireflySystems = new List<ParticleSystem>();
+    [Range(0f, 12f)] public float nightVfxOffHour = 5.5f;   // 05:30 kapalı
+    [Range(12f, 24f)] public float nightVfxOnHour = 17.5f; // 17:30 açık
+
     [Header("Durum (Salt Okunur)")]
     [SerializeField] private float currentNightFactor = 0f;
     [SerializeField] private int currentActiveDay = 1;
@@ -487,6 +493,58 @@ public class IslandNightLightingController : MonoBehaviour
 
         ApplyHouseWindows(activeHour, dt, snapImmediate);
         ApplyChimneySmokeRate(activeHour);
+        ApplyNightVFX(activeHour, currentActiveDay);
+    }
+
+    void ApplyNightVFX(float hour, int activeDay)
+    {
+        float h = Mathf.Repeat(hour, 24f);
+        bool isNightWindow = (h >= nightVfxOnHour || h < nightVfxOffHour);
+
+        if (lanternMothSystems != null)
+        {
+            for (int i = 0; i < lanternMothSystems.Count; i++)
+            {
+                ParticleSystem ps = lanternMothSystems[i];
+                if (ps == null) continue;
+                var em = ps.emission;
+                em.enabled = isNightWindow;
+                if (isNightWindow)
+                {
+                    if (!ps.isPlaying) ps.Play();
+                }
+                else
+                {
+                    if (ps.particleCount > 0) ps.Clear();
+                    if (ps.isPlaying) ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                }
+            }
+        }
+
+        // Ateşböcekleri: Gün 1'de KESİNLİKLE kapalı; yalnızca Gün 2 (sinematik sonrası) ve Gün 3–4 akşamlarında açık
+        bool fireflyDayAllowed = activeDay >= 3 ||
+            (activeDay == 2 && (GameManager.Instance == null || GameManager.Instance.hasSeenFlowerBloomCinematic));
+        bool firefliesOn = isNightWindow && fireflyDayAllowed;
+
+        if (fireflySystems != null)
+        {
+            for (int i = 0; i < fireflySystems.Count; i++)
+            {
+                ParticleSystem ps = fireflySystems[i];
+                if (ps == null) continue;
+                var em = ps.emission;
+                em.enabled = firefliesOn;
+                if (firefliesOn)
+                {
+                    if (!ps.isPlaying) ps.Play();
+                }
+                else
+                {
+                    if (ps.particleCount > 0) ps.Clear();
+                    if (ps.isPlaying) ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                }
+            }
+        }
     }
 
     void ApplyChimneySmokeRate(float hour)

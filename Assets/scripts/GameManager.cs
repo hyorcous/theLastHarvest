@@ -99,6 +99,11 @@ public class GameManager : MonoBehaviour
     private readonly Dictionary<CropType, int> seeds = new Dictionary<CropType, int>();
     private readonly Dictionary<CropType, int> harvested = new Dictionary<CropType, int>();
     private bool inventoryInitialized = false;
+    private bool isPassingOut = false;
+    private bool pendingSameDayMorningReset = false;
+
+    public const string PlayerHomeSceneName = "PlayerRoomScene";
+    public const string PassOutNoticeText = "Çok geç oldu, bitkin düşüp kendi evine döndün...";
 
     // Sahne geçişlerinde tarla karelerinin durumunu koruyan kalıcı veri tablosu
     private readonly Dictionary<string, SoilTileState> soilTileStates = new Dictionary<string, SoilTileState>();
@@ -452,12 +457,21 @@ public class GameManager : MonoBehaviour
     void OnDestroy()
     {
         SceneManager.sceneLoaded -= OnSceneLoaded;
+        isPassingOut = false;
+        pendingSameDayMorningReset = false;
         if (Instance == this)
             Instance = null;
     }
 
     void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
+        if (pendingSameDayMorningReset && scene.name == PlayerHomeSceneName)
+        {
+            pendingSameDayMorningReset = false;
+            isPassingOut = false;
+            SetHour(6.0f);
+        }
+
         bool sleeping = SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping;
         if (!sleeping && !PauseMenuManager.isPaused)
         {
@@ -514,21 +528,98 @@ public class GameManager : MonoBehaviour
         if (SceneFader.IsFading)
             return false;
 
+        if (isPassingOut || InteriorCurfewController.IsEscorting)
+            return false;
+
         return true;
     }
 
     void TriggerMidnightSleep()
     {
-        if (SleepDreamManager.Instance != null)
+        if (isPassingOut) return;
+        isPassingOut = true;
+
+        if (PlayerToolController.Instance != null)
+            PlayerToolController.Instance.ShowNotification(PassOutNoticeText);
+        else
+            CozyHUDManager.Notify(PassOutNoticeText);
+
+        // Bayılma sonrası daima kendi evinde (varsayılan yatak/doğma noktasında) uyan
+        SceneDoor.lastUsedDoorID = "";
+        string targetScene = Application.CanStreamedLevelBeLoaded(PlayerHomeSceneName)
+            ? PlayerHomeSceneName
+            : SceneManager.GetActiveScene().name;
+
+        bool workDone = IsTodaysWorkDone();
+
+        if (workDone)
         {
-            if (!SleepDreamManager.Instance.IsSleeping)
+            if (SleepDreamManager.Instance != null)
             {
-                SleepDreamManager.Instance.StartSleepSequence(currentDay, NextDay);
+                if (!SleepDreamManager.Instance.IsSleeping)
+                {
+                    SleepDreamManager.Instance.StartSleepSequence(
+                        currentDay,
+                        NextDay,
+                        () => { isPassingOut = false; },
+                        targetScene);
+                }
+                else
+                {
+                    isPassingOut = false;
+                }
+            }
+            else
+            {
+                NextDay();
+                isPassingOut = false;
+                if (SceneManager.GetActiveScene().name != targetScene)
+                    SceneFader.FadeAndLoadScene(targetScene, 0.9f, 0.45f);
             }
         }
         else
         {
-            NextDay();
+            // Görevler bitmediyse günü atlama; aynı gün sabah 06:00'da kendi evinde uyan
+            StartCoroutine(PassOutSameDayRoutine(targetScene));
+        }
+    }
+
+    System.Collections.IEnumerator PassOutSameDayRoutine(string targetScene)
+    {
+        float wait = 0.7f;
+        float elapsed = 0f;
+        while (elapsed < wait)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            yield return null;
+        }
+
+        NPCDialogue.isDialogueActive = false;
+        PauseMenuManager.isPaused = false;
+        PlayerToolController.isInventoryOpen = false;
+        Time.timeScale = 1f;
+        SceneDoor.lastUsedDoorID = "";
+
+        if (SceneManager.GetActiveScene().name != targetScene || Application.CanStreamedLevelBeLoaded(targetScene))
+        {
+            pendingSameDayMorningReset = true;
+            SceneFader.FadeAndLoadScene(targetScene, 0.9f, 0.45f);
+
+            while (SceneFader.IsFading)
+                yield return null;
+
+            // Güvenlik temizliği (OnSceneLoaded zaten temizlediyse zararsız)
+            if (pendingSameDayMorningReset)
+            {
+                pendingSameDayMorningReset = false;
+                SetHour(6.0f);
+            }
+            isPassingOut = false;
+        }
+        else
+        {
+            SetHour(6.0f);
+            isPassingOut = false;
         }
     }
 
@@ -609,6 +700,9 @@ public class GameManager : MonoBehaviour
         OnWaterChanged?.Invoke(currentWater, maxWater);
 
         SceneDoor.lastUsedDoorID = "";
+        isPassingOut = false;
+        pendingSameDayMorningReset = false;
+        NightTownGuideController.ResetProgress();
         NPCDialogue.isDialogueActive = false;
         PauseMenuManager.isPaused = false;
         Time.timeScale = 1f;
@@ -795,6 +889,8 @@ public class GameManager : MonoBehaviour
             : FindAnyObjectByType<IslandNightLightingController>();
         if (nightCtrl != null)
             nightCtrl.ApplyAllNow(snapImmediate: true);
+
+        NightTownGuideController.RefreshActiveInstance(snapImmediate: true);
 
         if (CozyHUDManager.Instance != null)
             CozyHUDManager.Instance.RefreshClockNow();

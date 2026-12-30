@@ -103,6 +103,8 @@ public class DevDebugPanel : MonoBehaviour
             DayNightCycle.Instance.SyncFromGameManager();
 
         WorldProgressionManager.EnsureInstance().ApplyDayAtmosphere(gm.currentDay);
+        NightTownGuideController.ResetProgress();
+        NightTownGuideController.RefreshActiveInstance(snapImmediate: true);
         SetStatus($"Gün {gm.currentDay} uygulandı (Atmosfer + HUD yenilendi).");
     }
 

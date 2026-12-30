@@ -19,6 +19,14 @@ public class SceneDoor : MonoBehaviour
     public bool lockOnDay1 = true;
     public string lockedMessage = "Kapı kilitli. İçeriden zayıf bir öksürük sesi geliyor...";
 
+    [Header("Gece Ziyaret Saati Kilidi")]
+    public bool enforceNightCurfew = false;
+    [Tooltip("22:30 = 22.5")]
+    public float curfewStartHour = 22.5f;
+    [Tooltip("06:00 = 6.0")]
+    public float curfewEndHour = 6.0f;
+    public string nightLockedMessage = "Gece oldu, içeride uyuyorlar. Yarın sabah uğra.";
+
     private Transform playerTransform;
     private bool isPlayerNear = false;
     private bool isShowingPrompt = false;
@@ -186,6 +194,19 @@ public class SceneDoor : MonoBehaviour
                     else
                         CozyHUDManager.Notify(lockedMessage);
                     return;
+                }
+
+                if (enforceNightCurfew && GameManager.Instance != null)
+                {
+                    float currentHour = Mathf.Repeat(GameManager.Instance.timeOfDay, 1f) * 24f;
+                    if (InteriorCurfewController.IsCurfewHour(currentHour, curfewStartHour, curfewEndHour))
+                    {
+                        if (PlayerToolController.Instance != null)
+                            PlayerToolController.Instance.ShowNotification(nightLockedMessage);
+                        else
+                            CozyHUDManager.Notify(nightLockedMessage);
+                        return;
+                    }
                 }
 
                 HidePrompt();
