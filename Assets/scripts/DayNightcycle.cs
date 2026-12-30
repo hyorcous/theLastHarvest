@@ -97,6 +97,15 @@ public class DayNightCycle : MonoBehaviour
 
     void TriggerSleep()
     {
+        if (GameManager.Instance != null && !GameManager.Instance.IsTodaysWorkDone())
+        {
+            string objective = GameManager.Instance.GetCurrentObjective()
+                .Replace("\r\n", " ")
+                .Replace("\n", " ");
+            CozyHUDManager.Notify("Önce bugünün görevini tamamlamalısın: " + objective, 3.6f);
+            return;
+        }
+
         if (SleepDreamManager.Instance != null)
         {
             SleepDreamManager.Instance.StartSleepSequence(currentDay, AdvanceToNextDay);

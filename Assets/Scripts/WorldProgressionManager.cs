@@ -54,6 +54,7 @@ public class WorldProgressionManager : MonoBehaviour
 
     private readonly Dictionary<Volume, VolumeBaseValues> cachedVolumeBases = new Dictionary<Volume, VolumeBaseValues>();
     private int currentAppliedDay = 1;
+    private bool forcePostCinematicAtmosphereBoost = false;
     public int CurrentAppliedDay => currentAppliedDay;
 
 #if UNITY_EDITOR
@@ -163,6 +164,7 @@ public class WorldProgressionManager : MonoBehaviour
     void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
         cachedVolumeBases.Clear();
+        forcePostCinematicAtmosphereBoost = false;
         int day = GameManager.Instance != null ? GameManager.Instance.currentDay : currentAppliedDay;
         ApplyDayAtmosphere(day);
     }
@@ -247,6 +249,41 @@ public class WorldProgressionManager : MonoBehaviour
         return dayProfiles[index];
     }
 
+    public DayAtmosphereProfile BuildEffectiveProfile(int day)
+    {
+        DayAtmosphereProfile baseProfile = GetProfileForDay(day);
+        if (baseProfile == null || !Application.isPlaying) return baseProfile;
+
+        bool postBloomBoost = (day <= 2) &&
+            (forcePostCinematicAtmosphereBoost || (GameManager.Instance != null && GameManager.Instance.hasSeenFlowerBloomCinematic));
+
+        if (!postBloomBoost) return baseProfile;
+
+        DayAtmosphereProfile day3 = GetProfileForDay(3);
+        if (day3 == null) return baseProfile;
+
+        const float blend = 0.72f;
+        return new DayAtmosphereProfile
+        {
+            label = baseProfile.label + " (Çiçek Sonrası)",
+            enableFog = baseProfile.enableFog,
+            fogColor = Color.Lerp(baseProfile.fogColor, day3.fogColor, blend),
+            fogDensity = Mathf.Lerp(baseProfile.fogDensity, day3.fogDensity, blend),
+            ambientSkyColor = Color.Lerp(baseProfile.ambientSkyColor, day3.ambientSkyColor, blend),
+            sunTintColor = Color.Lerp(baseProfile.sunTintColor, day3.sunTintColor, blend),
+            sunIntensityMultiplier = Mathf.Lerp(baseProfile.sunIntensityMultiplier, day3.sunIntensityMultiplier, blend),
+            saturationOffset = Mathf.Lerp(baseProfile.saturationOffset, day3.saturationOffset, blend),
+            temperatureOffset = Mathf.Lerp(baseProfile.temperatureOffset, day3.temperatureOffset, blend)
+        };
+    }
+
+    public void ApplyPostCinematicBloomAtmosphere(bool persistBoostForTest = false)
+    {
+        if (persistBoostForTest) forcePostCinematicAtmosphereBoost = true;
+        int day = GameManager.Instance != null ? GameManager.Instance.currentDay : currentAppliedDay;
+        ApplyDayAtmosphere(day);
+    }
+
     public bool TryGetActiveOutdoorProfile(out DayAtmosphereProfile profile)
     {
         string activeScene = SceneManager.GetActiveScene().name;
@@ -257,18 +294,20 @@ public class WorldProgressionManager : MonoBehaviour
         }
 
         int day = GameManager.Instance != null ? GameManager.Instance.currentDay : currentAppliedDay;
-        profile = GetProfileForDay(day);
+        profile = BuildEffectiveProfile(day);
         return profile != null;
     }
 
     public void ApplyDayAtmosphere(int day)
     {
-        currentAppliedDay = Mathf.Clamp(day, 1, 4);
+        int clamped = Mathf.Clamp(day, 1, 4);
+        if (clamped > 2) forcePostCinematicAtmosphereBoost = false;
+        currentAppliedDay = clamped;
         string activeScene = SceneManager.GetActiveScene().name;
 
         if (IsOutdoorScene(activeScene))
         {
-            DayAtmosphereProfile profile = GetProfileForDay(currentAppliedDay);
+            DayAtmosphereProfile profile = BuildEffectiveProfile(currentAppliedDay);
             if (profile != null)
             {
                 ApplyRenderSettings(profile);

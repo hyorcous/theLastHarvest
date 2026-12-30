@@ -187,7 +187,7 @@ public class CarnivalFamily : MonoBehaviour
 
         if (talkingToPlayer)
         {
-            Play(motherAnimator, ref motherState, CozyDialogueUI.IsNpcSpeaking() ? "Talk" : "Idle");
+            Play(motherAnimator, ref motherState, CozyDialogueUI.IsNpcSpeaking("Anne") ? "Talk" : "Idle");
             Face(mother, player.position);
             motherTalking = false;
             motherTimer = 4f;

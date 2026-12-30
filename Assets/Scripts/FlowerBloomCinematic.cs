@@ -21,6 +21,14 @@ public class FlowerBloomCinematic : MonoBehaviour
     [Tooltip("Opsiyonel: Çiçek açma anında oynatılacak partikül efekti.")]
     public ParticleSystem bloomParticles;
 
+    [Header("Sinematik Yeşerme (Zemin + Çevre Bitkileri)")]
+    [Tooltip("2. gün sinematik öncesi kapalı durup sinematik ortasında yerden büyüyen ot/çalı/çiçek grubu.")]
+    public Transform postCinematicLushRoot;
+    [Tooltip("Zeminin kurudan canlı yeşile SmoothStep geçiş süresi (sn).")]
+    [Range(1.5f, 6.0f)] public float groundLushDuration = 3.8f;
+    [Tooltip("Sinematik sırasında zeminin ulaşacağı canlı yeşil _LushProgress değeri.")]
+    [Range(0.4f, 1.0f)] public float targetCinematicLush = 0.72f;
+
     [Header("Zamanlama (Saniye)")]
     public float startDelay = 0.35f;
     public float moveDuration = 1.6f;
@@ -35,6 +43,10 @@ public class FlowerBloomCinematic : MonoBehaviour
     private readonly List<Transform> resolvedTargets = new List<Transform>();
     private readonly List<Vector3> originalScales = new List<Vector3>();
     private bool targetsInitialized = false;
+
+    private readonly List<Transform> lushTargets = new List<Transform>();
+    private readonly List<Vector3> lushOriginalScales = new List<Vector3>();
+    private bool lushInitialized = false;
     private bool isRunningThisCinematic = false;
     private Coroutine activeCoroutine;
 
@@ -54,16 +66,19 @@ public class FlowerBloomCinematic : MonoBehaviour
     void Start()
     {
         CacheBloomTargets();
+        CachePostCinematicLushTargets();
 
         bool alreadySeen = GameManager.Instance != null && GameManager.Instance.hasSeenFlowerBloomCinematic;
         if (alreadySeen)
         {
             SetTargetsFullyBloomed();
+            SetLushTargetsFullyGrown();
             return;
         }
 
-        // Sinematik henüz oynanmadıysa çiçekleri başlangıçta gizle
+        // Sinematik henüz oynanmadıysa çiçekleri ve yeşeren bitkileri başlangıçta gizle
         SetTargetsHidden();
+        SetLushTargetsHidden();
 
         if (GameManager.Instance != null &&
             GameManager.Instance.hasDeliveredPumpkins &&
@@ -116,7 +131,9 @@ public class FlowerBloomCinematic : MonoBehaviour
         }
 
         CacheBloomTargets();
+        CachePostCinematicLushTargets();
         SetTargetsHidden();
+        SetLushTargetsHidden();
         activeCoroutine = StartCoroutine(PlayCinematicRoutine(markAsSeen: false));
     }
 
@@ -125,7 +142,9 @@ public class FlowerBloomCinematic : MonoBehaviour
         if (isCinematicActive) return;
 
         CacheBloomTargets();
+        CachePostCinematicLushTargets();
         SetTargetsHidden();
+        SetLushTargetsHidden();
         activeCoroutine = StartCoroutine(PlayCinematicRoutine(markAsSeen));
     }
 
@@ -170,6 +189,66 @@ public class FlowerBloomCinematic : MonoBehaviour
         }
 
         targetsInitialized = true;
+    }
+
+    void CachePostCinematicLushTargets()
+    {
+        if (lushInitialized) return;
+
+        lushTargets.Clear();
+        lushOriginalScales.Clear();
+
+        if (postCinematicLushRoot != null)
+        {
+            Transform origin = flowerRoot != null ? flowerRoot : transform;
+            Vector3 originPos = origin.position;
+            List<Transform> sorted = new List<Transform>();
+            for (int i = 0; i < postCinematicLushRoot.childCount; i++)
+            {
+                Transform child = postCinematicLushRoot.GetChild(i);
+                if (child == null) continue;
+                sorted.Add(child);
+            }
+
+            // Çiçekten dışarı doğru dalga halinde yeşerme için mesafeye göre sırala
+            sorted.Sort((a, b) =>
+            {
+                Vector2 da = new Vector2(a.position.x - originPos.x, a.position.z - originPos.z);
+                Vector2 db = new Vector2(b.position.x - originPos.x, b.position.z - originPos.z);
+                return da.sqrMagnitude.CompareTo(db.sqrMagnitude);
+            });
+
+            for (int i = 0; i < sorted.Count; i++)
+            {
+                Vector3 sc = sorted[i].localScale;
+                if (sc.sqrMagnitude < 0.0001f) sc = Vector3.one * 0.4f;
+                lushTargets.Add(sorted[i]);
+                lushOriginalScales.Add(sc);
+            }
+        }
+
+        lushInitialized = true;
+    }
+
+    void SetLushTargetsHidden()
+    {
+        for (int i = 0; i < lushTargets.Count; i++)
+        {
+            if (lushTargets[i] == null) continue;
+            lushTargets[i].localScale = Vector3.zero;
+            lushTargets[i].gameObject.SetActive(false);
+        }
+    }
+
+    void SetLushTargetsFullyGrown()
+    {
+        for (int i = 0; i < lushTargets.Count; i++)
+        {
+            if (lushTargets[i] == null) continue;
+            lushTargets[i].localScale = lushOriginalScales[i];
+            lushTargets[i].gameObject.SetActive(true);
+            EnableTargetVisuals(lushTargets[i]);
+        }
     }
 
     void SetTargetsHidden()
@@ -235,6 +314,7 @@ public class FlowerBloomCinematic : MonoBehaviour
         if (markAsSeen && GameManager.Instance != null && GameManager.Instance.hasSeenFlowerBloomCinematic)
         {
             SetTargetsFullyBloomed();
+            SetLushTargetsFullyGrown();
             yield break;
         }
 
@@ -254,6 +334,16 @@ public class FlowerBloomCinematic : MonoBehaviour
         PlayerToolController toolController = null;
         bool prevToolControllerEnabled = false;
         bool bloomStarted = false;
+        FarmGroundStoryProgression[] groundProgressions = FindObjectsByType<FarmGroundStoryProgression>(FindObjectsInactive.Include);
+        float[] startLushValues = new float[groundProgressions != null ? groundProgressions.Length : 0];
+        for (int g = 0; g < startLushValues.Length; g++)
+        {
+            FarmGroundStoryProgression gp = groundProgressions[g];
+            if (gp == null) continue;
+            float startVal = !markAsSeen ? 0.16f : Mathf.Min(gp.CurrentLushProgress, 0.20f);
+            startLushValues[g] = startVal;
+            gp.SetCinematicProgressOverride(startVal);
+        }
 
         try
         {
@@ -372,16 +462,33 @@ public class FlowerBloomCinematic : MonoBehaviour
                 EnableTargetVisuals(resolvedTargets[i]);
             }
 
+            for (int i = 0; i < lushTargets.Count; i++)
+            {
+                if (lushTargets[i] == null) continue;
+                lushTargets[i].localScale = Vector3.zero;
+                lushTargets[i].gameObject.SetActive(true);
+                EnableTargetVisuals(lushTargets[i]);
+            }
+
             float safeBloomDur = Mathf.Max(0.25f, bloomDuration);
+            float safeGroundDur = Mathf.Max(1.5f, groundLushDuration);
+            float phaseDur = Mathf.Max(safeBloomDur, safeGroundDur);
+
             int targetCount = resolvedTargets.Count;
             float maxStaggerWindow = targetCount > 1 ? safeBloomDur * 0.42f : 0f;
             float perTargetDuration = Mathf.Max(0.2f, safeBloomDur - maxStaggerWindow);
 
+            int lushCount = lushTargets.Count;
+            float lushStartOffset = 0.45f;
+            float perLushDur = 0.85f;
+            float lushStaggerWindow = lushCount > 1 ? Mathf.Max(0.2f, phaseDur - lushStartOffset - perLushDur) : 0f;
+
             elapsed = 0f;
-            while (elapsed < safeBloomDur)
+            while (elapsed < phaseDur)
             {
                 elapsed += SafeUnscaledDeltaTime();
 
+                // Ana çiçek açma
                 for (int i = 0; i < targetCount; i++)
                 {
                     Transform t = resolvedTargets[i];
@@ -396,10 +503,52 @@ public class FlowerBloomCinematic : MonoBehaviour
                     t.localScale = originalScales[i] * Mathf.Max(0f, scaleFactor);
                 }
 
+                // Zemin _LushProgress SmoothStep geçişi (3.5-4.0 sn)
+                float groundT = SmoothStep01(elapsed / safeGroundDur);
+                for (int g = 0; g < startLushValues.Length; g++)
+                {
+                    if (groundProgressions[g] == null) continue;
+                    float val = Mathf.Lerp(startLushValues[g], Mathf.Clamp01(targetCinematicLush), groundT);
+                    groundProgressions[g].SetCinematicProgressOverride(val);
+                }
+
+                // Çevredeki ot/çalı/yaprak/çiçeklerin gecikmeli büyümesi
+                for (int i = 0; i < lushCount; i++)
+                {
+                    Transform lt = lushTargets[i];
+                    if (lt == null) continue;
+
+                    float delay = lushStartOffset + (lushCount > 1 ? (lushStaggerWindow * i) / (lushCount - 1) : 0f);
+                    float localT = Mathf.Clamp01((elapsed - delay) / perLushDur);
+                    float scaleFactor = localT <= 0f ? 0f : EaseOutBackSubtle(localT);
+                    lt.localScale = lushOriginalScales[i] * Mathf.Max(0f, scaleFactor);
+                }
+
                 yield return null;
             }
 
             SetTargetsFullyBloomed();
+            SetLushTargetsFullyGrown();
+            for (int g = 0; g < startLushValues.Length; g++)
+            {
+                if (groundProgressions[g] != null)
+                    groundProgressions[g].SetCinematicProgressOverride(targetCinematicLush);
+            }
+
+            if (markAsSeen && GameManager.Instance != null)
+            {
+                GameManager.Instance.hasSeenFlowerBloomCinematic = true;
+            }
+
+            // Atmosfer ve kuş/esinti ambiyansını ertesi sabahı beklemeden anlık güncelle
+            if (WorldProgressionManager.Instance != null)
+            {
+                WorldProgressionManager.Instance.ApplyPostCinematicBloomAtmosphere(persistBoostForTest: !markAsSeen);
+            }
+            if (StoryAmbienceManager.Instance != null)
+            {
+                StoryAmbienceManager.Instance.ApplyPostCinematicLushAmbience(forceBoost: !markAsSeen);
+            }
 
             // 3. Bekleme aşaması (Space veya Esc ile hızlandırılabilir)
             float safeHoldDur = Mathf.Max(0f, holdDuration);
@@ -445,6 +594,31 @@ public class FlowerBloomCinematic : MonoBehaviour
             if (bloomStarted || (GameManager.Instance != null && GameManager.Instance.hasSeenFlowerBloomCinematic))
             {
                 SetTargetsFullyBloomed();
+                SetLushTargetsFullyGrown();
+
+                if (groundProgressions != null)
+                {
+                    for (int g = 0; g < groundProgressions.Length; g++)
+                    {
+                        if (groundProgressions[g] == null) continue;
+                        if (markAsSeen)
+                        {
+                            groundProgressions[g].ClearCinematicProgressOverride(snapToCurrentState: true);
+                        }
+                        else
+                        {
+                            groundProgressions[g].SetCinematicProgressOverride(targetCinematicLush);
+                        }
+                    }
+                }
+            }
+            else if (groundProgressions != null)
+            {
+                for (int g = 0; g < groundProgressions.Length; g++)
+                {
+                    if (groundProgressions[g] != null)
+                        groundProgressions[g].ClearCinematicProgressOverride(snapToCurrentState: true);
+                }
             }
 
             DestroyOverlayUI();

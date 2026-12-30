@@ -98,6 +98,7 @@ public class StoryAmbienceManager : MonoBehaviour
     private int activeStage = 1;
     private bool isCurrentSceneIndoor = false;
     private bool isCurrentSceneMuted = false;
+    private bool forcePostCinematicAmbienceBoost = false;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
@@ -315,9 +316,19 @@ public class StoryAmbienceManager : MonoBehaviour
         userAmbiencePrefMultiplier = Mathf.Clamp01(PlayerPrefs.GetFloat(PrefAmbienceVolume, 1f));
     }
 
+    public void ApplyPostCinematicLushAmbience(bool forceBoost = false)
+    {
+        if (forceBoost) forcePostCinematicAmbienceBoost = true;
+        RefreshActiveStage();
+    }
+
     void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
         EvaluateSceneContext(scene.name);
+        if (GameManager.Instance == null || !GameManager.Instance.hasSeenFlowerBloomCinematic)
+        {
+            forcePostCinematicAmbienceBoost = false;
+        }
         RefreshActiveStage();
     }
 
@@ -406,29 +417,33 @@ public class StoryAmbienceManager : MonoBehaviour
         float nightWeight = 1f - dayWeight;
 
         int stageIdx = Mathf.Clamp(activeStage - 1, 0, 3);
+        bool postBloomBoost = (activeStage <= 2) &&
+            (forcePostCinematicAmbienceBoost || (GameManager.Instance != null && GameManager.Instance.hasSeenFlowerBloomCinematic));
+        float boostBlend = postBloomBoost ? 0.75f : 0f;
+        int targetIdx = postBloomBoost ? 2 : stageIdx;
 
         // 1. Soğuk rüzgâr (Gün 1 yüksek -> Gün 4 tamamen 0; gece boğuk low-pass)
         float tWindDead = 0f;
         if (windDeadClip != null)
         {
-            float windDayLevel = Mathf.Clamp01(stageWindDeadDay[stageIdx]);
-            float windNightLevel = Mathf.Clamp01(stageWindDeadNight[stageIdx]);
+            float windDayLevel = Mathf.Lerp(Mathf.Clamp01(stageWindDeadDay[stageIdx]), Mathf.Clamp01(stageWindDeadDay[targetIdx]), boostBlend);
+            float windNightLevel = Mathf.Lerp(Mathf.Clamp01(stageWindDeadNight[stageIdx]), Mathf.Clamp01(stageWindDeadNight[targetIdx]), boostBlend);
             tWindDead = Mathf.Lerp(windNightLevel, windDayLevel, dayWeight);
         }
 
-        // 2. Kuşlu esinti (Gün 1 kesinlikle 0; yalnızca gündüz)
-        float tBreezeWarm = (activeStage >= 2 && breezeWarmClip != null)
-            ? Mathf.Clamp01(stageBreezeWarmDay[stageIdx]) * dayWeight
+        // 2. Kuşlu esinti (Gün 1'de sinematik öncesi 0; sinematik sonrası veya Gün 2+ gündüz açılır)
+        float tBreezeWarm = ((activeStage >= 2 || postBloomBoost) && breezeWarmClip != null)
+            ? Mathf.Lerp(Mathf.Clamp01(stageBreezeWarmDay[stageIdx]), Mathf.Clamp01(stageBreezeWarmDay[targetIdx]), boostBlend) * dayWeight
             : 0f;
 
-        // 3. Canlı kuş cıvıltısı (Gün 1 kesinlikle 0; yalnızca gündüz)
-        float tBirdsLush = (activeStage >= 2 && birdsLushClip != null)
-            ? Mathf.Clamp01(stageBirdsLushDay[stageIdx]) * dayWeight
+        // 3. Canlı kuş cıvıltısı (Gün 1'de sinematik öncesi 0; sinematik sonrası veya Gün 2+ gündüz açılır)
+        float tBirdsLush = ((activeStage >= 2 || postBloomBoost) && birdsLushClip != null)
+            ? Mathf.Lerp(Mathf.Clamp01(stageBirdsLushDay[stageIdx]), Mathf.Clamp01(stageBirdsLushDay[targetIdx]), boostBlend) * dayWeight
             : 0f;
 
-        // 4. Gece ambiyansı (Gün 1 kesinlikle 0; Gün 2–4 gece kademeli artar)
-        float tCricketsLush = (activeStage >= 2 && cricketsLushClip != null)
-            ? Mathf.Clamp01(stageNightLife[stageIdx]) * nightLayerVolume * nightWeight
+        // 4. Gece ambiyansı (Gün 1'de sinematik öncesi 0; Gün 2–4 gece kademeli artar)
+        float tCricketsLush = ((activeStage >= 2 || postBloomBoost) && cricketsLushClip != null)
+            ? Mathf.Lerp(Mathf.Clamp01(stageNightLife[stageIdx]), Mathf.Clamp01(stageNightLife[targetIdx]), boostBlend) * nightLayerVolume * nightWeight
             : 0f;
 
         // Filtreler: yalnızca iç mekân low-pass ve soğuk rüzgârın gece boğukluğu (pitch hep 1f)

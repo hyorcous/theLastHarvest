@@ -335,6 +335,7 @@ public static class IslandEnvironmentSetup
                 p.day2Lush = farm.day2Lush;
                 p.day3Lush = farm.day3Lush;
                 p.day4Lush = farm.day4Lush;
+                p.postFlowerCinematicLush = farm.postFlowerCinematicLush;
                 p.useStoryFlagBonuses = farm.useStoryFlagBonuses;
                 p.weedQuestBonus = farm.weedQuestBonus;
                 p.pumpkinsDeliveredBonus = farm.pumpkinsDeliveredBonus;

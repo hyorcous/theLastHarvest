@@ -421,7 +421,7 @@ public class PauseMenuManager : MonoBehaviour
         RectTransform panel = CozyMenuTheme.CreatePanel(controlsScreen.transform, "KONTROLLER", 1240f, 660f);
 
         AddControlRow(panel, 0, 0, "Yürü", "W", "A", "S", "D");
-        AddControlRow(panel, 0, 1, "Etrafa bak", "Sağ Tık + Fare");
+        AddControlRow(panel, 0, 1, "Etrafa bak", "Fare");
         AddControlRow(panel, 0, 2, "Alet seç", "1 - 4", "Tekerlek");
         AddControlRow(panel, 0, 3, "Aleti kullan\n(hasatta basılı tut)", "Sol Tık");
         AddControlRow(panel, 0, 4, "Tohum değiştir", "Q");

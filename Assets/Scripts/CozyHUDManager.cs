@@ -97,6 +97,15 @@ public class CozyHUDManager : MonoBehaviour
     private string lastObjective = "";
     private float objectiveFlash = 0f;
 
+    // Çakışmasız yerleşim sabitleri
+    private const float ObjectiveLeftMargin = 24f;
+    private const float ObjectiveTopMargin = 20f;
+    private const float ObjectiveMaxWidth = 480f;
+    private const float NotificationMaxWidth = 760f;
+    private const float QuestBannerWidth = 760f;
+    private const float QuestBannerHeight = 124f;
+    private const float QuestBannerDefaultTop = 30f;
+
     // Görev tamamlandı kutlaması; diyalog bitip HUD geri gelene kadar bekler
     private CanvasGroup questBanner;
     private Text questBannerDetail;
@@ -125,6 +134,18 @@ public class CozyHUDManager : MonoBehaviour
     private CanvasGroup harvestPullGroup;
     private Text harvestPullText;
     private Image harvestPullFill;
+
+    // Ekran ortası nişangâh noktası (yalnızca imleç kilitliyken görünür)
+    private GameObject centerReticleRoot;
+    private RectTransform centerReticleRect;
+    private Image centerReticleOuter;
+    private Image centerReticleDot;
+    private bool reticleHasTarget = false;
+
+    private static readonly Color ReticleIdleDotColor = new Color(0.98f, 0.96f, 0.91f, 0.90f);
+    private static readonly Color ReticleIdleOutlineColor = new Color(0.06f, 0.05f, 0.04f, 0.74f);
+    private static readonly Color ReticleTargetDotColor = new Color(0.98f, 0.84f, 0.36f, 0.98f);
+    private static readonly Color ReticleTargetOutlineColor = new Color(0.18f, 0.38f, 0.16f, 0.90f);
 
     // Renk paleti (Cozy Minimalist)
     private static readonly Color RingTrackColor = new Color(0.09f, 0.075f, 0.06f, 0.16f);
@@ -215,6 +236,8 @@ public class CozyHUDManager : MonoBehaviour
         CloseSeedPopup(true);
         ForceHideInteractionPrompt();
         HideHarvestPullProgress();
+        reticleHasTarget = false;
+        if (centerReticleRoot != null) centerReticleRoot.SetActive(false);
         UpdateVisibility();
     }
 
@@ -506,6 +529,90 @@ public class CozyHUDManager : MonoBehaviour
         BuildMinimalObjectiveBar(rootRect);
         BuildQuestBanner(rootRect);
         BuildNotificationPill(rootRect);
+        BuildCenterReticle(rootRect);
+    }
+
+    void BuildCenterReticle(RectTransform parent)
+    {
+        centerReticleRoot = new GameObject("CenterReticle");
+        centerReticleRoot.transform.SetParent(parent, false);
+        centerReticleRect = centerReticleRoot.AddComponent<RectTransform>();
+        centerReticleRect.anchorMin = new Vector2(0.5f, 0.5f);
+        centerReticleRect.anchorMax = new Vector2(0.5f, 0.5f);
+        centerReticleRect.pivot = new Vector2(0.5f, 0.5f);
+        centerReticleRect.anchoredPosition = Vector2.zero;
+        centerReticleRect.sizeDelta = new Vector2(12f, 12f);
+
+        centerReticleOuter = centerReticleRoot.AddComponent<Image>();
+        centerReticleOuter.sprite = circleSprite;
+        centerReticleOuter.color = ReticleIdleOutlineColor;
+        centerReticleOuter.raycastTarget = false;
+
+        GameObject dotObj = new GameObject("Dot");
+        dotObj.transform.SetParent(centerReticleRect, false);
+        RectTransform dotRect = dotObj.AddComponent<RectTransform>();
+        dotRect.anchorMin = new Vector2(0.5f, 0.5f);
+        dotRect.anchorMax = new Vector2(0.5f, 0.5f);
+        dotRect.pivot = new Vector2(0.5f, 0.5f);
+        dotRect.anchoredPosition = Vector2.zero;
+        dotRect.sizeDelta = new Vector2(8f, 8f);
+
+        centerReticleDot = dotObj.AddComponent<Image>();
+        centerReticleDot.sprite = circleSprite;
+        centerReticleDot.color = ReticleIdleDotColor;
+        centerReticleDot.raycastTarget = false;
+
+        CanvasGroup cg = centerReticleRoot.AddComponent<CanvasGroup>();
+        cg.interactable = false;
+        cg.blocksRaycasts = false;
+
+        centerReticleRoot.SetActive(false);
+    }
+
+    public void SetReticleTargetHighlight(bool hasTarget)
+    {
+        reticleHasTarget = hasTarget;
+    }
+
+    void UpdateCenterReticle()
+    {
+        if (centerReticleRoot == null) return;
+
+        bool show = ShouldShowHUD()
+            && !PauseMenuManager.isPaused
+            && !PlayerToolController.isInventoryOpen
+            && !QuestJournalUI.IsVisible
+            && !CarnivalManager.IsCelebrationScreenOpen
+            && !PlayerToolController.IsMinigameActive()
+            && Cursor.lockState == CursorLockMode.Locked;
+
+        if (centerReticleRoot.activeSelf != show)
+        {
+            centerReticleRoot.SetActive(show);
+        }
+
+        if (!show) return;
+
+        float dt = Mathf.Clamp01(Time.unscaledDeltaTime * 14f);
+        Vector3 targetScale = reticleHasTarget ? Vector3.one * 1.45f : Vector3.one;
+        centerReticleRect.localScale = Vector3.Lerp(centerReticleRect.localScale, targetScale, dt);
+
+        if (centerReticleDot != null)
+        {
+            centerReticleDot.color = Color.Lerp(
+                centerReticleDot.color,
+                reticleHasTarget ? ReticleTargetDotColor : ReticleIdleDotColor,
+                dt
+            );
+        }
+        if (centerReticleOuter != null)
+        {
+            centerReticleOuter.color = Color.Lerp(
+                centerReticleOuter.color,
+                reticleHasTarget ? ReticleTargetOutlineColor : ReticleIdleOutlineColor,
+                dt
+            );
+        }
     }
 
     void BuildHarvestPullUI(RectTransform parent)
@@ -1088,8 +1195,8 @@ public class CozyHUDManager : MonoBehaviour
         rect.anchorMin = new Vector2(0f, 1f);
         rect.anchorMax = new Vector2(0f, 1f);
         rect.pivot = new Vector2(0f, 1f);
-        rect.anchoredPosition = new Vector2(28f, -22f);
-        rect.sizeDelta = new Vector2(640f, 42f);
+        rect.anchoredPosition = new Vector2(ObjectiveLeftMargin, -ObjectiveTopMargin);
+        rect.sizeDelta = new Vector2(ObjectiveMaxWidth, 42f);
 
         Image bg = objectiveRoot.AddComponent<Image>();
         bg.sprite = roundedSquareSprite;
@@ -1105,13 +1212,16 @@ public class CozyHUDManager : MonoBehaviour
         txtRect.offsetMin = new Vector2(16f, 2f);
         txtRect.offsetMax = new Vector2(-16f, -2f);
         objectiveText = CreateText(txtObj, "", 19, FontStyle.Normal, TextAnchor.MiddleLeft, ObjectiveTextColor);
+        objectiveText.horizontalOverflow = HorizontalWrapMode.Wrap;
+        objectiveText.verticalOverflow = VerticalWrapMode.Overflow;
+        objectiveText.lineSpacing = 1.08f;
     }
 
     void BuildQuestBanner(RectTransform parent)
     {
         Image paper = CozyMenuTheme.CreateImage(parent, "QuestBanner", Resources.Load<Sprite>("UI/InkPanel"), Color.white);
         RectTransform rect = paper.rectTransform;
-        CozyMenuTheme.Place(rect, 0f, 150f, 860f, 130f);
+        CozyMenuTheme.Place(rect, 0f, QuestBannerDefaultTop, QuestBannerWidth, QuestBannerHeight);
 
         questBanner = paper.gameObject.AddComponent<CanvasGroup>();
         questBanner.alpha = 0f;
@@ -1120,14 +1230,14 @@ public class CozyHUDManager : MonoBehaviour
 
         questBannerIcon = CozyMenuTheme.CreateImage(rect, "Icon", null, Color.white);
         questBannerIcon.preserveAspect = true;
-        CozyMenuTheme.Place(questBannerIcon.rectTransform, -330f, 20f, 88f, 88f);
+        CozyMenuTheme.Place(questBannerIcon.rectTransform, -295f, 20f, 84f, 84f);
 
-        Text title = CozyMenuTheme.CreateText(rect, "GÖREV TAMAMLANDI", 36, TextAnchor.MiddleCenter, CozyMenuTheme.InkColor);
+        Text title = CozyMenuTheme.CreateText(rect, "GÖREV TAMAMLANDI", 33, TextAnchor.MiddleCenter, CozyMenuTheme.InkColor);
         title.fontStyle = FontStyle.Bold;
-        CozyMenuTheme.Place(title.rectTransform, 30f, 18f, 620f, 48f);
+        CozyMenuTheme.Place(title.rectTransform, 32f, 16f, 560f, 46f);
 
-        questBannerDetail = CozyMenuTheme.CreateText(rect, "", 25, TextAnchor.MiddleCenter, CozyMenuTheme.InkColor);
-        CozyMenuTheme.Place(questBannerDetail.rectTransform, 30f, 68f, 620f, 36f);
+        questBannerDetail = CozyMenuTheme.CreateText(rect, "", 23, TextAnchor.MiddleCenter, CozyMenuTheme.InkColor);
+        CozyMenuTheme.Place(questBannerDetail.rectTransform, 32f, 66f, 560f, 38f);
 
         paper.gameObject.SetActive(false);
     }
@@ -1162,6 +1272,23 @@ public class CozyHUDManager : MonoBehaviour
             return;
         }
 
+        // Dar ekranlarda sol üst görev paneliyle çakışmayı önle
+        RectTransform bannerRect = (RectTransform)questBanner.transform;
+        float targetTop = QuestBannerDefaultTop;
+        if (objectiveRoot != null && objectiveRoot.activeSelf && hudCanvas != null)
+        {
+            RectTransform canvasRect = (RectTransform)hudCanvas.transform;
+            RectTransform objRect = (RectTransform)objectiveRoot.transform;
+            float canvasWidth = canvasRect != null ? canvasRect.rect.width : 1920f;
+            float objRight = ObjectiveLeftMargin + objRect.sizeDelta.x;
+            float bannerLeft = (canvasWidth - QuestBannerWidth) * 0.5f;
+            if (objRight + 24f > bannerLeft)
+            {
+                targetTop = ObjectiveTopMargin + objRect.sizeDelta.y + 20f;
+            }
+        }
+        CozyMenuTheme.Place(bannerRect, 0f, targetTop, QuestBannerWidth, QuestBannerHeight);
+
         questBanner.alpha = Mathf.Clamp01(Mathf.Min(questBannerTime * 5f, (QuestBannerSeconds - questBannerTime) * 2.5f));
         questBanner.transform.localScale = Vector3.one * PopScale(questBannerTime / 0.45f);
         questBannerIcon.transform.localScale = Vector3.one * PopScale((questBannerTime - 0.2f) / 0.45f);
@@ -1179,11 +1306,11 @@ public class CozyHUDManager : MonoBehaviour
         GameObject pillObj = new GameObject("NotificationPill");
         pillObj.transform.SetParent(parent, false);
         RectTransform rect = pillObj.AddComponent<RectTransform>();
-        rect.anchorMin = new Vector2(0.5f, 1f);
-        rect.anchorMax = new Vector2(0.5f, 1f);
-        rect.pivot = new Vector2(0.5f, 1f);
-        rect.anchoredPosition = new Vector2(0f, -80f);
-        rect.sizeDelta = new Vector2(420f, 44f);
+        rect.anchorMin = new Vector2(0.5f, 0f);
+        rect.anchorMax = new Vector2(0.5f, 0f);
+        rect.pivot = new Vector2(0.5f, 0f);
+        rect.anchoredPosition = new Vector2(0f, 204f);
+        rect.sizeDelta = new Vector2(460f, 44f);
 
         Image bg = pillObj.AddComponent<Image>();
         bg.sprite = roundedSquareSprite;
@@ -1219,6 +1346,8 @@ public class CozyHUDManager : MonoBehaviour
         txtRect.offsetMin = new Vector2(18f, 4f);
         txtRect.offsetMax = new Vector2(-18f, -4f);
         notificationText = CreateText(txtObj, "", 20, FontStyle.Bold, TextAnchor.MiddleCenter, new Color(1f, 0.93f, 0.62f, 1f));
+        notificationText.horizontalOverflow = HorizontalWrapMode.Wrap;
+        notificationText.verticalOverflow = VerticalWrapMode.Overflow;
     }
 
     Text CreateText(GameObject target, string content, int fontSize, FontStyle style, TextAnchor alignment, Color color)
@@ -1257,7 +1386,7 @@ public class CozyHUDManager : MonoBehaviour
 
     bool CanOpenSeedPopup()
     {
-        return ShouldShowHUD() && !PauseMenuManager.isPaused && !PlayerToolController.isInventoryOpen;
+        return ShouldShowHUD() && !PauseMenuManager.isPaused && !PlayerToolController.isInventoryOpen && Cursor.lockState != CursorLockMode.Locked;
     }
 
     void CloseSeedPopup(bool instant = false)
@@ -1313,7 +1442,7 @@ public class CozyHUDManager : MonoBehaviour
         PlayerToolController ptc = GetActiveToolController();
         if (ptc != null && !ptc.IsMovementLocked)
         {
-            ptc.currentTool = tool;
+            ptc.SetTool(ptc.currentTool == tool ? PlayerToolController.Tool.None : tool);
         }
     }
 
@@ -1340,7 +1469,12 @@ public class CozyHUDManager : MonoBehaviour
     {
         if (notificationText == null || string.IsNullOrEmpty(message)) return;
         notificationText.text = message;
-        ((RectTransform)notificationGroup.transform).sizeDelta = new Vector2(Mathf.Max(notificationText.preferredWidth + 48f, 420f), 44f);
+        float rawW = notificationText.preferredWidth + 44f;
+        float pillWidth = Mathf.Clamp(rawW, 360f, NotificationMaxWidth);
+        TextGenerationSettings gen = notificationText.GetGenerationSettings(new Vector2(pillWidth - 36f, 0f));
+        float textH = notificationText.cachedTextGeneratorForLayout.GetPreferredHeight(message, gen) / Mathf.Max(0.01f, notificationText.pixelsPerUnit);
+        float pillHeight = Mathf.Max(44f, textH + 16f);
+        ((RectTransform)notificationGroup.transform).sizeDelta = new Vector2(pillWidth, pillHeight);
         notificationHoldTimer = Mathf.Max(0.5f, duration);
         if (notificationGroup != null && !notificationGroup.gameObject.activeSelf)
         {
@@ -1498,6 +1632,9 @@ public class CozyHUDManager : MonoBehaviour
                 }
                 ForceHideInteractionPrompt();
                 HideHarvestPullProgress();
+                reticleHasTarget = false;
+                if (centerReticleRoot != null && centerReticleRoot.activeSelf)
+                    centerReticleRoot.SetActive(false);
             }
         }
     }
@@ -1524,6 +1661,7 @@ public class CozyHUDManager : MonoBehaviour
         UpdateObjectiveBar();
         UpdateNotificationFade();
         UpdateQuestBanner();
+        UpdateCenterReticle();
     }
 
     void UpdateGauges()
@@ -1648,7 +1786,7 @@ public class CozyHUDManager : MonoBehaviour
         PlayerToolController ptc = GetActiveToolController();
         GameManager gm = GameManager.Instance;
 
-        PlayerToolController.Tool activeTool = ptc != null ? ptc.currentTool : PlayerToolController.Tool.Hoe;
+        PlayerToolController.Tool activeTool = ptc != null ? ptc.currentTool : PlayerToolController.Tool.None;
         CropType activeSeed = gm != null ? gm.selectedSeed : CropType.Pumpkin;
         if (activeSeed == CropType.None) activeSeed = CropType.Pumpkin;
 
@@ -1660,7 +1798,7 @@ public class CozyHUDManager : MonoBehaviour
             HotbarSlotUI slot = toolSlots[i];
             if (slot == null) continue;
 
-            bool isActive = (int)activeTool == (i + 1);
+            bool isActive = activeTool != PlayerToolController.Tool.None && (int)activeTool == (i + 1);
             slot.background.color = isActive ? SlotPaperActive : SlotPaper;
 
             // 2. slot (Tohum): aktif seçili tohumun ikonu/rengi/kısaltması ve kalan adedi
@@ -1801,10 +1939,15 @@ public class CozyHUDManager : MonoBehaviour
         }
         objectiveFlash = Mathf.MoveTowards(objectiveFlash, 0f, Time.deltaTime / 1.8f);
         objectiveText.color = Color.Lerp(ObjectiveTextColor, CozyMenuTheme.AccentColor, objectiveFlash);
-        objectiveRoot.transform.localScale = Vector3.one * (1f + 0.08f * objectiveFlash * objectiveFlash);
+        objectiveRoot.transform.localScale = Vector3.one * (1f + 0.03f * objectiveFlash * objectiveFlash);
 
-        float height = Mathf.Max(42f, objectiveText.preferredHeight + 16f);
-        ((RectTransform)objectiveRoot.transform).sizeDelta = new Vector2(objectiveText.preferredWidth + 32f, height);
+        float singleLineWidth = objectiveText.preferredWidth + 32f;
+        float panelWidth = Mathf.Clamp(singleLineWidth, 260f, ObjectiveMaxWidth);
+        float textWidth = Mathf.Max(120f, panelWidth - 32f);
+        TextGenerationSettings gen = objectiveText.GetGenerationSettings(new Vector2(textWidth, 0f));
+        float wrappedHeight = objectiveText.cachedTextGeneratorForLayout.GetPreferredHeight(objectiveText.text, gen) / Mathf.Max(0.01f, objectiveText.pixelsPerUnit);
+        float panelHeight = Mathf.Max(42f, wrappedHeight + 18f);
+        ((RectTransform)objectiveRoot.transform).sizeDelta = new Vector2(panelWidth, panelHeight);
     }
 
     void UpdateNotificationFade()
@@ -1830,6 +1973,21 @@ public class CozyHUDManager : MonoBehaviour
         if (notificationGroup.gameObject.activeSelf != pillVisible)
         {
             notificationGroup.gameObject.SetActive(pillVisible);
+        }
+
+        if (pillVisible)
+        {
+            float targetY = 132f;
+            if (harvestPullRoot != null && harvestPullRoot.activeSelf)
+                targetY = 268f;
+            else if ((interactionPromptRoot != null && interactionPromptRoot.activeSelf) || isSeedPopupOpen)
+                targetY = 204f;
+
+            RectTransform pillRect = (RectTransform)notificationGroup.transform;
+            Vector2 pos = pillRect.anchoredPosition;
+            pos.x = 0f;
+            pos.y = Mathf.Lerp(pos.y, targetY, Mathf.Clamp01(Time.unscaledDeltaTime * 14f));
+            pillRect.anchoredPosition = pos;
         }
     }
 }

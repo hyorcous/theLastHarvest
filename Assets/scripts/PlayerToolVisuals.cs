@@ -332,7 +332,7 @@ public class PlayerToolVisuals : MonoBehaviour
     {
         PlayerToolController.Tool activeTool = toolController != null
             ? toolController.currentTool
-            : PlayerToolController.Tool.Hoe;
+            : PlayerToolController.Tool.None;
 
         bool hideAllHandTools = IsHidingHandToolsNow();
 

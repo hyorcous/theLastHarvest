@@ -7,11 +7,25 @@ using UnityEngine.SceneManagement;
 public class WhackAMoleManager : MonoBehaviour
 {
     public static event Action OnRequestExitMinigame;
+    private static readonly HashSet<WhackAMoleManager> ActiveInstances = new HashSet<WhackAMoleManager>();
+
+    public static bool IsAnyActive
+    {
+        get
+        {
+            foreach (WhackAMoleManager m in ActiveInstances)
+            {
+                if (m != null && (m.IsPlaying || m.IsResultOpen)) return true;
+            }
+            return false;
+        }
+    }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
     {
         OnRequestExitMinigame = null;
+        ActiveInstances.Clear();
     }
 
     [Header("Round Settings")]
@@ -437,8 +451,19 @@ public class WhackAMoleManager : MonoBehaviour
         if (audioSource != null && clip != null) audioSource.PlayOneShot(clip, soundVolume);
     }
 
+    void OnEnable()
+    {
+        ActiveInstances.Add(this);
+    }
+
+    void OnDisable()
+    {
+        ActiveInstances.Remove(this);
+    }
+
     void OnDestroy()
     {
+        ActiveInstances.Remove(this);
         RestoreFarmHUDIfHidden();
     }
 }

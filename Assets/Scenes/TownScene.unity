@@ -4581,10 +4581,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DayNightCycle
   directionalLight: {fileID: 0}
-  dayDurationInSeconds: 120
+  realMinutesPerGameDay: 12
+  dayDurationInSeconds: 799.99994
   timeOfDay: 0.25
   currentDay: 1
-  minSleepTime: 0.75
   allowSleepWithKey: 0
 --- !u!4 &607453978
 Transform:
@@ -10987,10 +10987,27 @@ MonoBehaviour:
   plantTrigger: Plant
   waterTrigger: Water
   pullBool: IsPulling
+  pullSpeedParam: PullSpeed
   pullCompleteTrigger: HarvestPull
+  cutWeedTrigger: CutWeed
   fallbackPickupTrigger: Pickup
   farmTurnSpeed: 14
+  hoeTiming:
+    actionDuration: 1.7436
+    impactNormalizedTime: 0.45
+  plantTiming:
+    actionDuration: 5.3333
+    impactNormalizedTime: 0.45
+  waterTiming:
+    actionDuration: 4.1481
+    impactNormalizedTime: 0.45
+  scytheTiming:
+    actionDuration: 3.8519
+    impactNormalizedTime: 0.42
   harvestPullDuration: 0.85
+  pullBaseDuration: 2.1212
+  actionMoveMultiplier: 0.4
+  actionLeashDistance: 2.5
 --- !u!4 &1279152624
 Transform:
   m_ObjectHideFlags: 0
@@ -17155,6 +17172,9 @@ MonoBehaviour:
   interactDistance: 4
   requiredCornCount: 3
   mainMenuSceneName: MainMenu
+  motherPortrait: {fileID: 21300000, guid: c27af2900b3fead4587365b33f8a21e2, type: 3}
+  girlPortrait: {fileID: 21300000, guid: f83eb8fd3f42571468a3bf4c1ecae66c, type: 3}
+  deathPortrait: {fileID: 21300000, guid: d94075d976098ab4288832173bcb3460, type: 3}
   celebrationEffects: {fileID: 0}
   needCornLines:
   - "<b>\u0130yile\u015Fen K\xFC\xE7\xFCk K\u0131z:</b>\n\n\u2014 Bak, art\u0131k tamamen iyile\u015Ftim! Meydanda hasat karnaval\u0131 kuruyoruz!"

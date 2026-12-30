@@ -8,11 +8,25 @@ using UnityEngine.SceneManagement;
 public class RingTossManager : MonoBehaviour
 {
     public static event Action OnRequestExitMinigame;
+    private static readonly HashSet<RingTossManager> ActiveInstances = new HashSet<RingTossManager>();
+
+    public static bool IsAnyActive
+    {
+        get
+        {
+            foreach (RingTossManager m in ActiveInstances)
+            {
+                if (m != null && (m.IsPlaying || m.IsResultOpen)) return true;
+            }
+            return false;
+        }
+    }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
     {
         OnRequestExitMinigame = null;
+        ActiveInstances.Clear();
     }
 
     [Header("Round Settings")]
@@ -534,8 +548,19 @@ public class RingTossManager : MonoBehaviour
         }
     }
 
+    void OnEnable()
+    {
+        ActiveInstances.Add(this);
+    }
+
+    void OnDisable()
+    {
+        ActiveInstances.Remove(this);
+    }
+
     void OnDestroy()
     {
+        ActiveInstances.Remove(this);
         RestoreFarmHUDIfHidden();
     }
 }

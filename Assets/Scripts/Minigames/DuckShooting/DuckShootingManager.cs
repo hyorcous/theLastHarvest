@@ -7,11 +7,37 @@ using UnityEngine.SceneManagement;
 public class DuckShootingManager : MonoBehaviour
 {
     public static event Action OnRequestExitMinigame;
+    private static readonly System.Collections.Generic.HashSet<DuckShootingManager> ActiveInstances = new System.Collections.Generic.HashSet<DuckShootingManager>();
+
+    public static bool IsAnyActive
+    {
+        get
+        {
+            foreach (DuckShootingManager m in ActiveInstances)
+            {
+                if (m != null && (m.IsPlaying || m.IsResultOpen)) return true;
+            }
+            return false;
+        }
+    }
+
+    public static bool IsAnyPlaying
+    {
+        get
+        {
+            foreach (DuckShootingManager m in ActiveInstances)
+            {
+                if (m != null && m.IsPlaying) return true;
+            }
+            return false;
+        }
+    }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
     {
         OnRequestExitMinigame = null;
+        ActiveInstances.Clear();
     }
 
     [Header("Gallery Rules")]
@@ -520,8 +546,19 @@ public class DuckShootingManager : MonoBehaviour
         }
     }
 
+    void OnEnable()
+    {
+        ActiveInstances.Add(this);
+    }
+
+    void OnDisable()
+    {
+        ActiveInstances.Remove(this);
+    }
+
     void OnDestroy()
     {
+        ActiveInstances.Remove(this);
         RestoreFarmHUDIfHidden();
     }
 }

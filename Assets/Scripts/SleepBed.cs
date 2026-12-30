@@ -6,12 +6,6 @@ public class SleepBed : MonoBehaviour
     public string promptText = "[E] Uyu (Yeni Gün)";
     public float interactDistance = 2.8f;
 
-    [Header("Erken Uyku Uyarısı")]
-    [Tooltip("Günün işi bitmemişse ilk [E] uyarır; bu süre (sn) içinde ikinci [E] yine de uyutur.")]
-    public float confirmWindow = 6f;
-
-    private float confirmUntil = -1f;
-
     private Transform playerTransform;
     private bool isPlayerNear = false;
     private bool isSleeping = false;
@@ -109,14 +103,15 @@ public class SleepBed : MonoBehaviour
         if (isSleeping || (SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping))
             return;
 
-        // Her saatte uyunabilir; günün işi yarımsa oyuncuyu bir kez uyar
-        if (GameManager.Instance != null && !GameManager.Instance.IsTodaysWorkDone() && Time.time > confirmUntil)
+        // Bugünün görevi tamamlanmadan uyunamaz
+        if (GameManager.Instance != null && !GameManager.Instance.IsTodaysWorkDone())
         {
-            confirmUntil = Time.time + confirmWindow;
-            ShowMessage("Bugünün işleri bitmedi. Yine de uyumak için tekrar [E]");
+            string objective = GameManager.Instance.GetCurrentObjective()
+                .Replace("\r\n", " ")
+                .Replace("\n", " ");
+            CozyHUDManager.Notify("Önce bugünün görevini tamamlamalısın: " + objective, 3.6f);
             return;
         }
-        confirmUntil = -1f;
 
         HidePrompt();
         isSleeping = true;

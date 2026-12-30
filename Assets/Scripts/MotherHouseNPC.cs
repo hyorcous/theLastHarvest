@@ -7,6 +7,11 @@ public class MotherHouseNPC : MonoBehaviour
     public float interactDistance = 3f;
     public int requiredPumpkins = 6;
 
+    [Header("Konuşmacı Portreleri")]
+    public Sprite motherPortrait;
+    public Sprite girlPortrait;
+    public Sprite deathPortrait;
+
     [Header("Yataktaki Kız Objesi")]
     [Tooltip("4. günde kız iyileşip karnavala katıldığında otomatik gizlenir")]
     public GameObject sickGirlInBed;
@@ -228,23 +233,32 @@ public class MotherHouseNPC : MonoBehaviour
         }
 
         isInConversation = true;
-        CozyDialogueUI.Show(chosenLines, onComplete: () =>
-        {
-            if (deliveringNow && GameManager.Instance != null)
+        CozyDialogueUI.ShowWithPortraits(
+            chosenLines,
+            onComplete: () =>
             {
-                if (GameManager.Instance.UseCrop(CropType.Pumpkin, requiredPumpkins))
+                if (deliveringNow && GameManager.Instance != null)
                 {
-                    GameManager.Instance.hasTalkedToKeeperDay1 = true;
-                    GameManager.Instance.hasReceivedDeliveryQuestDay2 = true;
-                    GameManager.Instance.hasDeliveredPumpkins = true;
-                    CozyHUDManager.CelebrateQuest("Balkabakları Anneye ulaştı.", CropType.Pumpkin);
-
-                    if (PlayerToolController.Instance != null)
+                    if (GameManager.Instance.UseCrop(CropType.Pumpkin, requiredPumpkins))
                     {
-                        PlayerToolController.Instance.ShowNotification($"-{requiredPumpkins} Balkabağı Anneye teslim edildi!");
+                        GameManager.Instance.hasTalkedToKeeperDay1 = true;
+                        GameManager.Instance.hasReceivedDeliveryQuestDay2 = true;
+                        GameManager.Instance.hasDeliveredPumpkins = true;
+                        CozyHUDManager.CelebrateQuest("Balkabakları Anneye ulaştı.", CropType.Pumpkin);
+
+                        if (PlayerToolController.Instance != null)
+                        {
+                            PlayerToolController.Instance.ShowNotification($"-{requiredPumpkins} Balkabağı Anneye teslim edildi!");
+                        }
                     }
                 }
-            }
-        });
+            },
+            motherPortrait: motherPortrait,
+            girlPortrait: girlPortrait,
+            deathPortrait: deathPortrait,
+            defaultLeftSprite: motherPortrait,
+            leftSpeakerKey: "Anne",
+            rightSpeakerKey: "Ölüm"
+        );
     }
 }

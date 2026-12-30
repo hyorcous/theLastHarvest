@@ -21,6 +21,14 @@ public class ClearableWeed : MonoBehaviour
     private bool isShowingPrompt = false;
     private float warningCooldown = 0f;
 
+    public bool IsInteractableNow => !isCleared && !isClearing && gameObject.activeInHierarchy;
+
+    public bool IsWithinInteractRange(Transform player)
+    {
+        if (player == null) return true;
+        return Vector3.Distance(player.position, transform.position) <= interactRange;
+    }
+
     public string GetResolvedID()
     {
         if (!string.IsNullOrEmpty(weedID))

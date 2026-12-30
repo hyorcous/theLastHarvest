@@ -402,8 +402,22 @@ public class SoilTile : MonoBehaviour
         }
     }
 
+    public bool IsWithinInteractRange(Transform player)
+    {
+        if (player == null) return true;
+        return Vector3.Distance(player.position, transform.position) <= interactDistance;
+    }
+
+    public void SetExternalHover(bool hovered)
+    {
+        if (isHovered == hovered) return;
+        isHovered = hovered;
+        UpdateColor();
+    }
+
     void OnMouseEnter()
     {
+        if (PlayerToolController.Instance != null && PlayerToolController.Instance.isActiveAndEnabled) return;
         if (PauseMenuManager.isPaused || PlayerToolController.isInventoryOpen) return;
         if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
         isHovered = true;
@@ -412,6 +426,7 @@ public class SoilTile : MonoBehaviour
 
     void OnMouseExit()
     {
+        if (PlayerToolController.Instance != null && PlayerToolController.Instance.isActiveAndEnabled) return;
         isHovered = false;
         UpdateColor();
     }
@@ -474,6 +489,8 @@ public class SoilTile : MonoBehaviour
 
         switch (currentTool)
         {
+            case PlayerToolController.Tool.None:
+                break;
             case PlayerToolController.Tool.Hoe:
                 if (CanPlow())
                 {
@@ -807,7 +824,7 @@ public class SoilTile : MonoBehaviour
 
         Vector3 startPos = visualObj.transform.position;
         Vector3 startScale = visualObj.transform.localScale;
-        float duration = 0.24f;
+        float duration = 0.34f;
         float elapsed = 0f;
 
         while (elapsed < duration)
@@ -928,12 +945,14 @@ public class SoilTile : MonoBehaviour
 
             if (hovered)
             {
+                float boost = Mathf.Max(hoverBrightnessMultiplier, 1.34f);
                 finalColor = new Color(
-                    Mathf.Clamp01(finalColor.r * hoverBrightnessMultiplier),
-                    Mathf.Clamp01(finalColor.g * hoverBrightnessMultiplier),
-                    Mathf.Clamp01(finalColor.b * hoverBrightnessMultiplier),
+                    Mathf.Clamp01(finalColor.r * boost),
+                    Mathf.Clamp01(finalColor.g * boost),
+                    Mathf.Clamp01(finalColor.b * boost),
                     finalColor.a
                 );
+                finalColor = Color.Lerp(finalColor, new Color(1f, 0.90f, 0.56f, finalColor.a), 0.24f);
             }
 
             r.GetPropertyBlock(soilPropBlock);

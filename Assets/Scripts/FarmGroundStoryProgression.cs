@@ -9,9 +9,11 @@ public class FarmGroundStoryProgression : MonoBehaviour
 
     [Header("Gün Bazlı Taban Yeşerme (0 = Kuru Kahverengi, 1 = Tam Yemyeşil)")]
     [Range(0f, 1f)] public float day1Lush = 0.00f;
-    [Range(0f, 1f)] public float day2Lush = 0.35f;
+    [Range(0f, 1f)] public float day2Lush = 0.16f;
     [Range(0f, 1f)] public float day3Lush = 0.70f;
     [Range(0f, 1f)] public float day4Lush = 1.00f;
+    [Tooltip("2. gün çiçek açma sinematiği tamamlandığında zeminin ulaşacağı canlı yeşil seviye.")]
+    [Range(0f, 1f)] public float postFlowerCinematicLush = 0.72f;
 
     [Header("Hikâye / Görev Bayrak Katkıları (Opsiyonel)")]
     public bool useStoryFlagBonuses = true;
@@ -29,9 +31,30 @@ public class FarmGroundStoryProgression : MonoBehaviour
 
     public float CurrentLushProgress => currentLushProgress;
     public float TargetLushProgress => targetLushProgress;
+    public bool HasCinematicOverride => hasCinematicOverride;
 
+    private bool hasCinematicOverride = false;
+    private float cinematicProgressOverride = 0f;
     private MaterialPropertyBlock propBlock;
     private static readonly int LushProgressId = Shader.PropertyToID("_LushProgress");
+
+    public void SetCinematicProgressOverride(float progress)
+    {
+        hasCinematicOverride = true;
+        cinematicProgressOverride = Mathf.Clamp01(progress);
+        currentLushProgress = cinematicProgressOverride;
+        targetLushProgress = cinematicProgressOverride;
+        ApplyPropertyBlock(currentLushProgress);
+    }
+
+    public void ClearCinematicProgressOverride(bool snapToCurrentState = false)
+    {
+        hasCinematicOverride = false;
+        if (snapToCurrentState)
+        {
+            ApplyImmediateFromCurrentState();
+        }
+    }
 
     void Awake()
     {
@@ -76,8 +99,9 @@ public class FarmGroundStoryProgression : MonoBehaviour
     void Update()
     {
         if (!Application.isPlaying) return;
+        if (hasCinematicOverride) return;
 
-        // Oyun içi görev bayrakları (balkabağı teslimi, ot temizliği, un tartışması, karnaval)
+        // Oyun içi görev bayrakları (çiçek sinematiği, ot temizliği, un tartışması, karnaval)
         // gün içinde değiştiğinde anında yumuşak geçişi başlat
         int day = GetActiveDay();
         float desired = CalculateLushProgress(day, includeStoryFlags: true);
@@ -103,6 +127,12 @@ public class FarmGroundStoryProgression : MonoBehaviour
             UnityEditor.SceneView.RepaintAll();
 #endif
             return;
+        }
+
+        if (hasCinematicOverride)
+        {
+            if (FlowerBloomCinematic.isCinematicActive) return;
+            hasCinematicOverride = false;
         }
 
         float desired = CalculateLushProgress(day, includeStoryFlags: true);
@@ -147,13 +177,21 @@ public class FarmGroundStoryProgression : MonoBehaviour
         }
 
         float bonus = 0f;
-        if (includeStoryFlags && useStoryFlagBonuses && GameManager.Instance != null)
+        if (includeStoryFlags && GameManager.Instance != null)
         {
             GameManager gm = GameManager.Instance;
-            if (gm.weedQuestDone) bonus += weedQuestBonus;
-            if (gm.hasDeliveredPumpkins) bonus += pumpkinsDeliveredBonus;
-            if (gm.hasResolvedFlourArgument) bonus += flourArgumentResolvedBonus;
-            if (gm.hasStartedCarnival) bonus += carnivalStartedBonus;
+            if (gm.hasSeenFlowerBloomCinematic && (clampedDay == 2 || clampedDay == 3))
+            {
+                baseVal = Mathf.Max(baseVal, postFlowerCinematicLush);
+            }
+
+            if (useStoryFlagBonuses)
+            {
+                if (gm.weedQuestDone) bonus += weedQuestBonus;
+                if (gm.hasSeenFlowerBloomCinematic) bonus += pumpkinsDeliveredBonus;
+                if (gm.hasResolvedFlourArgument) bonus += flourArgumentResolvedBonus;
+                if (gm.hasStartedCarnival) bonus += carnivalStartedBonus;
+            }
         }
 
         return Mathf.Clamp01(baseVal + bonus);

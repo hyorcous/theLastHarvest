@@ -11,8 +11,36 @@ public class CozyDialogueUI : MonoBehaviour
     public static CozyDialogueUI Instance { get; private set; }
     public static bool IsOpen => Instance != null && Instance.isOpen;
 
+    [Serializable]
+    public class PortraitFramingOverride
+    {
+        public string textureNameContains;
+        [Range(1f, 3f)] public float zoom = 1.85f;
+        [Range(-0.5f, 0.5f)]
+        [Tooltip("Maske yüksekliğine oranla dikey kaydırma. Pozitif değer görseli yukarı kaydırır (üst boşluğu azaltır).")]
+        public float offsetY = 0f;
+    }
+
     [Header("Daktilo Ayarları")]
     public float charactersPerSecond = 52f;
+
+    [Header("Portre Kadraj Ayarları (Tam Boy -> Belden Yukarı)")]
+    public List<PortraitFramingOverride> portraitFramingOverrides = new List<PortraitFramingOverride>
+    {
+        new PortraitFramingOverride { textureNameContains = "anne", zoom = 1.85f, offsetY = 0.03f },
+        new PortraitFramingOverride { textureNameContains = "mother", zoom = 1.85f, offsetY = 0.03f },
+        new PortraitFramingOverride { textureNameContains = "küçük kız", zoom = 1.90f, offsetY = 0.18f },
+        new PortraitFramingOverride { textureNameContains = "kucuk kiz", zoom = 1.90f, offsetY = 0.18f },
+        new PortraitFramingOverride { textureNameContains = "kız", zoom = 1.90f, offsetY = 0.18f },
+        new PortraitFramingOverride { textureNameContains = "kiz", zoom = 1.90f, offsetY = 0.18f },
+        new PortraitFramingOverride { textureNameContains = "daughter", zoom = 1.90f, offsetY = 0.18f },
+        new PortraitFramingOverride { textureNameContains = "girl", zoom = 1.90f, offsetY = 0.18f },
+        new PortraitFramingOverride { textureNameContains = "npc_kırmızı", zoom = 1.85f, offsetY = 0.02f },
+        new PortraitFramingOverride { textureNameContains = "npc_kirmizi", zoom = 1.85f, offsetY = 0.02f },
+        new PortraitFramingOverride { textureNameContains = "npc_sarı", zoom = 1.85f, offsetY = 0.02f },
+        new PortraitFramingOverride { textureNameContains = "npc_sari", zoom = 1.85f, offsetY = 0.02f },
+        new PortraitFramingOverride { textureNameContains = "npc_siyah", zoom = 1.85f, offsetY = 0.02f }
+    };
 
     private static readonly Color PanelBgColor = new Color(0.085f, 0.076f, 0.068f, 0.92f);
     private static readonly Color PanelBorderColor = new Color(0.95f, 0.88f, 0.74f, 0.46f);
@@ -26,7 +54,7 @@ public class CozyDialogueUI : MonoBehaviour
     private static readonly Color NeutralPortraitColor = new Color(0.75f, 0.72f, 0.68f, 0.92f);
 
     private static readonly Regex SpeakerHeaderRegex = new Regex(
-        @"^\s*(?:<b>)?\s*([^<\r\n:]{1,42}):\s*(?:</b>)?\s*(?:\r?\n)+\s*",
+        @"^\s*(?:<b>)?\s*([^<\r\n:]{1,42}):\s*(?:</b>)?\s*(?:\r?\n|\s)+",
         RegexOptions.Compiled
     );
 
@@ -34,13 +62,20 @@ public class CozyDialogueUI : MonoBehaviour
     private CanvasGroup rootCanvasGroup;
     private Sprite roundedPanelSprite;
 
-    // Portre yuvaları (Texture2D için RawImage, Sprite için Image)
+    // Portre yuvaları (RectMask2D çerçeve içinde Texture2D için RawImage, Sprite için Image)
     private RectTransform leftPortraitRect;
     private RawImage leftPortraitRaw;
     private Image leftPortraitImg;
     private RectTransform rightPortraitRect;
     private RawImage rightPortraitRaw;
     private Image rightPortraitImg;
+
+    private const float DefaultPortraitHeightRatio = 0.55f;
+    private const float PortraitFrameWidth = 410f;
+    private const float PortraitFrameHeight = 590f;
+    private const float PortraitCornerMarginX = 16f;
+    private const float ActivePortraitScale = 1.03f;
+    private const float DimPortraitScale = 0.97f;
 
     // Diyalog kutusu bileşenleri
     private GameObject speakerBadgeObj;
@@ -72,9 +107,13 @@ public class CozyDialogueUI : MonoBehaviour
     public static bool IsNpcSpeaking(string speaker = null)
     {
         if (!IsOpen || !Instance.currentLineHasWords) return false;
-        string current = Instance.currentSpeaker;
-        if (current.IndexOf("Ölüm", StringComparison.OrdinalIgnoreCase) >= 0) return false;
-        if (!string.IsNullOrEmpty(speaker) && current.IndexOf(speaker, StringComparison.OrdinalIgnoreCase) < 0) return false;
+        string current = NormalizeTurkish((Instance.currentSpeaker ?? "").ToLowerInvariant());
+        if (current.Contains("olum") || current.Contains("azrail") || current.Contains("death")) return false;
+        if (!string.IsNullOrEmpty(speaker))
+        {
+            string target = NormalizeTurkish(speaker.ToLowerInvariant());
+            if (!current.Contains(target)) return false;
+        }
         return !Instance.isCurrentLineComplete || Time.unscaledTime - Instance.lineCompletedAt < 1.2f;
     }
     private string[] currentLines;
@@ -86,6 +125,17 @@ public class CozyDialogueUI : MonoBehaviour
     private string activeRightKey = "Ölüm";
     private bool hasLeftPortrait = false;
     private bool hasRightPortrait = false;
+
+    private Sprite dialogueMotherPortrait;
+    private Sprite dialogueGirlPortrait;
+    private Sprite dialogueDeathPortrait;
+    private Texture2D baseLeftTexture;
+    private Texture2D baseRightTexture;
+    private Sprite baseLeftSprite;
+    private Sprite baseRightSprite;
+    private float currentPortraitHeightRatio = DefaultPortraitHeightRatio;
+    private float currentLeftOffsetX = 0f;
+    private float currentRightOffsetX = 0f;
 
     private Color targetLeftPortraitColor = Color.white;
     private Color targetRightPortraitColor = Color.white;
@@ -131,15 +181,50 @@ public class CozyDialogueUI : MonoBehaviour
         Texture2D rightPortrait = null,
         string leftSpeakerKey = "Eski Fener Bekçisi",
         string rightSpeakerKey = "Ölüm",
-        float portraitHeightRatio = 0.55f,
-        float leftOffsetX = -30f,
-        float rightOffsetX = 10f)
+        float portraitHeightRatio = DefaultPortraitHeightRatio,
+        float leftOffsetX = 0f,
+        float rightOffsetX = 0f)
     {
-        EnsureInstance().StartDialogue(
+        CozyDialogueUI ui = EnsureInstance();
+        ui.dialogueMotherPortrait = null;
+        ui.dialogueGirlPortrait = null;
+        ui.dialogueDeathPortrait = null;
+        ui.StartDialogue(
             lines,
             onComplete,
             leftPortrait,
             rightPortrait,
+            leftSpeakerKey,
+            rightSpeakerKey,
+            portraitHeightRatio,
+            leftOffsetX,
+            rightOffsetX
+        );
+    }
+
+    public static void ShowWithPortraits(
+        string[] lines,
+        Action onComplete = null,
+        Sprite motherPortrait = null,
+        Sprite girlPortrait = null,
+        Sprite deathPortrait = null,
+        Sprite defaultLeftSprite = null,
+        string leftSpeakerKey = "Anne",
+        string rightSpeakerKey = "Ölüm",
+        float portraitHeightRatio = DefaultPortraitHeightRatio,
+        float leftOffsetX = 0f,
+        float rightOffsetX = 0f)
+    {
+        CozyDialogueUI ui = EnsureInstance();
+        ui.dialogueMotherPortrait = motherPortrait;
+        ui.dialogueGirlPortrait = girlPortrait;
+        ui.dialogueDeathPortrait = deathPortrait;
+        Sprite rightSprite = deathPortrait != null ? deathPortrait : (GameManager.Instance != null ? GameManager.Instance.deathPortrait : null);
+        ui.StartDialogue(
+            lines,
+            onComplete,
+            defaultLeftSprite,
+            rightSprite,
             leftSpeakerKey,
             rightSpeakerKey,
             portraitHeightRatio,
@@ -205,6 +290,13 @@ public class CozyDialogueUI : MonoBehaviour
         onCompleteCallback = onComplete;
         activeLeftKey = string.IsNullOrEmpty(leftSpeakerKey) ? "Eski Fener Bekçisi" : leftSpeakerKey;
         activeRightKey = string.IsNullOrEmpty(rightSpeakerKey) ? "Ölüm" : rightSpeakerKey;
+        baseLeftTexture = leftPortrait;
+        baseRightTexture = rightPortrait;
+        baseLeftSprite = null;
+        baseRightSprite = null;
+        currentPortraitHeightRatio = portraitHeightRatio;
+        currentLeftOffsetX = leftOffsetX;
+        currentRightOffsetX = rightOffsetX;
 
         ConfigureTexturePortraits(leftPortrait, rightPortrait, portraitHeightRatio, leftOffsetX, rightOffsetX);
         OpenPanelInternal();
@@ -235,6 +327,13 @@ public class CozyDialogueUI : MonoBehaviour
         onCompleteCallback = onComplete;
         activeLeftKey = string.IsNullOrEmpty(leftSpeakerKey) ? "Eski Fener Bekçisi" : leftSpeakerKey;
         activeRightKey = string.IsNullOrEmpty(rightSpeakerKey) ? "Ölüm" : rightSpeakerKey;
+        baseLeftTexture = null;
+        baseRightTexture = null;
+        baseLeftSprite = leftPortraitSprite;
+        baseRightSprite = rightPortraitSprite;
+        currentPortraitHeightRatio = portraitHeightRatio;
+        currentLeftOffsetX = leftOffsetX;
+        currentRightOffsetX = rightOffsetX;
 
         ConfigureSpritePortraits(leftPortraitSprite, rightPortraitSprite, portraitHeightRatio, leftOffsetX, rightOffsetX);
         OpenPanelInternal();
@@ -318,6 +417,13 @@ public class CozyDialogueUI : MonoBehaviour
         revealedCharsFloat = 0f;
         lastRenderedChars = -1;
         isCurrentLineComplete = false;
+        dialogueMotherPortrait = null;
+        dialogueGirlPortrait = null;
+        dialogueDeathPortrait = null;
+        baseLeftTexture = null;
+        baseRightTexture = null;
+        baseLeftSprite = null;
+        baseRightSprite = null;
 
         if (dialogueRoot != null && dialogueRoot.activeSelf)
         {
@@ -433,6 +539,9 @@ public class CozyDialogueUI : MonoBehaviour
         currentSpeaker = speakerName ?? "";
         currentLineHasWords = HasSpokenWords(body);
 
+        // Konuşmacı etiketine göre Anne / Küçük Kız / Ölüm portrelerini otomatik eşleştir
+        ApplyAutoPortraitsForSpeaker(speakerName);
+
         // Aktif konuşmacıya göre portre parlaklığını ayarla
         UpdatePortraitTargetsForSpeaker(rawLine, speakerName);
 
@@ -487,10 +596,197 @@ public class CozyDialogueUI : MonoBehaviour
         }
     }
 
+    Sprite ResolveMotherPortrait()
+    {
+        if (dialogueMotherPortrait != null) return dialogueMotherPortrait;
+        return GameManager.Instance != null ? GameManager.Instance.motherPortrait : null;
+    }
+
+    Sprite ResolveGirlPortrait()
+    {
+        if (dialogueGirlPortrait != null) return dialogueGirlPortrait;
+        return GameManager.Instance != null ? GameManager.Instance.girlPortrait : null;
+    }
+
+    Sprite ResolveDeathPortrait()
+    {
+        if (dialogueDeathPortrait != null) return dialogueDeathPortrait;
+        return GameManager.Instance != null ? GameManager.Instance.deathPortrait : null;
+    }
+
+    static bool ContainsSpeaker(string speaker, string token)
+    {
+        if (string.IsNullOrEmpty(speaker) || string.IsNullOrEmpty(token)) return false;
+        return speaker.IndexOf(token, StringComparison.OrdinalIgnoreCase) >= 0;
+    }
+
+    void ApplyAutoPortraitsForSpeaker(string speakerName)
+    {
+        if (string.IsNullOrEmpty(speakerName)) return;
+
+        // Yalnızca satır başındaki konuşmacı rozetini kontrol et (diyalog gövdesindeki "Kızım..." / "Anne..." kelimeleri asla eşleşmez)
+        string norm = NormalizeTurkish(speakerName.ToLowerInvariant());
+        bool isDeathSpeaker = norm.Contains("olum") || norm.Contains("azrail") || norm.Contains("death");
+        bool isMotherSpeaker = norm.Contains("anne") || norm.Contains("mother");
+        bool isGirlSpeaker = norm.Contains("kucuk kiz") || norm.Contains("kiz") || norm.Contains("daughter") || norm.Contains("girl");
+
+        if (isMotherSpeaker)
+        {
+            Sprite s = ResolveMotherPortrait();
+            if (s != null)
+            {
+                SetLeftSpritePortrait(s);
+                activeLeftKey = speakerName;
+                EnsureRightDeathPortrait();
+            }
+        }
+        else if (isGirlSpeaker)
+        {
+            Sprite s = ResolveGirlPortrait();
+            if (s != null)
+            {
+                SetLeftSpritePortrait(s);
+                activeLeftKey = speakerName;
+                EnsureRightDeathPortrait();
+            }
+        }
+        else if (isDeathSpeaker)
+        {
+            EnsureRightDeathPortrait();
+            activeRightKey = speakerName;
+        }
+        else if (baseLeftSprite == null && baseLeftTexture == null)
+        {
+            SetLeftPortraitVisible(false);
+        }
+    }
+
+    static string NormalizeTurkish(string s)
+    {
+        if (string.IsNullOrEmpty(s)) return "";
+        return s.Replace('ı', 'i')
+                .Replace('İ', 'i')
+                .Replace('ü', 'u')
+                .Replace('ö', 'o')
+                .Replace('ç', 'c')
+                .Replace('ş', 's')
+                .Replace('ğ', 'g');
+    }
+
+    void ResolvePortraitFraming(string assetName, float rawWidth, float rawHeight, out float zoom, out float offsetY)
+    {
+        zoom = 1f;
+        offsetY = 0f;
+        if (string.IsNullOrEmpty(assetName)) return;
+
+        string lower = assetName.ToLowerInvariant();
+        string ascii = NormalizeTurkish(lower);
+
+        // Zaten belden yukarı kadrajlı portreleri 1.0x koru
+        if (ascii.Contains("death") || ascii.Contains("keeper"))
+            return;
+
+        if (portraitFramingOverrides != null)
+        {
+            for (int i = 0; i < portraitFramingOverrides.Count; i++)
+            {
+                PortraitFramingOverride ov = portraitFramingOverrides[i];
+                if (ov == null || string.IsNullOrEmpty(ov.textureNameContains)) continue;
+
+                string keyLower = ov.textureNameContains.ToLowerInvariant();
+                string keyAscii = NormalizeTurkish(keyLower);
+                if (lower.Contains(keyLower) || ascii.Contains(keyAscii))
+                {
+                    zoom = Mathf.Clamp(ov.zoom, 1f, 3f);
+                    offsetY = Mathf.Clamp(ov.offsetY, -0.5f, 0.5f);
+                    return;
+                }
+            }
+        }
+    }
+
+    void SetLeftSpritePortrait(Sprite sprite)
+    {
+        if (sprite == null || sprite.rect.height <= 0f) return;
+        hasLeftPortrait = true;
+        leftPortraitRect.gameObject.SetActive(true);
+        leftPortraitRaw.gameObject.SetActive(false);
+        leftPortraitImg.gameObject.SetActive(true);
+        leftPortraitImg.sprite = sprite;
+        string assetName = sprite.texture != null ? sprite.texture.name : sprite.name;
+        ApplyPortraitFramingLayout(leftPortraitRect, leftPortraitImg.rectTransform, assetName, sprite.rect.width, sprite.rect.height, currentLeftOffsetX, isRight: false);
+    }
+
+    void SetLeftPortraitVisible(bool visible)
+    {
+        hasLeftPortrait = visible;
+        if (leftPortraitRect != null) leftPortraitRect.gameObject.SetActive(visible);
+    }
+
+    void EnsureRightDeathPortrait()
+    {
+        if (hasRightPortrait && rightPortraitRect != null && rightPortraitRect.gameObject.activeSelf)
+            return;
+
+        Sprite death = ResolveDeathPortrait();
+        if (death == null || death.rect.height <= 0f) return;
+
+        hasRightPortrait = true;
+        rightPortraitRect.gameObject.SetActive(true);
+        rightPortraitRaw.gameObject.SetActive(false);
+        rightPortraitImg.gameObject.SetActive(true);
+        rightPortraitImg.sprite = death;
+        rightPortraitImg.color = NeutralPortraitColor;
+        string assetName = death.texture != null ? death.texture.name : death.name;
+        ApplyPortraitFramingLayout(rightPortraitRect, rightPortraitImg.rectTransform, assetName, death.rect.width, death.rect.height, currentRightOffsetX, isRight: true);
+    }
+
+    void ApplyPortraitFramingLayout(
+        RectTransform slotRect,
+        RectTransform contentRect,
+        string assetName,
+        float rawWidth,
+        float rawHeight,
+        float offsetX,
+        bool isRight)
+    {
+        float aspect = (rawWidth > 0f && rawHeight > 0f) ? Mathf.Clamp(rawWidth / rawHeight, 0.35f, 2.0f) : 0.695f;
+        ResolvePortraitFraming(assetName, rawWidth, rawHeight, out float zoom, out float offsetY);
+
+        // Maske çerçevesi ekranın tam alt köşesine (y = 0) sabit boyutta oturur
+        slotRect.anchorMin = isRight ? new Vector2(1f, 0f) : new Vector2(0f, 0f);
+        slotRect.anchorMax = isRight ? new Vector2(1f, 0f) : new Vector2(0f, 0f);
+        slotRect.pivot = new Vector2(0.5f, 0f);
+        slotRect.sizeDelta = new Vector2(PortraitFrameWidth, PortraitFrameHeight);
+
+        float clampedOffsetX = Mathf.Clamp(offsetX, -12f, 40f);
+        float cornerCenterX = PortraitCornerMarginX + PortraitFrameWidth * 0.5f + clampedOffsetX;
+        slotRect.anchoredPosition = new Vector2(isRight ? -cornerCenterX : cornerCenterX, 0f);
+        slotRect.localScale = Vector3.one;
+
+        // İç portre görseli en-boy oranını koruyarak maske içinde üstten hizalanır (tam boy -> belden yukarı kırpılır)
+        if (contentRect != null)
+        {
+            float contentHeight = PortraitFrameHeight * zoom;
+            float contentWidth = contentHeight * aspect;
+            if (zoom <= 1.01f && contentWidth > PortraitFrameWidth)
+            {
+                float fit = PortraitFrameWidth / contentWidth;
+                contentWidth = PortraitFrameWidth;
+                contentHeight *= fit;
+            }
+
+            contentRect.anchorMin = new Vector2(0.5f, 1f);
+            contentRect.anchorMax = new Vector2(0.5f, 1f);
+            contentRect.pivot = new Vector2(0.5f, 1f);
+            contentRect.sizeDelta = new Vector2(contentWidth, contentHeight);
+            contentRect.anchoredPosition = new Vector2(0f, offsetY * PortraitFrameHeight);
+            contentRect.localScale = Vector3.one;
+        }
+    }
+
     void ConfigureTexturePortraits(Texture2D leftTex, Texture2D rightTex, float heightRatio, float leftOffsetX, float rightOffsetX)
     {
-        float refHeight = 1080f * Mathf.Clamp(heightRatio, 0.25f, 0.85f);
-
         hasLeftPortrait = leftTex != null && leftTex.height > 0;
         leftPortraitRect.gameObject.SetActive(hasLeftPortrait);
         if (hasLeftPortrait)
@@ -499,11 +795,7 @@ public class CozyDialogueUI : MonoBehaviour
             leftPortraitImg.gameObject.SetActive(false);
             leftPortraitRaw.texture = leftTex;
             leftPortraitRaw.color = NeutralPortraitColor;
-
-            float aspect = (float)leftTex.width / leftTex.height;
-            leftPortraitRect.sizeDelta = new Vector2(refHeight * aspect, refHeight);
-            leftPortraitRect.anchoredPosition = new Vector2(leftOffsetX, 0f);
-            leftPortraitRect.localScale = Vector3.one;
+            ApplyPortraitFramingLayout(leftPortraitRect, leftPortraitRaw.rectTransform, leftTex.name, leftTex.width, leftTex.height, leftOffsetX, isRight: false);
         }
 
         hasRightPortrait = rightTex != null && rightTex.height > 0;
@@ -514,18 +806,16 @@ public class CozyDialogueUI : MonoBehaviour
             rightPortraitImg.gameObject.SetActive(false);
             rightPortraitRaw.texture = rightTex;
             rightPortraitRaw.color = NeutralPortraitColor;
-
-            float aspect = (float)rightTex.width / rightTex.height;
-            rightPortraitRect.sizeDelta = new Vector2(refHeight * aspect, refHeight);
-            rightPortraitRect.anchoredPosition = new Vector2(-rightOffsetX, 0f);
-            rightPortraitRect.localScale = Vector3.one;
+            ApplyPortraitFramingLayout(rightPortraitRect, rightPortraitRaw.rectTransform, rightTex.name, rightTex.width, rightTex.height, rightOffsetX, isRight: true);
+        }
+        else
+        {
+            EnsureRightDeathPortrait();
         }
     }
 
     void ConfigureSpritePortraits(Sprite leftSprite, Sprite rightSprite, float heightRatio, float leftOffsetX, float rightOffsetX)
     {
-        float refHeight = 1080f * Mathf.Clamp(heightRatio, 0.25f, 0.85f);
-
         hasLeftPortrait = leftSprite != null && leftSprite.rect.height > 0f;
         leftPortraitRect.gameObject.SetActive(hasLeftPortrait);
         if (hasLeftPortrait)
@@ -534,11 +824,8 @@ public class CozyDialogueUI : MonoBehaviour
             leftPortraitImg.gameObject.SetActive(true);
             leftPortraitImg.sprite = leftSprite;
             leftPortraitImg.color = NeutralPortraitColor;
-
-            float aspect = leftSprite.rect.width / leftSprite.rect.height;
-            leftPortraitRect.sizeDelta = new Vector2(refHeight * aspect, refHeight);
-            leftPortraitRect.anchoredPosition = new Vector2(leftOffsetX, 0f);
-            leftPortraitRect.localScale = Vector3.one;
+            string leftName = leftSprite.texture != null ? leftSprite.texture.name : leftSprite.name;
+            ApplyPortraitFramingLayout(leftPortraitRect, leftPortraitImg.rectTransform, leftName, leftSprite.rect.width, leftSprite.rect.height, leftOffsetX, isRight: false);
         }
 
         hasRightPortrait = rightSprite != null && rightSprite.rect.height > 0f;
@@ -549,11 +836,12 @@ public class CozyDialogueUI : MonoBehaviour
             rightPortraitImg.gameObject.SetActive(true);
             rightPortraitImg.sprite = rightSprite;
             rightPortraitImg.color = NeutralPortraitColor;
-
-            float aspect = rightSprite.rect.width / rightSprite.rect.height;
-            rightPortraitRect.sizeDelta = new Vector2(refHeight * aspect, refHeight);
-            rightPortraitRect.anchoredPosition = new Vector2(-rightOffsetX, 0f);
-            rightPortraitRect.localScale = Vector3.one;
+            string rightName = rightSprite.texture != null ? rightSprite.texture.name : rightSprite.name;
+            ApplyPortraitFramingLayout(rightPortraitRect, rightPortraitImg.rectTransform, rightName, rightSprite.rect.width, rightSprite.rect.height, rightOffsetX, isRight: true);
+        }
+        else
+        {
+            EnsureRightDeathPortrait();
         }
     }
 
@@ -567,16 +855,16 @@ public class CozyDialogueUI : MonoBehaviour
         if (leftSpeaking && !rightSpeaking)
         {
             targetLeftPortraitColor = ActivePortraitColor;
-            targetLeftPortraitScale = Vector3.one * 1.025f;
+            targetLeftPortraitScale = Vector3.one * ActivePortraitScale;
             targetRightPortraitColor = DimPortraitColor;
-            targetRightPortraitScale = Vector3.one * 0.97f;
+            targetRightPortraitScale = Vector3.one * DimPortraitScale;
         }
         else if (rightSpeaking && !leftSpeaking)
         {
             targetLeftPortraitColor = DimPortraitColor;
-            targetLeftPortraitScale = Vector3.one * 0.97f;
+            targetLeftPortraitScale = Vector3.one * DimPortraitScale;
             targetRightPortraitColor = ActivePortraitColor;
-            targetRightPortraitScale = Vector3.one * 1.025f;
+            targetRightPortraitScale = Vector3.one * ActivePortraitScale;
         }
         else
         {
@@ -612,16 +900,18 @@ public class CozyDialogueUI : MonoBehaviour
 
     static bool MatchesSpeaker(string parsedSpeaker, string rawLine, string key)
     {
-        if (string.IsNullOrEmpty(key)) return false;
+        if (string.IsNullOrEmpty(key) || string.IsNullOrEmpty(parsedSpeaker)) return false;
 
-        if (!string.IsNullOrEmpty(parsedSpeaker) &&
-            parsedSpeaker.IndexOf(key, StringComparison.OrdinalIgnoreCase) >= 0)
+        string speakerNorm = NormalizeTurkish(parsedSpeaker.ToLowerInvariant());
+        string keyNorm = NormalizeTurkish(key.ToLowerInvariant());
+
+        bool keyIsDeath = keyNorm.Contains("olum") || keyNorm.Contains("azrail") || keyNorm.Contains("death");
+        if (keyIsDeath && (speakerNorm.Contains("olum") || speakerNorm.Contains("azrail") || speakerNorm.Contains("death")))
         {
             return true;
         }
 
-        return !string.IsNullOrEmpty(rawLine) &&
-               rawLine.IndexOf(key, StringComparison.OrdinalIgnoreCase) >= 0;
+        return speakerNorm.Contains(keyNorm);
     }
 
     static void ParseSpeakerAndBody(string rawLine, out string speaker, out string body)
@@ -885,28 +1175,41 @@ public class CozyDialogueUI : MonoBehaviour
         slotRect = slotObj.AddComponent<RectTransform>();
         slotRect.anchorMin = isRight ? new Vector2(1f, 0f) : new Vector2(0f, 0f);
         slotRect.anchorMax = isRight ? new Vector2(1f, 0f) : new Vector2(0f, 0f);
-        slotRect.pivot = isRight ? new Vector2(1f, 0f) : new Vector2(0f, 0f);
-        slotRect.sizeDelta = new Vector2(400f, 580f);
+        slotRect.pivot = new Vector2(0.5f, 0f);
+        slotRect.sizeDelta = new Vector2(PortraitFrameWidth, PortraitFrameHeight);
+        float cornerCenterX = PortraitCornerMarginX + PortraitFrameWidth * 0.5f;
+        slotRect.anchoredPosition = new Vector2(isRight ? -cornerCenterX : cornerCenterX, 0f);
+
+        GameObject maskObj = new GameObject("PortraitMaskFrame");
+        maskObj.transform.SetParent(slotObj.transform, false);
+        RectTransform maskRect = maskObj.AddComponent<RectTransform>();
+        maskRect.anchorMin = Vector2.zero;
+        maskRect.anchorMax = Vector2.one;
+        maskRect.offsetMin = Vector2.zero;
+        maskRect.offsetMax = Vector2.zero;
+        maskObj.AddComponent<RectMask2D>();
 
         GameObject rawObj = new GameObject("TexturePortrait");
-        rawObj.transform.SetParent(slotObj.transform, false);
+        rawObj.transform.SetParent(maskObj.transform, false);
         RectTransform rawRect = rawObj.AddComponent<RectTransform>();
-        rawRect.anchorMin = Vector2.zero;
-        rawRect.anchorMax = Vector2.one;
-        rawRect.offsetMin = Vector2.zero;
-        rawRect.offsetMax = Vector2.zero;
+        rawRect.anchorMin = new Vector2(0.5f, 1f);
+        rawRect.anchorMax = new Vector2(0.5f, 1f);
+        rawRect.pivot = new Vector2(0.5f, 1f);
+        rawRect.anchoredPosition = Vector2.zero;
+        rawRect.sizeDelta = new Vector2(PortraitFrameWidth, PortraitFrameHeight);
 
         rawImg = rawObj.AddComponent<RawImage>();
         rawImg.raycastTarget = false;
         rawObj.SetActive(false);
 
         GameObject imgObj = new GameObject("SpritePortrait");
-        imgObj.transform.SetParent(slotObj.transform, false);
+        imgObj.transform.SetParent(maskObj.transform, false);
         RectTransform imgRect = imgObj.AddComponent<RectTransform>();
-        imgRect.anchorMin = Vector2.zero;
-        imgRect.anchorMax = Vector2.one;
-        imgRect.offsetMin = Vector2.zero;
-        imgRect.offsetMax = Vector2.zero;
+        imgRect.anchorMin = new Vector2(0.5f, 1f);
+        imgRect.anchorMax = new Vector2(0.5f, 1f);
+        imgRect.pivot = new Vector2(0.5f, 1f);
+        imgRect.anchoredPosition = Vector2.zero;
+        imgRect.sizeDelta = new Vector2(PortraitFrameWidth, PortraitFrameHeight);
 
         spriteImg = imgObj.AddComponent<Image>();
         spriteImg.preserveAspect = true;

@@ -30,6 +30,7 @@ public class PlayerToolController : MonoBehaviour
     private static float sharedYaw = DefaultYaw;
     private static float sharedPitch = DefaultPitch;
     private static bool hasSavedOrbitAngle = false;
+    private static bool hasInitializedStartingTool = false;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetSharedCameraState()
@@ -44,6 +45,7 @@ public class PlayerToolController : MonoBehaviour
         sharedYaw = DefaultYaw;
         sharedPitch = DefaultPitch;
         hasSavedOrbitAngle = false;
+        hasInitializedStartingTool = false;
     }
 
     public static void SetSharedMouseSensitivity(float sensitivity)
@@ -56,8 +58,8 @@ public class PlayerToolController : MonoBehaviour
         }
     }
 
-    public enum Tool { Hoe = 1, Seeds = 2, WateringCan = 3, Scythe = 4 }
-    public Tool currentTool = Tool.Hoe;
+    public enum Tool { None = 0, Hoe = 1, Seeds = 2, WateringCan = 3, Scythe = 4 }
+    public Tool currentTool = Tool.None;
 
     public enum FarmActionType
     {
@@ -143,9 +145,9 @@ public class PlayerToolController : MonoBehaviour
     };
 
     [Header("Çekip Koparma (Hasat) Ayarları")]
-    public float harvestPullDuration = 0.85f;
+    public float harvestPullDuration = 2.1f;
     [SerializeField, HideInInspector]
-    private float pullBaseDuration = 0.85f;
+    private float pullBaseDuration = 2.1212f;
 
     public float HarvestHoldDuration => harvestPullDuration;
     public bool IsPullingHarvest => activePullTile != null;
@@ -230,6 +232,7 @@ public class PlayerToolController : MonoBehaviour
     private Vector3 pullVisualOrigLocalPos = Vector3.zero;
     private Vector3 pullVisualOrigLocalScale = Vector3.one;
     private float pullProgress = 0f;
+    private SoilTile hoveredSoilTile = null;
 
     private string notificationText = "";
     private float notificationTimer = 0f;
@@ -245,12 +248,26 @@ public class PlayerToolController : MonoBehaviour
 
     void OnDisable()
     {
+        ClearAimHoverAndReticle();
         CancelActiveFarmAction();
         CancelHarvestPull();
+        if (Cursor.lockState != CursorLockMode.None)
+            Cursor.lockState = CursorLockMode.None;
+        if (!DuckShootingManager.IsAnyPlaying)
+            Cursor.visible = true;
+    }
+
+    void OnApplicationFocus(bool hasFocus)
+    {
+        if (hasFocus)
+        {
+            UpdateCursorLockState();
+        }
     }
 
     void OnDestroy()
     {
+        ClearAimHoverAndReticle();
         CancelActiveFarmAction();
         CancelHarvestPull();
         SceneManager.sceneLoaded -= OnSceneLoaded;
@@ -266,15 +283,23 @@ public class PlayerToolController : MonoBehaviour
 
     void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
+        ClearAimHoverAndReticle();
         CancelActiveFarmAction();
         CancelHarvestPull();
         isInventoryOpen = false;
         RebindPlayerAndCamera();
+        UpdateCursorLockState();
     }
 
     void Start()
     {
         RebindPlayerAndCamera(playerTransform);
+
+        if (!hasInitializedStartingTool)
+        {
+            currentTool = Tool.None;
+            hasInitializedStartingTool = true;
+        }
 
         // IslandScene veya FarmScene açıldığında o sahnedeki kamera ayarlarını tek referans olarak kilitle
         string activeScene = SceneManager.GetActiveScene().name;
@@ -339,6 +364,8 @@ public class PlayerToolController : MonoBehaviour
         }
 
         CachePlayerAnimator();
+        RefreshToolVisualsNow();
+        UpdateCursorLockState();
     }
 
     public void RebindPlayerAndCamera(Transform explicitPlayer = null)
@@ -518,7 +545,7 @@ public class PlayerToolController : MonoBehaviour
         }
     }
 
-    void RefreshToolVisualsNow()
+    public void RefreshToolVisualsNow()
     {
         if (cachedToolVisuals == null && playerTransform != null)
         {
@@ -527,6 +554,83 @@ public class PlayerToolController : MonoBehaviour
         if (cachedToolVisuals != null)
         {
             cachedToolVisuals.RefreshVisualsNow();
+        }
+    }
+
+    public void SetTool(Tool tool)
+    {
+        currentTool = tool;
+        RefreshToolVisualsNow();
+    }
+
+    void ToggleOrSelectTool(Tool tool)
+    {
+        currentTool = (currentTool == tool) ? Tool.None : tool;
+        RefreshToolVisualsNow();
+    }
+
+    public static bool IsMinigameActive()
+    {
+        if (DuckShootingManager.IsAnyActive || RingTossManager.IsAnyActive || WhackAMoleManager.IsAnyActive)
+            return true;
+
+        string active = SceneManager.GetActiveScene().name;
+        if (active == "DuckShootingScene" || active == "DuckShootingBlockout" ||
+            active == "RingTossScene" || active == "WhackAMoleScene")
+            return true;
+
+        return SceneManager.GetSceneByName("DuckShootingScene").isLoaded ||
+               SceneManager.GetSceneByName("DuckShootingBlockout").isLoaded ||
+               SceneManager.GetSceneByName("RingTossScene").isLoaded ||
+               SceneManager.GetSceneByName("WhackAMoleScene").isLoaded;
+    }
+
+    public static bool IsFreeCursorHoldActive => !IsGameplayBlockedForCursor() && Input.GetKey(KeyCode.LeftAlt);
+
+    public static bool IsGameplayBlockedForCursor()
+    {
+        string sceneName = SceneManager.GetActiveScene().name;
+        if (string.IsNullOrEmpty(sceneName) || sceneName == "MainMenu" || sceneName == "IntroScene")
+            return true;
+
+        if (PauseMenuManager.isPaused) return true;
+        if (NPCDialogue.isDialogueActive) return true;
+        if (CozyDialogueUI.IsOpen) return true;
+        if (isInventoryOpen) return true;
+        if (QuestJournalUI.IsVisible || QuestJournalUI.ShowJournal) return true;
+        if (EndingManager.isEndingActive) return true;
+        if (CarnivalManager.IsCelebrationScreenOpen) return true;
+        if (IsMinigameActive()) return true;
+        if (SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping) return true;
+        if (FlowerBloomCinematic.isCinematicActive) return true;
+        if (SceneFader.IsFading) return true;
+        if (Time.timeScale <= 0.0001f) return true;
+#if UNITY_EDITOR
+        if (DevDebugPanel.IsOpen) return true;
+#endif
+        return false;
+    }
+
+    public static bool ShouldUnlockCursor()
+    {
+        return IsGameplayBlockedForCursor() || Input.GetKey(KeyCode.LeftAlt);
+    }
+
+    void UpdateCursorLockState()
+    {
+        if (ShouldUnlockCursor())
+        {
+            if (Cursor.lockState != CursorLockMode.None)
+                Cursor.lockState = CursorLockMode.None;
+            if (!DuckShootingManager.IsAnyPlaying && !Cursor.visible)
+                Cursor.visible = true;
+        }
+        else
+        {
+            if (Cursor.lockState != CursorLockMode.Locked)
+                Cursor.lockState = CursorLockMode.Locked;
+            if (Cursor.visible)
+                Cursor.visible = false;
         }
     }
 
@@ -894,9 +998,9 @@ public class PlayerToolController : MonoBehaviour
         // Olgun ekin 3D görseline gerilim / çekme hissi uygula
         if (activePullVisual != null)
         {
-            float wobbleAmp = 0.024f * (0.35f + 0.65f * pullProgress);
-            float wobbleX = Mathf.Sin(Time.time * 42f) * wobbleAmp;
-            float wobbleZ = Mathf.Cos(Time.time * 36f) * wobbleAmp * 0.6f;
+            float wobbleAmp = 0.022f * (0.35f + 0.65f * pullProgress);
+            float wobbleX = Mathf.Sin(Time.time * 22f) * wobbleAmp;
+            float wobbleZ = Mathf.Cos(Time.time * 19f) * wobbleAmp * 0.6f;
             float liftY = 0.10f * pullProgress;
 
             activePullVisual.localPosition = pullVisualOrigLocalPos + new Vector3(wobbleX, liftY, wobbleZ);
@@ -964,10 +1068,13 @@ public class PlayerToolController : MonoBehaviour
 
     void Update()
     {
+        UpdateCursorLockState();
+
         bool leftClicked = Input.GetMouseButtonDown(0);
 
         if (PauseMenuManager.isPaused)
         {
+            ClearAimHoverAndReticle();
             CancelHarvestPull();
             isInventoryOpen = false;
             if (leftClicked)
@@ -980,6 +1087,7 @@ public class PlayerToolController : MonoBehaviour
         bool isSleeping = SleepDreamManager.Instance != null && SleepDreamManager.Instance.IsSleeping;
         if (NPCDialogue.isDialogueActive || isSleeping || FlowerBloomCinematic.isCinematicActive || SceneFader.IsFading || EndingManager.isEndingActive)
         {
+            ClearAimHoverAndReticle();
             CancelActiveFarmAction();
             CancelHarvestPull();
             isInventoryOpen = false;
@@ -990,6 +1098,7 @@ public class PlayerToolController : MonoBehaviour
 
         if (Time.timeScale <= 0f)
         {
+            ClearAimHoverAndReticle();
             CancelHarvestPull();
             if (leftClicked)
                 Debug.LogWarning($"[PlayerToolController] Sol tık engellendi: Time.timeScale={Time.timeScale}");
@@ -999,39 +1108,35 @@ public class PlayerToolController : MonoBehaviour
         // [J] ile Görev Günlüğünü aç/kapa (envanterle aynı menü durumunu paylaşır)
         if (Input.GetKeyDown(KeyCode.J))
         {
+            ClearAimHoverAndReticle();
             CancelActiveFarmAction();
             CancelHarvestPull();
             QuestJournalUI.Toggle();
-            if (isInventoryOpen)
-            {
-                Cursor.visible = true;
-                Cursor.lockState = CursorLockMode.None;
-            }
+            UpdateCursorLockState();
             return;
         }
 
         // [I] veya [Tab] ile Envanter panelini aç/kapa (günlük açıksa envantere geç)
         if (Input.GetKeyDown(KeyCode.I) || Input.GetKeyDown(KeyCode.Tab))
         {
+            ClearAimHoverAndReticle();
             CancelActiveFarmAction();
             CancelHarvestPull();
             if (isInventoryOpen && QuestJournalUI.ShowJournal)
             {
                 QuestJournalUI.ShowJournal = false;
+                UpdateCursorLockState();
                 return;
             }
             QuestJournalUI.ShowJournal = false;
             isInventoryOpen = !isInventoryOpen;
-            if (isInventoryOpen)
-            {
-                Cursor.visible = true;
-                Cursor.lockState = CursorLockMode.None;
-            }
+            UpdateCursorLockState();
             return;
         }
 
         if (isInventoryOpen)
         {
+            ClearAimHoverAndReticle();
             CancelActiveFarmAction();
             CancelHarvestPull();
             if (leftClicked)
@@ -1049,31 +1154,45 @@ public class PlayerToolController : MonoBehaviour
             ShowNotification($"Aktif Tohum: {seedName} ({seedCount})");
         }
 
-        if (Input.GetMouseButton(1))
+        if (!ShouldUnlockCursor() && Cursor.lockState == CursorLockMode.Locked)
         {
-            yaw += Input.GetAxis("Mouse X") * mouseSensitivity;
-            pitch -= Input.GetAxis("Mouse Y") * mouseSensitivity;
-            pitch = Mathf.Clamp(pitch, MinPitch, MaxPitch);
+            float mouseX = Input.GetAxis("Mouse X");
+            float mouseY = Input.GetAxis("Mouse Y");
+            if (Mathf.Abs(mouseX) > 0.0001f || Mathf.Abs(mouseY) > 0.0001f)
+            {
+                yaw += mouseX * mouseSensitivity;
+                pitch -= mouseY * mouseSensitivity;
+                pitch = Mathf.Clamp(pitch, MinPitch, MaxPitch);
 
-            sharedYaw = yaw;
-            sharedPitch = pitch;
-            hasSavedOrbitAngle = true;
+                sharedYaw = yaw;
+                sharedPitch = pitch;
+                hasSavedOrbitAngle = true;
+            }
         }
 
         if (!IsMovementLocked)
         {
-            if (Input.GetKeyDown(KeyCode.Alpha1)) currentTool = Tool.Hoe;
-            if (Input.GetKeyDown(KeyCode.Alpha2)) currentTool = Tool.Seeds;
-            if (Input.GetKeyDown(KeyCode.Alpha3)) currentTool = Tool.WateringCan;
-            if (Input.GetKeyDown(KeyCode.Alpha4)) currentTool = Tool.Scythe;
+            if (Input.GetKeyDown(KeyCode.Alpha1)) ToggleOrSelectTool(Tool.Hoe);
+            if (Input.GetKeyDown(KeyCode.Alpha2)) ToggleOrSelectTool(Tool.Seeds);
+            if (Input.GetKeyDown(KeyCode.Alpha3)) ToggleOrSelectTool(Tool.WateringCan);
+            if (Input.GetKeyDown(KeyCode.Alpha4)) ToggleOrSelectTool(Tool.Scythe);
 
             float scroll = Input.GetAxis("Mouse ScrollWheel");
             if (scroll != 0f)
             {
-                int toolIndex = (int)currentTool + (scroll > 0 ? -1 : 1);
-                if (toolIndex < 1) toolIndex = 4;
-                if (toolIndex > 4) toolIndex = 1;
+                int toolIndex;
+                if (currentTool == Tool.None)
+                {
+                    toolIndex = scroll > 0f ? 4 : 1;
+                }
+                else
+                {
+                    toolIndex = (int)currentTool + (scroll > 0f ? -1 : 1);
+                    if (toolIndex < 1) toolIndex = 4;
+                    if (toolIndex > 4) toolIndex = 1;
+                }
                 currentTool = (Tool)toolIndex;
+                RefreshToolVisualsNow();
             }
 
             if (leftClicked)
@@ -1082,13 +1201,107 @@ public class PlayerToolController : MonoBehaviour
             }
         }
 
+        UpdateAimHoverAndReticle();
         UpdateHarvestPull();
         UpdateSmoothFarmTurn();
     }
 
+    void ClearAimHoverAndReticle()
+    {
+        if (hoveredSoilTile != null)
+        {
+            hoveredSoilTile.SetExternalHover(false);
+            hoveredSoilTile = null;
+        }
+        if (CozyHUDManager.Instance != null)
+        {
+            CozyHUDManager.Instance.SetReticleTargetHighlight(false);
+        }
+    }
+
+    Vector3 GetCurrentAimScreenPoint()
+    {
+        return Cursor.lockState == CursorLockMode.Locked
+            ? new Vector3(Screen.width * 0.5f, Screen.height * 0.5f, 0f)
+            : Input.mousePosition;
+    }
+
+    bool TryRaycastFarmTarget(out SoilTile targetTile, out ClearableWeed targetWeed, bool requireWithinRange)
+    {
+        targetTile = null;
+        targetWeed = null;
+
+        if (Cursor.lockState != CursorLockMode.Locked &&
+            EventSystem.current != null &&
+            EventSystem.current.IsPointerOverGameObject())
+        {
+            return false;
+        }
+
+        if (mainCam == null || !mainCam.gameObject.activeInHierarchy)
+        {
+            RebindPlayerAndCamera();
+        }
+        if (mainCam == null) return false;
+
+        Ray ray = mainCam.ScreenPointToRay(GetCurrentAimScreenPoint());
+        RaycastHit[] allHits = Physics.RaycastAll(ray, 100f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
+        if (allHits == null || allHits.Length == 0) return false;
+
+        System.Array.Sort(allHits, (a, b) => a.distance.CompareTo(b.distance));
+
+        for (int i = 0; i < allHits.Length; i++)
+        {
+            Collider col = allHits[i].collider;
+            if (col == null) continue;
+
+            SoilTile tile = col.GetComponentInParent<SoilTile>();
+            if (tile != null)
+            {
+                if (!requireWithinRange || tile.IsWithinInteractRange(playerTransform))
+                {
+                    targetTile = tile;
+                    return true;
+                }
+                continue;
+            }
+
+            ClearableWeed weed = col.GetComponentInParent<ClearableWeed>();
+            if (weed != null && weed.IsInteractableNow)
+            {
+                if (!requireWithinRange || weed.IsWithinInteractRange(playerTransform))
+                {
+                    targetWeed = weed;
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    void UpdateAimHoverAndReticle()
+    {
+        bool found = TryRaycastFarmTarget(out SoilTile targetTile, out ClearableWeed targetWeed, requireWithinRange: true);
+
+        if (hoveredSoilTile != targetTile)
+        {
+            if (hoveredSoilTile != null) hoveredSoilTile.SetExternalHover(false);
+            hoveredSoilTile = targetTile;
+            if (hoveredSoilTile != null) hoveredSoilTile.SetExternalHover(true);
+        }
+
+        if (CozyHUDManager.Instance != null)
+        {
+            CozyHUDManager.Instance.SetReticleTargetHighlight(found && (targetTile != null || targetWeed != null));
+        }
+    }
+
     void TryUseActiveToolWithRaycast()
     {
-        if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
+        if (Cursor.lockState != CursorLockMode.Locked &&
+            EventSystem.current != null &&
+            EventSystem.current.IsPointerOverGameObject())
         {
             string blockingUI = GetPointerBlockingUIName();
             Debug.LogWarning($"[PlayerToolController] Sol tık UI tarafından engellendi: {blockingUI}");
@@ -1106,42 +1319,23 @@ public class PlayerToolController : MonoBehaviour
             return;
         }
 
-        Ray ray = mainCam.ScreenPointToRay(Input.mousePosition);
-        if (Physics.Raycast(ray, out RaycastHit hit, 100f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide))
+        if (TryRaycastFarmTarget(out SoilTile tile, out ClearableWeed weed, requireWithinRange: false))
         {
-            SoilTile tile = hit.collider.GetComponentInParent<SoilTile>();
             if (tile != null)
             {
                 tile.InteractWithActiveTool();
                 return;
             }
-
-            ClearableWeed weed = hit.collider.GetComponentInParent<ClearableWeed>();
             if (weed != null)
             {
                 weed.TryClearWithScythe();
                 return;
             }
+        }
 
-            // Üstteki başka bir collider'ın arkasında SoilTile veya ClearableWeed varsa ikincil tarama ile yakala
-            RaycastHit[] allHits = Physics.RaycastAll(ray, 100f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
-            for (int i = 0; i < allHits.Length; i++)
-            {
-                SoilTile fallbackTile = allHits[i].collider.GetComponentInParent<SoilTile>();
-                if (fallbackTile != null)
-                {
-                    fallbackTile.InteractWithActiveTool();
-                    return;
-                }
-
-                ClearableWeed fallbackWeed = allHits[i].collider.GetComponentInParent<ClearableWeed>();
-                if (fallbackWeed != null)
-                {
-                    fallbackWeed.TryClearWithScythe();
-                    return;
-                }
-            }
-
+        Ray ray = mainCam.ScreenPointToRay(GetCurrentAimScreenPoint());
+        if (Physics.Raycast(ray, out RaycastHit hit, 100f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide))
+        {
             Debug.LogWarning($"[PlayerToolController] Sol tık SoilTile'a çarpmadı (Alet={currentTool}). Çarpan obje: '{hit.collider.name}' (Layer: {LayerMask.LayerToName(hit.collider.gameObject.layer)})");
         }
         else
@@ -1501,7 +1695,7 @@ public class PlayerToolController : MonoBehaviour
             $"<b>Ekinler:</b> <color=#FFA040>Balkabağı:</color> {pumpkinCount}  <color=#FFD740>Buğday:</color> {wheatCount}  <color=#B8E640>Mısır:</color> {cornCount}",
             labelStyle
         );
-        GUI.Label(new Rect(25, 73, 370, 22), "<size=13><color=#CCCCCC><i>[U]: Uyu | [Sağ Tık]: Kamera | [I / Tab]: Envanter</i></color></size>", labelStyle);
+        GUI.Label(new Rect(25, 73, 370, 22), "<size=13><color=#CCCCCC><i>[U]: Uyu | [Fare]: Kamera | [I / Tab]: Envanter</i></color></size>", labelStyle);
         GUI.Label(new Rect(25, 95, 370, 22), "<size=13><color=#CCCCCC><i>[Sol Tık]: Seçili Aleti Kullan | [Q]: Tohum Değiştir</i></color></size>", labelStyle);
 
         if (notificationTimer > 0 && !isInventoryOpen)

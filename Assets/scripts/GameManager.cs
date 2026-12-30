@@ -62,6 +62,11 @@ public class GameManager : MonoBehaviour
     [Header("Ekin Görsel Ayarları")]
     public CropVisualData[] cropVisuals;
 
+    [Header("Varsayılan Diyalog Portreleri")]
+    public Sprite motherPortrait;
+    public Sprite girlPortrait;
+    public Sprite deathPortrait;
+
     [Header("Envanter & Başlangıç Tohumları")]
     public int startingPumpkinSeeds = 6;
     public int startingWheatSeeds = 7;
@@ -181,8 +186,17 @@ public class GameManager : MonoBehaviour
         else if (Instance != this)
         {
             Instance.AdoptCustomCropVisualsFrom(this);
+            Instance.AdoptDefaultPortraitsFrom(this);
             Destroy(gameObject);
         }
+    }
+
+    void AdoptDefaultPortraitsFrom(GameManager other)
+    {
+        if (other == null) return;
+        if (motherPortrait == null && other.motherPortrait != null) motherPortrait = other.motherPortrait;
+        if (girlPortrait == null && other.girlPortrait != null) girlPortrait = other.girlPortrait;
+        if (deathPortrait == null && other.deathPortrait != null) deathPortrait = other.deathPortrait;
     }
 
     void AdoptCustomCropVisualsFrom(GameManager other)
@@ -598,6 +612,11 @@ public class GameManager : MonoBehaviour
         NPCDialogue.isDialogueActive = false;
         PauseMenuManager.isPaused = false;
         Time.timeScale = 1f;
+
+        if (PlayerToolController.Instance != null)
+        {
+            PlayerToolController.Instance.SetTool(PlayerToolController.Tool.None);
+        }
 
         if (WorldProgressionManager.Instance != null)
         {

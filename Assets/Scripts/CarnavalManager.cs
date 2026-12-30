@@ -3,6 +3,14 @@ using UnityEngine.UI;
 
 public class CarnivalManager : MonoBehaviour
 {
+    public static bool IsCelebrationScreenOpen { get; private set; }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics()
+    {
+        IsCelebrationScreenOpen = false;
+    }
+
     [Header("Gün ve Etkileşim Ayarları")]
     public int appearOnDay = 4;
     public string promptName = "Karnaval Hazırlıkları";
@@ -10,6 +18,11 @@ public class CarnivalManager : MonoBehaviour
     public float interactDistance = 3.2f;
     public int requiredCornCount = 8;
     public string mainMenuSceneName = "MainMenu";
+
+    [Header("Konuşmacı Portreleri")]
+    public Sprite motherPortrait;
+    public Sprite girlPortrait;
+    public Sprite deathPortrait;
 
     [Header("Karnaval Başlayınca Açılacak Efektler (İsteğe Bağlı)")]
     [Tooltip("Mısırlar teslim edilince açılacak ışıklar, flamalar veya partiküller")]
@@ -66,6 +79,7 @@ public class CarnivalManager : MonoBehaviour
     public void HideCelebrationScreen()
     {
         showEndingScreen = false;
+        IsCelebrationScreenOpen = false;
         celebrationPanelDelay = 0f;
     }
 
@@ -100,6 +114,7 @@ public class CarnivalManager : MonoBehaviour
     {
         NPCInteractionProximity.Unregister(this);
         HidePrompt();
+        if (showEndingScreen) IsCelebrationScreenOpen = false;
         if (celebrationScreen != null) celebrationScreen.gameObject.SetActive(false);
     }
 
@@ -107,6 +122,7 @@ public class CarnivalManager : MonoBehaviour
     {
         NPCInteractionProximity.Unregister(this);
         HidePrompt();
+        if (showEndingScreen) IsCelebrationScreenOpen = false;
         if (celebrationScreen != null) Destroy(celebrationScreen.gameObject);
     }
 
@@ -142,6 +158,7 @@ public class CarnivalManager : MonoBehaviour
 
             celebrationOpenedFrame = Time.frameCount;
             showEndingScreen = true;
+            IsCelebrationScreenOpen = true;
             return;
         }
 
@@ -152,6 +169,7 @@ public class CarnivalManager : MonoBehaviour
             if (EndingManager.isEndingActive)
             {
                 showEndingScreen = false;
+                IsCelebrationScreenOpen = false;
                 return;
             }
 
@@ -269,19 +287,28 @@ public class CarnivalManager : MonoBehaviour
             chosenLines = needCornLines;
         }
 
-        CozyDialogueUI.Show(chosenLines, onComplete: () =>
-        {
-            if (startingCarnivalNow && GameManager.Instance != null)
+        CozyDialogueUI.ShowWithPortraits(
+            chosenLines,
+            onComplete: () =>
             {
-                if (GameManager.Instance.UseCrop(CropType.Corn, requiredCornCount))
+                if (startingCarnivalNow && GameManager.Instance != null)
                 {
-                    GameManager.Instance.hasStartedCarnival = true;
-                    UpdateCelebrationEffects();
-                    celebrationPanelDelay = CarnivalCelebration.ShowDuration;
-                    NPCDialogue.isDialogueActive = true;
+                    if (GameManager.Instance.UseCrop(CropType.Corn, requiredCornCount))
+                    {
+                        GameManager.Instance.hasStartedCarnival = true;
+                        UpdateCelebrationEffects();
+                        celebrationPanelDelay = CarnivalCelebration.ShowDuration;
+                        NPCDialogue.isDialogueActive = true;
+                    }
                 }
-            }
-        });
+            },
+            motherPortrait: motherPortrait,
+            girlPortrait: girlPortrait,
+            deathPortrait: deathPortrait,
+            defaultLeftSprite: null,
+            leftSpeakerKey: "Anne",
+            rightSpeakerKey: "Ölüm"
+        );
     }
 
     void LateUpdate()
@@ -323,6 +350,7 @@ public class CarnivalManager : MonoBehaviour
     void ContinueExploring()
     {
         showEndingScreen = false;
+        IsCelebrationScreenOpen = false;
         NPCDialogue.isDialogueActive = false;
     }
 

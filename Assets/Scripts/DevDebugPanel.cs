@@ -5,6 +5,7 @@ using UnityEngine.SceneManagement;
 public class DevDebugPanel : MonoBehaviour
 {
     private static DevDebugPanel instance;
+    public static bool IsOpen => instance != null && instance.isOpen;
 
     private bool isOpen = false;
     private Vector2 scrollPos = Vector2.zero;

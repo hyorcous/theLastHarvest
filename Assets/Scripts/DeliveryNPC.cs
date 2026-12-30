@@ -8,6 +8,11 @@ public class DeliveryNPC : MonoBehaviour
     [Range(1.5f, 4.0f)]
     public float interactDistance = 2.5f;
 
+    [Header("Konuşmacı Portreleri")]
+    public Sprite motherPortrait;
+    public Sprite girlPortrait;
+    public Sprite deathPortrait;
+
     [Header("Teslimat Diyaloğu")]
     [TextArea(2, 4)]
     public string[] deliveryDialogue = new string[]
@@ -237,6 +242,15 @@ public class DeliveryNPC : MonoBehaviour
     void StartLines(string[] lines)
     {
         isInConversation = true;
-        CozyDialogueUI.Show(lines);
+        CozyDialogueUI.ShowWithPortraits(
+            lines,
+            onComplete: null,
+            motherPortrait: motherPortrait,
+            girlPortrait: girlPortrait,
+            deathPortrait: deathPortrait,
+            defaultLeftSprite: motherPortrait,
+            leftSpeakerKey: "Anne",
+            rightSpeakerKey: "Ölüm"
+        );
     }
 }

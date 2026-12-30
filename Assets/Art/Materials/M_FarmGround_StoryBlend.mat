@@ -23,27 +23,73 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
+    - _DrySoilBumpMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _DrySoilTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _FarmMask:
         m_Texture: {fileID: 2800000, guid: 3b05c013384f41342aff1952ddcd8a72, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LushGrassBumpMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LushGrassTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _PathBumpMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _PathTex:
+        m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _DiffuseWrap: 0.55
+    - _DrySoilBumpScale: 1
+    - _DrySoilScale: 0.28
+    - _DrySoilSmoothness: 0.12
+    - _DualScaleBlend: 0.44
+    - _EdgeAOStrength: 0.18
     - _EdgeNoiseScale: 0.55
     - _EdgeNoiseStrength: 0.35
+    - _FarTileRatio: 0.27
+    - _GrassSmoothness: 0.18
     - _GrowthEdgeSoftness: 0.14
+    - _HeightBlendContrast: 0.42
+    - _LushGrassBumpScale: 1
+    - _LushGrassScale: 0.24
     - _LushProgress: 0
+    - _MacroScale: 0.048
+    - _MacroVariationStrength: 0.3
+    - _PathBumpScale: 1
+    - _PathScale: 0.3
+    - _PathSmoothness: 0.16
     - _PathWarmthByProgress: 0.12
-    - _ProceduralDetailStrength: 0.14
+    - _ProceduralDetailStrength: 0.2
+    - _ProceduralNormalScale: 3.4
+    - _ProceduralNormalStrength: 0.62
+    - _SpecularStrength: 0.32
     m_Colors:
     - _BoundsMinXZ: {r: -15.268572, g: -13.952724, b: 0, a: 0}
     - _BoundsSizeXZ: {r: 37.69934, g: 33.733845, b: 0, a: 0}
+    - _DirtOchreTint: {r: 1.06, g: 0.92, b: 0.78, a: 1}
     - _DrySoilAccentColor: {r: 0.52, g: 0.38, b: 0.27, a: 1}
     - _DrySoilColor: {r: 0.6, g: 0.45, b: 0.32, a: 1}
-    - _LushGrassAccentColor: {r: 0.51, g: 0.74, b: 0.33, a: 1}
-    - _LushGrassColor: {r: 0.38, g: 0.64, b: 0.27, a: 1}
-    - _PathColor: {r: 0.84, g: 0.73, b: 0.56, a: 1}
+    - _GrassCoolTint: {r: 0.76, g: 0.9, b: 0.78, a: 1}
+    - _GrassWarmTint: {r: 1.14, g: 1.12, b: 0.8, a: 1}
+    - _LushGrassAccentColor: {r: 0.48, g: 0.72, b: 0.27, a: 1}
+    - _LushGrassColor: {r: 0.31, g: 0.59, b: 0.22, a: 1}
+    - _PathColor: {r: 0.83, g: 0.7, b: 0.52, a: 1}
     - _ShadowTint: {r: 0.56, g: 0.54, b: 0.67, a: 1}
+    - _SpecularColor: {r: 1, g: 0.96, b: 0.88, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

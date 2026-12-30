@@ -23,7 +23,15 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
+    - _Layer1BumpMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _Layer1Tex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Layer2BumpMap:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
@@ -31,7 +39,15 @@ Material:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _Layer3BumpMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _Layer3Tex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Layer4BumpMap:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
@@ -46,20 +62,41 @@ Material:
     m_Ints: []
     m_Floats:
     - _DiffuseWrap: 0.55
+    - _DualScaleBlend: 0.44
+    - _EdgeAOStrength: 0.18
     - _EdgeNoiseScale: 0.55
     - _EdgeNoiseStrength: 0.35
+    - _FarTileRatio: 0.27
+    - _HeightBlendContrast: 0.42
+    - _Layer1BumpScale: 1
     - _Layer1Scale: 0.25
+    - _Layer1Smoothness: 0.18
+    - _Layer2BumpScale: 1
     - _Layer2Scale: 0.3
+    - _Layer2Smoothness: 0.12
+    - _Layer3BumpScale: 1
     - _Layer3Scale: 0.28
+    - _Layer3Smoothness: 0.38
+    - _Layer4BumpScale: 1
     - _Layer4Scale: 0.25
-    - _ProceduralDetailStrength: 0.14
+    - _Layer4Smoothness: 0.46
+    - _MacroScale: 0.048
+    - _MacroVariationStrength: 0.3
+    - _ProceduralDetailStrength: 0.2
+    - _ProceduralNormalScale: 3.4
+    - _ProceduralNormalStrength: 0.62
+    - _SpecularStrength: 0.32
     m_Colors:
-    - _Layer1Color: {r: 0.5, g: 0.72, b: 0.38, a: 1}
-    - _Layer2Color: {r: 0.66, g: 0.49, b: 0.34, a: 1}
-    - _Layer3Color: {r: 0.77, g: 0.74, b: 0.68, a: 1}
-    - _Layer4Color: {r: 0.94, g: 0.86, b: 0.71, a: 1}
+    - _DirtOchreTint: {r: 1.08, g: 0.92, b: 0.76, a: 1}
+    - _GrassCoolTint: {r: 0.76, g: 0.9, b: 0.78, a: 1}
+    - _GrassWarmTint: {r: 1.14, g: 1.12, b: 0.8, a: 1}
+    - _Layer1Color: {r: 0.45, g: 0.7, b: 0.34, a: 1}
+    - _Layer2Color: {r: 0.68, g: 0.5, b: 0.34, a: 1}
+    - _Layer3Color: {r: 0.76, g: 0.73, b: 0.67, a: 1}
+    - _Layer4Color: {r: 0.93, g: 0.85, b: 0.69, a: 1}
     - _MapOriginXZ: {r: -17.468903, g: -25.681202, b: 0, a: 0}
     - _MapSizeXZ: {r: 101.02841, g: 42.862686, b: 0, a: 0}
     - _ShadowTint: {r: 0.56, g: 0.53999996, b: 0.67, a: 1}
+    - _SpecularColor: {r: 1, g: 0.96, b: 0.88, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
