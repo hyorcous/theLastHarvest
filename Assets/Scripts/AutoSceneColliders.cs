@@ -18,6 +18,8 @@ public static class AutoSceneColliders
         ("Cabin", Shape.Mesh),
         ("Border", Shape.Box),
         ("Rock_Medium", Shape.Mesh),
+        ("BridgeRock", Shape.Mesh),
+        ("SlitFill", Shape.Mesh),
         ("bank", Shape.Box),
         ("deniz_feneri", Shape.Mesh),
         ("Tree_Dry", Shape.Trunk),
